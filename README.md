@@ -140,7 +140,7 @@ That same run shows a limit. The points table, learned from the first 70% of cal
 - **It judges ranking, not cause.** A good score does not prove that calling a lead changes the outcome.
 - **The leak check has blind spots.** Its thresholds are judgement calls. A leaking column that predicts only modestly gets through.
 - **A group that really differs can go unnoticed.** With 15 wins and 45 losses in each group, one that picked 50 among others at 75 was missed 48% of the time.
-- **Files are read whole.** 100,000 rows took 3.8 to 5.4 seconds in Chrome on one laptop when it was mostly idle, and up to 12 when it was busy with other work. Millions will not fit.
+- **Files are read whole.** 100,000 rows took 3.8 to 6.1 seconds in Chrome on one laptop when it was mostly idle, and up to 12 when it was busy with other work. Millions will not fit.
 
 ## How it compares
 

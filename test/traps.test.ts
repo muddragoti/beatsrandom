@@ -618,7 +618,7 @@ describe("high scores that were called more often", () => {
     // By chance alone it happens in 1 of 40.
     expect(DRAWS.filter((s) => beatsCoin(make(s, 0, true).verdict)).length).toBeLessThanOrEqual(3);
     const r = make(100, 0, true);
-    expect(r.verdict.title).toBe("Effort may explain it, not the score");
+    expect(r.verdict.title).toBe("The score, or the extra calls?");
     expect(r.columns.calls).toBe("Times Called");
   });
   it("leaves a good score good", () => {

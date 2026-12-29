@@ -6,7 +6,7 @@ Take one lead you won and one you lost. A good lead score ranks the winner highe
 
 ![Opening an example, reading the verdict, moving the slider for how many leads reps can call, and comparing with a simple points table](docs/images/demo.gif)
 
-**Why now?** HubSpot's old built-in score [stopped updating on 31 August 2025](https://www.weidert.com/blog/hubspot-lead-scoring-tutorial), so a team that relied on it needs another. This checks whether the new one works, and with `--versus`, whether it beats the one it replaced.
+**Why now?** HubSpot's old built-in score [was due to stop updating on 31 August 2025](https://www.weidert.com/blog/hubspot-lead-scoring-tutorial), so a team that relied on it needs another. This checks whether the new one works, and whether it beats the one it replaced.
 
 It runs in your browser or your terminal, and your leads are never uploaded. The page has no code that sends them, and its security policy tells the browser to refuse fetches, form posts and remote images. A test tries five ways round it. A policy cannot stop a page from opening another address, so that part rests on the code, which you can read.
 
@@ -20,6 +20,7 @@ npm run build
 node dist/cli/main.js demo          # invented leads, in the terminal
 npx vite preview                    # the web app, at the address it prints
 node dist/cli/main.js leads.csv     # your own file
+node dist/cli/main.js leads.csv --score "Old Score" --versus "New Score"
 ```
 
 The file needs a score and a won or lost column. They are found for you, and every answer names the ones it used. If the file can be read in two ways that disagree, you get a question instead of an answer. Who was lost is the hard part, because "no" can also mean "not yet" ([how that is settled](docs/statistics.md#the-verdict)). To say it yourself, add `--lost-column "Lead Status" --lost "no response,chose competitor"`.
@@ -34,7 +35,7 @@ Three more columns make the answer safer: **the date each lead was created**, **
 | What is it worth? | A slider: call this many leads a week, and the score finds this many wins against this many at random. With an amount column, also the share of the money won. |
 | Is it good for the wrong reason? | It may only spot bad fits, follow who was called, tell teams apart, know which scores were cleared, or use a column filled in after the sale. Each has its own verdict. |
 | Does it hold up? | Results over time and by group. If it stopped working at some point, you get both figures and the day. If it fails for one lead source, the verdict names it. |
-| Is another score better? | `--versus "New Score"` compares two on the same leads. A short points table, learned from your older leads and tested on newer ones, shows whether something simpler would win. |
+| Is another score better? | Two scores are compared on the same leads. The one that is ahead must also pass every check above before it is called better. A short points table, learned from your older leads and tested on newer ones, shows whether something simpler would win. |
 
 | | |
 |---|---|
@@ -72,7 +73,7 @@ To host the page, put `dist-web/` on any web host. The included GitHub Pages wor
 | A "95% range" holds the truth about 95% of the time | 94.1% to 95.0% in four simulations of 2,000 files | `npm test -- --silent=false --reporter=verbose` |
 | Colleagues from one company do not fool it | With five colleagues per company, a useless score got a confident answer in 5.8% of 1,000 files. The aim is 5%. Taking colleagues for strangers gives 32.4% | `npm run bench:companies` |
 | A score that stopped working is noticed | One that died partway was caught in 300 of 300 files. One that never changed was doubted in 15 of 1,500 | `npm run bench:traps` |
-| Scores that are good for the wrong reason are caught | Of 600 files with a useless score that follows teams, calls or cleared values, 592. None of 600 useful scores beside them was doubted | `npm run bench:reasons` |
+| Scores that are good for the wrong reason are caught | Of 1,200 files with a useless score that follows teams, calls or cleared values, 1,186 got no "yes". None of 1,000 useful scores beside them was doubted. In 200 more, a good score was followed by reps and only a total of calls was known: there it asks | `npm run bench:reasons` |
 | Flags a real after-the-fact column | On 41,188 real bank sales calls, `duration` is the only one of 20 columns flagged | `npm run bench:bank` |
 
 [More checks, and what the bank data does and does not show](docs/statistics.md#checking-all-this).
@@ -80,32 +81,24 @@ To host the page, put `dist-web/` on any web host. The included GitHub Pages wor
 ## What it cannot do
 
 - **It cannot tell when a score was recorded.** It can only warn you.
-- **It can still misread a file.** It knows common English words for won, lost, open and bad fit, and tries other readings where it sees a reason to. A name or a word it has never met can get past that. So every report says which columns and values it used. Read that line before you trust the figure.
-- **It checks groups by one column.** If a score only tells teams apart, you see it when the team is the column used for groups. Choose it with `--segment`.
-- **A plain "no" with nothing beside it counts as lost.** The report says so next to the verdict, but it cannot know better.
-- **Leads nobody called look like losses.** If reps skipped low scores, the score helped cause its own result. A column with the number of calls fixes most of this. The report reminds you when no such column was found.
-- **It only sees the leads in the file.** If low scores never became deals and you export deals, the easy cases are missing and the score looks weaker than it is. The report says so when the lowest score sits well above the bottom of the scale. A cut-off below a fifth of the scale goes unnoticed.
-- **Extra calls to leads that were won hide in the call count.** Won leads always have more calls, so only lost leads can show whether effort followed the score. If reps called high scores more and the calls did the selling, the tool may doubt a useful score.
+- **It can misread a file.** Every report says which columns and values it used. Read that line before you trust the figure.
 - **It judges ranking, not cause.** A good score does not prove that calling a lead changes the outcome.
-- **The leak check has blind spots.** Its thresholds are judgement calls. A leaking column that predicts only modestly gets through.
-- **A group that really differs can go unnoticed.** With 15 wins and 45 losses in each group, one that picked 50 among others at 75 was missed 48% of the time.
-- **Files are read whole.** 100,000 rows took 3.8 to 6.1 seconds in Chrome on one laptop when it was mostly idle, and up to 19 when it was busy with other work. Millions will not fit.
+- **It has not met many real files.** The leads in its tests are invented, apart from the bank data above.
 
-## How it compares
+[All known limits](docs/limits.md).
 
-- **scikit-learn or a notebook** has all the statistics and more. Use it if you have an analyst. This is for the sales or operations lead who does not.
-- **[lead-scoring-lab](https://github.com/kunal-martech/lead-scoring-lab)** scores leads with its own model, then backtests that model. Beats Random checks the score you already have.
-- **Tools that build a score also grade it.** [Dynamics 365](https://learn.microsoft.com/en-us/dynamics365/sales/scoring-model-accuracy) shows the same measure used here, AUC, for its own model, checked on its most recent 20% of leads. Salesforce Einstein reports conversion rate by score. ¹ [MadKudu, now HG Insights](https://help.hginsights.com/docs/recall-and-precision-how-is-the-performance-of-a-prediction-model-measured) reports how many conversions its top groups caught. If you only use one of them, start there. Beats Random is for any score, from any tool or a hand-made points table, and puts them on one scale. It adds a likely range and a check for columns that knew the answer. The two linked pages mention neither, though we did not try the products.
-- **HubSpot's [score performance page](https://knowledge.hubspot.com/scoring/lead-score-history-and-performance)** shows how scores are spread and how their average moves. The help page describes nothing that compares scores with who was won.
-- **A pivot table** of win rate by score band answers half the question in five minutes, and is worth doing. It does not say whether the gap is luck, whether open leads were counted as lost, or whether bad fits do all the work.
+## Why not something else?
 
-¹ From search results of Salesforce's training site. We could not open the page.
+- **A pivot table** of win rate by score takes five minutes and is worth doing. It does not say whether the gap is luck, or whether bad fits and open leads made it.
+- **An AI assistant** can work out the same figure if you know what to ask for. You would have to check each time what it counted as lost and which traps it looked for, and your leads leave your machine.
+- **Your scoring tool's own report** only grades its own score, on its own scale.
 
-People often say that sales teams distrust lead scores. We looked for a rigorous study of how often scores fail and did not find one, so no such figure appears here.
+[A longer comparison, with sources](docs/compared.md).
 
 ## Learn more
 
 - [How each number is worked out](docs/statistics.md)
+- [Everything it cannot do](docs/limits.md), and [how it compares](docs/compared.md)
 - [HubSpot: putting back the score of day one](docs/hubspot.md)
 - [Who this is for, and what would prove it wrong](docs/product.md)
 - [How the code is laid out](docs/architecture.md)

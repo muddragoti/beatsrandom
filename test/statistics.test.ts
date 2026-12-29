@@ -25,7 +25,7 @@ const ref = JSON.parse(readFileSync(new URL("./fixtures/reference.json", import.
   normal: [number, number][];
   wilson: [number, number, number, number][];
   independent: { neighbours: number[]; flawless: number };
-  grouped: Record<"company" | "month" | "by_company" | "by_month" | "by_both", number[]>[];
+  grouped: Record<"company" | "month" | "by_company" | "by_month" | "by_both" | "paired", number[]>[];
 };
 
 describe("against scikit-learn and scipy", () => {
@@ -50,6 +50,9 @@ describe("against scikit-learn and scipy", () => {
       };
       same(auc(score, won, g.company), g.by_company);
       same(aucWithin(score, won, g.month)!.result, g.by_month);
+      const p = comparePaired(score, c.other, won, g.company);
+      expect(p.difference).toBeCloseTo(g.paired[0]!, 12);
+      expect((p.high - p.low) / 2 / 1.959963984540054).toBeCloseTo(g.paired[1]!, 12);
       same(aucWithin(score, won, g.month, g.company)!.result, g.by_both);
     });
   });

@@ -49,6 +49,7 @@
     "bench:companies": "npm run build:lib && node bench/companies.mjs",
     "bench:traps": "npm run build:lib && node bench/traps.mjs",
     "bench:reasons": "npm run build:lib && node bench/reasons.mjs",
+    "bench:quick": "npm run build:lib && node bench/bank.mjs && node bench/reasons.mjs 30 && node bench/companies.mjs 100 && node bench/groups.mjs 100 && node bench/traps.mjs 0.1",
     "capture": "npm run build && node docs/capture.mjs",
     "format": "prettier --write .",
     "check": "npm run typecheck && npm run lint && prettier --check . && npm test && npm run build",

@@ -7,8 +7,12 @@ const TODAY = Date.UTC(2026, 11, 29),
   DAY = 86_400_000,
   day = (t) => new Date(t).toISOString().slice(0, 10);
 
-function run(name, files, make) {
-  const seen = {};
+/** `node bench/traps.mjs 0.1` takes a tenth of the files. */
+const PART = Number(process.argv[2] ?? 1);
+/** `right` is the pattern of titles that are right, and `share` how many of them there should be at least. */
+function run(name, all, make, right, share) {
+  const files = Math.ceil(all * PART),
+    seen = {};
   for (let s = 0; s < files; s++) {
     const r = rng(s * 7919 + 13),
       z = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()),
@@ -18,6 +22,11 @@ function run(name, files, make) {
   console.log(`\n${name}, ${files} files`);
   for (const [k, n] of Object.entries(seen).sort((a, b) => b[1] - a[1]))
     console.log(`  ${String(n).padStart(4)}  ${k}`);
+  const good = Object.entries(seen).reduce((a, [k, n]) => a + (right.test(k) ? n : 0), 0);
+  if (good < share * files) {
+    console.error(`  Only ${good} are right.`);
+    process.exitCode = 1;
+  }
 }
 
 /** Won leads score `edge` standard deviations higher until a share `until` of the leads is through. */
@@ -52,8 +61,16 @@ const top = (r) => {
   return o;
 };
 
+const CHANGED = /^The score changed/,
+  NOT_YES = /^(?!Yes|Only just|Suspiciously good)/;
 for (const until of [0.6, 0.75, 0.85])
-  run(`A useful score that died after ${until * 100}% of 2,400 leads`, 100, overTime(2400, 0.9, until, 0.25));
+  run(
+    `A useful score that died after ${until * 100}% of 2,400 leads`,
+    100,
+    overTime(2400, 0.9, until, 0.25),
+    CHANGED,
+    0.95,
+  );
 for (const [leads, edge] of [
   [1500, 0.6],
   [600, 0.9],
@@ -65,7 +82,9 @@ for (const [leads, edge] of [
     `A score that never changed, ${edge ? `edge ${edge}` : "useless"}, ${leads} leads`,
     300,
     overTime(leads, edge, 1, 0.2),
+    /^(?!The score changed)/,
+    0.95,
   );
-run("A useless score, 25 companies with 14 contacts each", 200, companies(25, 14));
-run("A useless score, 35 companies with 10 contacts each", 200, companies(35, 10));
-run("A coin flip, except for the best-scored 2%", 200, top);
+run("A useless score, 25 companies with 14 contacts each", 200, companies(25, 14), NOT_YES, 0.95);
+run("A useless score, 35 companies with 10 contacts each", 200, companies(35, 10), NOT_YES, 0.9);
+run("A coin flip, except for the best-scored 2%", 200, top, /at the very top/, 0.95);

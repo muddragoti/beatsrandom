@@ -626,9 +626,17 @@ summary::marker {
   color: var(--ink);
 }
 .rebuild label {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
   margin-top: 12px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-weight: 600;
   cursor: pointer;
+}
+#today {
+  margin-top: 12px;
 }
 .rebuild input:focus-visible + label {
   outline: 3px solid var(--score);

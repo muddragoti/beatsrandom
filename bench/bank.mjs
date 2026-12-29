@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { analyze, parseCsv } from "../dist/core/index.js";
+import { challenge } from "../dist/core/challenger.js";
 import { readField } from "../dist/core/fields.js";
 import { columnPower } from "../dist/core/leaks.js";
 
@@ -75,8 +76,30 @@ console.log(
   "Flagged:",
   r.leaks.map((l) => `${l.column} (${l.level}, ${(l.power * 100).toFixed(1)})`).join(", ") || "nothing",
 );
-if (r.challenger) {
-  const c = r.challenger;
+console.log("Verdict:", r.verdict.title);
+// The README and docs/statistics.md quote this. They must not go on doing so when it stops being true.
+if (r.leaks.map((l) => l.column).join() !== "duration") {
+  console.error("Only `duration` should be flagged.");
+  process.exitCode = 1;
+}
+// "previous" stopped working halfway, so the report asks when it changed and shows no points table. Here is what one would have done.
+const flagged = new Set(r.leaks.map((l) => l.column)),
+  c = challenge(
+    table.headers
+      .filter((h) => !["y", "order_date", "previous"].includes(h) && !flagged.has(h))
+      .map((h) =>
+        readField(
+          h,
+          table.rows.map((x) => x[at(h)]),
+        ),
+      )
+      .filter((f) => f.kind === "number" || f.kind === "category"),
+    Float64Array.from(table.rows, (x) => Number(x[at("previous")])),
+    won,
+    Float64Array.from(table.rows, (x) => Date.parse(x[at("order_date")])),
+    Infinity,
+  );
+if (typeof c !== "string") {
   console.log(
     `Points table without flagged columns, tested on the later ${c.testLeads} calls: ${(c.challenger.auc * 100).toFixed(1)} (${(c.challenger.low * 100).toFixed(1)} to ${(c.challenger.high * 100).toFixed(1)}); "previous" alone: ${(c.score.auc * 100).toFixed(1)}`,
   );

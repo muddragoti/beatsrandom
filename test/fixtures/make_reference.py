@@ -59,6 +59,18 @@ def by_pairs(s, y, stratum, cluster):
     sums = np.array([own[cluster == c].sum() for c in np.unique(cluster)])
     return a, np.sqrt((sums ** 2).sum() * len(sums) / (len(sums) - 1))
 
+def paired_by_company(a, b, y, cluster):
+    """The difference between two scores on the same leads, and its error when colleagues end alike. Every pair is looked at."""
+    pairs = [(i, j) for i in np.flatnonzero(y == 1) for j in np.flatnonzero(y == 0)]
+    win = lambda s, i, j: 1. if s[i] > s[j] else .5 if s[i] == s[j] else 0.
+    k = np.array([win(b, i, j) - win(a, i, j) for i, j in pairs])
+    d, own = k.mean(), np.zeros(len(a))
+    for (i, j), v in zip(pairs, k):
+        own[i] += (v - d) / len(pairs)
+        own[j] += (v - d) / len(pairs)
+    sums = np.array([own[cluster == c].sum() for c in np.unique(cluster)])
+    return d, np.sqrt((sums ** 2).sum() * len(sums) / (len(sums) - 1))
+
 def grouped(cases):
     """The first cases again, in made-up companies and months."""
     out = []
@@ -67,7 +79,8 @@ def grouped(cases):
         company, month = np.arange(n) % (31 + 6 * i), (np.arange(n) * 7 // 3) % 5
         one, alone = np.zeros(n), np.arange(n)
         out.append(dict(company=company.tolist(), month=month.tolist(), by_company=by_pairs(s, y, one, company),
-            by_month=by_pairs(s, y, month, alone), by_both=by_pairs(s, y, month, company)))
+            by_month=by_pairs(s, y, month, alone), by_both=by_pairs(s, y, month, company),
+            paired=paired_by_company(s, np.array(c["other"]), y, company)))
     return out
 
 rng = np.random.default_rng(7)

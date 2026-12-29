@@ -82,7 +82,7 @@ function column(t: Table, name: string): number {
 
 /** The core asks for a choice in words that suit the web page too. This says how to make it here. */
 function flagFor(message: string): string {
-  const m = /^No (score|outcome) column|marked as a (win|loss)/.exec(message);
+  const m = /^No (score|outcome) column|(?:marked|recognised) as a (win|loss)/.exec(message);
   return !m
     ? ""
     : m[1]
@@ -288,14 +288,27 @@ export async function run(argv: string[], io: Io): Promise<number> {
     const table = read(file);
     const found = detectMapping(table);
     const m: Partial<Mapping> = {};
-    if (v.score) m.score = column(table, v.score);
+    // A column that was named is no longer in question.
+    if (v.score) Object.assign(m, { score: column(table, v.score), scoreRivals: [] });
     if (v.created) m.created = column(table, v.created);
     if (v.closed) m.outcomeDate = column(table, v.closed);
     if (v.segment) m.segment = column(table, v.segment);
-    if (v.versus) m.versus = column(table, v.versus);
+    if (v.versus) {
+      m.versus = column(table, v.versus);
+      if (m.score === m.versus) throw new UsageError("--score and --versus name the same column.");
+      // Without --score, the one to compare with may be the very column that was taken for the score.
+      if (m.score === undefined && found.score === m.versus) {
+        const rest = (found.scoreRivals ?? []).filter((c) => c !== m.versus);
+        if (rest.length !== 1)
+          throw new UsageError(
+            `Say which score to compare "${table.headers[m.versus]}" with, using --score.`,
+          );
+        m.score = rest[0]!;
+      }
+    }
     if (v.outcome) {
       m.outcome = column(table, v.outcome);
-      Object.assign(m, readOutcome(table, m.outcome));
+      Object.assign(m, readOutcome(table, m.outcome), { rivals: [], weak: false });
     }
     Object.assign(m, countAs(table, { ...found, ...m }, v.won, v.lost, v["lost-column"]));
     for (const k of ["score", "created", "outcomeDate", "segment"] as const) {

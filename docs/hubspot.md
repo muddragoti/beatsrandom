@@ -6,7 +6,7 @@ Neither way has been tried on a real HubSpot account yet. The first is tested ag
 
 ## With two files, in the browser or the terminal
 
-1. Export your contacts as a CSV with Record ID, Create Date, Lifecycle Stage, Lead Status and your score.
+1. Export your contacts as a CSV with Record ID, Create Date, Became a Customer Date, Lifecycle Stage, Lead Status and your score. Without the customer date, deals won on the first day cannot be taken out, and the report warns you.
 2. In HubSpot, open Settings, then Properties. Hover over your score, choose More, then **Export property history**. It needs the permissions to export and to edit all contacts, and the file arrives by email.
 3. Check the contacts file on the page. Under "Is this the score from the day each lead arrived?", open "On HubSpot?" and choose the history file. Or run:
 
@@ -14,7 +14,7 @@ Neither way has been tried on a real HubSpot account yet. The first is tested ag
 node dist/cli/main.js contacts.csv --history score-history.csv --days 1
 ```
 
-Each lead gets the score it had one day after it was created. Leads won or lost by then, or without a created date, are left out and counted.
+Each lead gets the score it had one day after it was created. Leads won or lost by then, or without a created date, are left out and counted. HubSpot has no standard date for a lost lead, so one lost on the first day stays in unless your list has such a column.
 
 HubSpot says the file has one row for each record, with values from newest to oldest and the time of each change in UTC. It does not name the columns. So they are told apart by what they hold: numbers are scores, dates are times. One row for each change is read as well. The file is refused if fewer than half of the scored leads are in it, or if fewer than 80% of its newest scores match your contacts file, because then it is probably the history of another score. (`src/core/history.ts`)
 

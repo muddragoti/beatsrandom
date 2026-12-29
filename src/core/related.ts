@@ -18,17 +18,30 @@ const COMPANY =
   EMAIL = /(^| )(e ?mail)( address)?$/;
 /** Written where nobody knew the company. These leads have nothing to do with each other. */
 const NO_COMPANY =
-  /^(unknown|none|other|individual|private|personal|self|self[- ]?employed|freelance(r)?|student|test|not (known|given|provided|set))$/;
+  /^(unknown|none|other|individual|private|personal|self|self[- ]?employed|freelance(r)?|consultant|consulting|independent|contractor|retired|unemployed|student|test|tbd|tba|n\/?a|home|\[?not provided\]?|not (known|given|provided|set))$/;
 /** Addresses here say nothing about where somebody works. */
 const PERSONAL =
-  /^(gmail|googlemail|yahoo|ymail|hotmail|outlook|live|msn|icloud|me|mac|aol|proton|protonmail|pm|gmx|web|mail|zoho|yandex|qq|163|126|naver|hey|fastmail)\./;
+    /^(gmail|googlemail|yahoo|ymail|hotmail|outlook|live|msn|icloud|me|mac|aol|proton|protonmail|pm|gmx|web|mail|zoho|yandex|qq|163|126|naver|hey|fastmail|rediffmail|inbox)\./,
+  /** Internet providers that hand out addresses. */
+  PROVIDER =
+    /^(att\.net|comcast\.net|verizon\.net|sbcglobal\.net|bellsouth\.net|cox\.net|charter\.net|earthlink\.net|optonline\.net|rogers\.com|shaw\.ca|telus\.net|sympatico\.ca|btinternet\.com|virginmedia\.com|ntlworld\.com|sky\.com|talktalk\.net|t-online\.de|freenet\.de|arcor\.de|orange\.fr|wanadoo\.fr|free\.fr|laposte\.net|sfr\.fr|libero\.it|virgilio\.it|tiscali\.it|telefonica\.net|telenet\.be|skynet\.be|ziggo\.nl|kpnmail\.nl|planet\.nl|home\.nl|bluewin\.ch|bigpond\.com|bigpond\.net\.au|optusnet\.com\.au|rambler\.ru|bk\.ru|uol\.com\.br|bol\.com\.br|terra\.com\.br)$/;
+/** A name found at this many email domains is no company but a word such as "Consultant". A domain with this many names is a provider. */
+const SCATTERED = 5;
+/** What different people leave out or add when they write the same name. */
+const plain = (name: string) =>
+  name
+    .replace(/[.,]/g, "")
+    .replace(/\s+(inc|llc|ltd|limited|corp|corporation|co|gmbh|ag|sa|bv|plc|srl|pty ltd)$/, "")
+    .trim();
 /** With fewer values than this, a column with a vague name more likely holds a size, a region or a plan. */
 const COMPANIES = 10;
 
 /**
  * Finds which leads belong to one company. Colleagues tend to be won or lost together, so ten of them tell less than ten
- * strangers do. A lead without a company stands alone. Where the company was left blank, the email address may still say it, so
- * leads belong together when they share either one.
+ * strangers do. A lead without a company stands alone.
+ *
+ * The company name decides. The email domain is used where the name was left blank, and to join two spellings of one name. It never
+ * joins further than that: if A shares a name with B, and B shares a domain with C, a whole file could end up as one company.
  */
 export function companies(t: Table): Company | null {
   const names = t.headers.map(words),
@@ -40,7 +53,7 @@ export function companies(t: Table): Company | null {
     };
   const named = names
     .flatMap((n, c) =>
-      COMPANY.test(n) || FIRM.test(n) ? [read(c, (v) => (NO_COMPANY.test(v) ? "" : v))] : [],
+      COMPANY.test(n) || FIRM.test(n) ? [read(c, (v) => (NO_COMPANY.test(v) ? "" : plain(v)))] : [],
     )
     .filter((x) => x.different >= (x.vague ? COMPANIES : 2) && x.different < x.filled)
     .sort((a, b) => b.filled - a.filled)[0];
@@ -50,29 +63,56 @@ export function companies(t: Table): Company | null {
         ? null
         : read(at, (v) => {
             const domain = v.split("@")[1] ?? "";
-            return PERSONAL.test(domain) ? "" : domain;
+            return PERSONAL.test(domain) || PROVIDER.test(domain) ? "" : domain;
           });
   const used = [named, email && email.different >= COMPANIES ? email : null].filter((x) => !!x);
   if (!used.length) return null;
 
-  const parent = t.rows.map((_, i) => i),
-    root = (i: number): number => {
-      while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!;
-      return i;
-    };
-  for (const { keys } of used) {
-    const first = new Map<string, number>();
-    keys.forEach((k, i) => {
-      if (!k) return;
-      const f = first.get(k);
-      if (f === undefined) first.set(k, i);
-      else parent[root(i)] = root(f);
+  const blank = t.rows.map(() => ""),
+    called = named?.keys ?? blank,
+    domain = email?.keys ?? blank,
+    domainsOf = tallied(called, domain),
+    namesOf = tallied(domain, called);
+  const provider = (d: string) => scattered(namesOf.get(d));
+  const keyOf = (name: string, d: string): string => {
+    const at = domainsOf.get(name);
+    if (name && !scattered(at)) {
+      const usual = at && most(at);
+      return usual && !provider(usual) ? `@${usual}` : name;
+    }
+    return d && !provider(d) ? `@${d}` : "";
+  };
+  const first = new Map<string, number>(),
+    ids = Int32Array.from(t.rows, (_, i) => {
+      const k = keyOf(called[i]!, domain[i]!);
+      if (!k) return i;
+      if (!first.has(k)) first.set(k, i);
+      return first.get(k)!;
     });
-  }
-  const ids = Int32Array.from(parent, (_, i) => root(i));
   if (new Set(ids).size === ids.length) return null;
   return { name: used.sort((a, b) => b.filled - a.filled)[0]!.name, ids };
 }
+
+type Tally = Map<string, number>;
+/** How often each value of `b` stands beside each value of `a`. Blanks do not count. */
+function tallied(a: string[], b: string[]): Map<string, Tally> {
+  const out = new Map<string, Tally>();
+  a.forEach((x, i) => {
+    const y = b[i]!;
+    if (!x || !y) return;
+    const m = out.get(x) ?? new Map<string, number>();
+    m.set(y, (m.get(y) ?? 0) + 1);
+    out.set(x, m);
+  });
+  return out;
+}
+const most = (m: Tally): string => [...m].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+/** True when many different values stand beside this one, and none of them half of the time. */
+const scattered = (m: Tally | undefined): boolean => {
+  if (!m || m.size < SCATTERED) return false;
+  const all = [...m.values()];
+  return Math.max(...all) < all.reduce((a, b) => a + b, 0) / 2;
+};
 
 const EFFORT = [
   /^(number of |num |total |no of )?(outbound |phone |sales )?(calls?|dials?|call attempts|contact attempts|attempts)( made| logged| count| attempts)?$/,
@@ -82,10 +122,14 @@ const EFFORT = [
   /^(contacted|called|worked|was contacted|was called)$/,
 ];
 
-/** Finds the column that counts how often each lead was called. */
+/** Calls counted over the same first days for every lead, such as "Calls in first week" or "Calls within 7 days". */
+const EARLY_EFFORT =
+  /^((number of |num |total )?(outbound |phone |sales )?(calls?|dials?|attempts|(call|contact) attempts|touches|activities)( made| logged)? ((in |during )?(the )?first (week|month|days?|hours?)|within (the )?(first )?(a )?(week|month|days?|hours?)|(in|during) (week|month|day) one)|first (week|month|days?|hours?) (calls|dials|touches|attempts|activities))$/;
+
+/** Finds the column that counts how often each lead was called. One that stops counting after the first days comes first. */
 export function tries(t: Table, not: number[]): Tries | null {
-  const names = t.headers.map(words);
-  for (const name of EFFORT.slice(0, 3))
+  const names = t.headers.map((h) => words(h.replace(/1$/, " one")));
+  for (const name of [EARLY_EFFORT, ...EFFORT.slice(0, 3)])
     for (const [column, n] of names.entries()) {
       if (not.includes(column) || !name.test(n)) continue;
       const cells = columnValues(t, column),
@@ -93,7 +137,7 @@ export function tries(t: Table, not: number[]): Tries | null {
         filled = cells.filter((v) => !isBlank(v)).length,
         read = values.filter((v) => !Number.isNaN(v));
       if (read.length === filled && filled >= cells.length / 2 && new Set(read).size > 1)
-        return { column, values };
+        return { column, values, early: name === EARLY_EFFORT };
     }
   return null;
 }

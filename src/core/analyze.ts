@@ -4,6 +4,7 @@ import { challenge } from "./challenger.js";
 import {
   columnValues,
   detectMapping,
+  distinct,
   EVERYONE_ELSE,
   hasDates,
   isRank,
@@ -47,6 +48,8 @@ const NOT_PREDICTORS = /(^|[ _])(owner|rep|assigned|assignee)([ _]|$)/i;
 const SURE = 0.01,
   /** Several moments are tried when looking for the one where a score changed. */
   SURE_OF_MANY = 0.002;
+/** Won leads without a date, as a share of all won ones, that cannot change much. */
+const FEW_UNDATED = 0.02;
 /** With fewer leads for each company than this, they hardly change a range. */
 const COLLEAGUES = 1.1;
 const count = (n: number) => n.toLocaleString("en-US");
@@ -63,6 +66,8 @@ export function analyze(file: Table, options: Options = {}): Report {
     if (options.mapping.lostFilled === undefined) map.lostFilled = false;
   }
   if (options.mapping?.score !== undefined && !options.mapping.scoreRivals) map.scoreRivals = [];
+  // Two scores named for a comparison leave no doubt about which columns are meant.
+  if (map.versus !== undefined && map.versus >= 0) map.scoreRivals = [];
   const list = table.headers.join(", ");
   const unread = map.score < 0 && unreadScore(table);
   if (unread)
@@ -80,7 +85,9 @@ export function analyze(file: Table, options: Options = {}): Report {
   if (map.score === map.outcome) throw new InputError("The score and the outcome cannot be the same column.");
   const outcomeName = table.headers[map.outcome]!;
   if (!map.filledMeansWon && map.won.length === 0)
-    throw new InputError(`Nothing in "${outcomeName}" is marked as a win. Choose which values mean won.`);
+    throw new InputError(
+      `Nothing in "${outcomeName}" is recognised as a win. It holds ${examples(columnValues(table, map.outcome))}. Choose which of them mean won.`,
+    );
   if (!map.filledMeansWon && map.lost.length === 0 && !map.lostFilled && map.lostColumn !== EVERYONE_ELSE)
     throw new InputError(
       `Nothing in "${outcomeName}" is marked as a loss, so this file does not say which leads were lost. ${
@@ -123,7 +130,7 @@ export function analyze(file: Table, options: Options = {}): Report {
     },
     { reason: `still open, going by "${name(main.settles?.column ?? -1)}"`, count: main.notYet },
     { reason: "marked as a bad fit, so never a real prospect", count: main.badFit },
-    { reason: "the lowest score there is, which hardly any won lead has", count: main.floor },
+    { reason: "the one score that many lost and few won leads have", count: main.floor },
     { reason: "no score", count: main.noScore },
     { reason: "score could not be read", count: main.badScore },
     { reason: "an exact copy of another row", count: copies.size },
@@ -171,6 +178,17 @@ export function analyze(file: Table, options: Options = {}): Report {
   const lowest = rank || (scores.kind !== "number" && scores.kind !== "percent") ? null : cutOff(raw),
     cutAt = lowest !== null && scores.values.some((v) => v < lowest) ? null : lowest;
 
+  // Only a date says whether a deal was won before the day whose score was put back.
+  const undatedWins = won.reduce((a, w, i) => a + (w && Number.isNaN(closed?.[i] ?? NaN) ? 1 : 0), 0),
+    rebuilt = options.rebuilt && {
+      ...options.rebuilt,
+      certain: options.rebuilt.certain && undatedWins <= FEW_UNDATED * wins,
+    };
+  if (map.versus === map.score)
+    warnings.push(
+      `"${name(map.score)}" was chosen twice. To compare two scores, choose two different columns.`,
+    );
+
   const base = {
     version: 1 as const,
     rowsRead: file.rows.length,
@@ -184,6 +202,9 @@ export function analyze(file: Table, options: Options = {}): Report {
       cutAt === null
         ? ""
         : `No lead here scores below ${cutAt}. If lower ones were left out of the file, the score looks weaker than it is, because its easiest calls are missing.`,
+      rebuilt && !rebuilt.certain
+        ? `For ${undatedWins === wins ? "no" : `${count(undatedWins)} of ${count(wins)}`} won ${undatedWins === wins ? "lead does the file say" : "leads the file does not say"} on which day it was won. Deals won ${rebuilt.days === 1 ? "on the first day" : `in the first ${rebuilt.days} days`} may still be in, with a score that already knew. Add the date, in HubSpot "Became a Customer Date", and check again.`
+        : "",
       ...main.notes,
     ].filter(Boolean),
     excluded,
@@ -201,11 +222,30 @@ export function analyze(file: Table, options: Options = {}): Report {
     top: null,
     cutAt,
     versus: null as Versus | null,
-    rebuilt: options.rebuilt ?? null,
+    rebuilt: rebuilt ?? null,
     scoreKind: scores.kind,
     distinctScores,
     warnings,
   };
+  const used = new Set([map.score, map.outcome, lostIn, map.created, map.outcomeDate, map.versus ?? -1]),
+    enough = main.verdict.kind !== "not-enough-data",
+    // A score that changed leaves no doubt about who was won, so the other columns can still be looked at.
+    readable = enough && (!doubts.open.length || Boolean(moved ?? turned));
+  const fields = readable
+    ? table.headers
+        .map((h, i) => ({ h, i }))
+        .filter((c) => !used.has(c.i))
+        .map((c) =>
+          readField(
+            c.h,
+            keep.map((i) => table.rows[i]![c.i] ?? ""),
+            table.delimiter,
+          ),
+        )
+    : [];
+  const leaks = readable
+    ? findLeaks(fields, won, closed, new Set(table.headers.filter((_, i) => tellsOutcome(table, i))))
+    : [];
   if (doubts.open.length) {
     return {
       ...base,
@@ -229,17 +269,16 @@ export function analyze(file: Table, options: Options = {}): Report {
       weeks: weeksIn(created),
       segments: [],
       segmentsLeftOut: 0,
-      leaks: [],
+      leaks,
       challenger: null,
       challengerSkipped: null,
     };
   }
 
-  const enough = main.verdict.kind !== "not-enough-data",
-    top =
-      ["no-better", "cannot-tell", "barely"].includes(main.verdict.kind) && !rank && cutAt === null
-        ? topOnly(score, won, company)
-        : null;
+  const top =
+    ["no-better", "cannot-tell", "barely"].includes(main.verdict.kind) && !rank && cutAt === null
+      ? topOnly(score, won, company)
+      : null;
   const labels = new Map<number, string>();
   keep.forEach((i) => {
     const s = scores.values[i]!;
@@ -264,29 +303,13 @@ export function analyze(file: Table, options: Options = {}): Report {
       : { bands: [], are: "values" as const };
 
   if (enough && map.versus !== undefined && map.versus >= 0 && map.versus !== map.score) {
-    base.versus = against(table, map.versus, keep, raw, won, company);
+    base.versus = against(source, main, map.versus, raw, options.rebuilt !== undefined);
     if (!base.versus)
       warnings.push(
         `"${name(map.versus)}" could not be compared: too few of these leads have a score there.`,
       );
   }
 
-  const used = new Set([map.score, map.outcome, lostIn, map.created, map.outcomeDate, map.versus ?? -1]);
-  const fields = enough
-    ? table.headers
-        .map((h, i) => ({ h, i }))
-        .filter((c) => !used.has(c.i))
-        .map((c) =>
-          readField(
-            c.h,
-            keep.map((i) => table.rows[i]![c.i] ?? ""),
-            table.delimiter,
-          ),
-        )
-    : [];
-  const leaks = enough
-    ? findLeaks(fields, won, closed, new Set(table.headers.filter((_, i) => tellsOutcome(table, i))))
-    : [];
   const leaky = new Set(leaks.map((l) => l.column));
   const candidates = fields.filter(
     (f) =>
@@ -317,7 +340,8 @@ export function analyze(file: Table, options: Options = {}): Report {
       main.verdict.kind === "backwards" && rank
         ? rankVerdict(name(map.score)!, main.result!)
         : withTop(main.verdict, top, main.result),
-      groups.segments,
+      // Inside a band of scores any score has little left to tell apart. That is no failing of one team.
+      main.banded ? [] : groups.segments,
       name(map.segment) ?? "",
     ),
     next: "",
@@ -340,24 +364,62 @@ export function analyze(file: Table, options: Options = {}): Report {
   return { ...report, next: nextStep(report) };
 }
 
-/** Judges another score on the leads that have both. */
+/** The most common values of a column, for a message that asks to choose among them. */
+function examples(cells: string[]): string {
+  const all = [...distinct(cells, Infinity)]
+    .sort((a, b) => b[1] - a[1])
+    .map(([v]) => (v ? `"${v}"` : "blanks"));
+  return listed(all.length > 8 ? [...all.slice(0, 8), `${all.length - 8} more values`] : all);
+}
+
+/**
+ * Judges another score on the leads that have both. The one that is ahead has to pass every check that a score on its own has to
+ * pass, or a score that was cleared for lost leads would beat an honest one.
+ */
 function against(
-  t: Table,
+  s: Source,
+  main: Selection,
   column: number,
-  keep: number[],
   raw: Float64Array,
-  won: Uint8Array,
-  company: Int32Array | null,
+  rebuilt: boolean,
 ): Versus | null {
-  const other = readScores(columnValues(t, column), t.delimiter).values,
-    rows = [...keep.keys()].filter((k) => !Number.isNaN(other[keep[k]!]!)),
-    a = rows.map((k) => raw[k]!),
-    b = rows.map((k) => other[keep[k]!]!),
+  const { table: t, map } = s,
+    { keep, won, company } = main,
+    read = readScores(columnValues(t, column), t.delimiter).values,
+    rows = [...keep.keys()].filter((k) => !Number.isNaN(read[keep[k]!]!)),
     w = rows.map((k) => won[k]!),
     wins = w.reduce((x, y) => x + y, 0),
     firms = company && rows.map((k) => company[k]!);
   if (wins < MIN_WINS || rows.length - wins < MIN_LOSSES) return null;
-  const d = comparePaired(a, b, w, firms);
+  // Where 1 is the best, a good score looks backwards. Two scores can only be compared when both point the same way.
+  const turned: string[] = [];
+  const pointing = (c: number, values: number[]) => {
+    const name = t.headers[c]!,
+      different = new Set(values).size,
+      small = different <= 5 && values.every((v) => v >= 1 && v <= 5);
+    if (!(isRank(name, different) || saysOneIsBest(name) || small) || auc(values, w, firms).high >= 0.5)
+      return values;
+    turned.push(name);
+    return values.map((v) => -v);
+  };
+  const a = pointing(
+      map.score,
+      rows.map((k) => raw[k]!),
+    ),
+    b = pointing(
+      column,
+      rows.map((k) => read[keep[k]!]!),
+    ),
+    d = comparePaired(a, b, w, firms),
+    ahead = d.pValue >= 0.05 ? null : d.difference > 0 ? "other" : "score";
+  // The leads that have both, with the scores of the one that is ahead.
+  const values = new Float64Array(t.rows.length).fill(NaN),
+    lead = ahead === "other" ? b : a;
+  rows.forEach((k, i) => (values[keep[k]!] = lead[i]!));
+  const alone =
+      ahead &&
+      select({ ...s, map: { ...map, score: ahead === "other" ? column : map.score }, values }).verdict,
+    ok = ahead && !rebuilt && beatsCoin(alone!);
   return {
     column: t.headers[column]!,
     leads: rows.length,
@@ -367,7 +429,10 @@ function against(
     differenceLow: d.low,
     differenceHigh: d.high,
     pValue: d.pValue,
-    better: d.pValue >= 0.05 ? null : d.difference > 0 ? "other" : "score",
+    ahead,
+    better: ok ? ahead : null,
+    doubt: ok || !ahead ? "" : rebuilt ? "" : `${alone!.title}. ${alone!.detail}`,
+    turned,
   };
 }
 

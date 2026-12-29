@@ -14,4 +14,5 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run test:e2e # uses the Chrome already on the runner
+      - run: npm run bench:quick # the figures in the README, with fewer files
       - run: npm pack --dry-run

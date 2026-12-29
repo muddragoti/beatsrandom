@@ -288,7 +288,7 @@ async function example(key: string): Promise<void> {
   else await load(csv, `Example: ${e.name.toLowerCase()}`, true);
 }
 
-async function putBack(file: File, mapping: Mapping, name: string): Promise<string | null> {
+async function putBack(file: File | null, mapping: Mapping, name: string): Promise<string | null> {
   const turn = ++shown,
     a = await ask({ do: "history", file, mapping });
   if (turn !== shown) return null;

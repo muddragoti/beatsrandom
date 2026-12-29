@@ -1,6 +1,7 @@
 // Several contacts from one company are not separate proof. How often does a useless score get a confident answer, and how often
 // does the 95% range hold the truth, when colleagues share most of their score and all of their outcome? Leads are invented.
-// Needs `npm run build:lib`. Takes about two minutes.
+// Needs `npm run build:lib`. Takes about two minutes. Give a smaller number of files for a quick look. Ends with an error when
+// the results are further from 5% and 95% than luck and a small shortfall explain.
 import { analyze, auc, parseCsv } from "../dist/core/index.js";
 import { side } from "../dist/core/verdict.js";
 
@@ -12,7 +13,7 @@ const rng = (a) => () => {
 };
 const normal = (r) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
 const points = (z) => Math.max(1, Math.min(99, Math.round(50 + 14 * z)));
-const FILES = 1000,
+const FILES = Number(process.argv[2] ?? 1000),
   LEADS = 1000;
 const sure = (r) => side(r.verdict) !== "neither";
 
@@ -50,6 +51,8 @@ for (const k of [1, 3, 5]) {
     if (inside(auc(s, w, c))) held++;
     if (inside(auc(s, w))) heldAlone++;
   }
+  const luck = 3 * Math.sqrt((0.05 * 0.95) / FILES);
+  if (grouped / FILES > 0.06 + luck || held / FILES < 0.94 - luck) process.exitCode = 1;
   const pct = (n) => `${((100 * n) / FILES).toFixed(1)}%`.padEnd(13);
   console.log(`${String(k).padEnd(12)}${pct(grouped)}${pct(alone).padEnd(28)}${pct(held)}${pct(heldAlone)}`);
 }

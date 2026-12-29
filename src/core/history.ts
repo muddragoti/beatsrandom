@@ -41,6 +41,8 @@ export interface Rebuilt {
   decided: number;
   cut: number;
   undated: number;
+  /** False when nothing says on which day deals were won, so that some may have been won before the score was read. */
+  certain: boolean;
 }
 
 const ID = /^(record|contact|lead|deal|company|object|hs object|vid) ?(id|identifier)$|^(id|vid)$/;
@@ -67,15 +69,23 @@ function readHistory(t: Table): Map<string, { value: string; t: number }[]> {
     id = names.findIndex((n) => ID.test(n));
   if (id < 0) throw new InputError(`The history file has no column called "Record ID". ${CANNOT}`);
   const numbers: number[] = [],
-    dates: number[] = [];
+    dates: number[] = [],
+    empty: number[] = [];
   names.forEach((_, c) => {
     if (c === id) return;
     const filled = columnValues(t, c).filter((v) => !isBlank(v));
-    if (!filled.length) return;
+    if (!filled.length) {
+      empty.push(c);
+      return;
+    }
     if (filled.filter((v) => !Number.isNaN(parseNumber(v))).length >= READABLE * filled.length)
       numbers.push(c);
     else if (dateShare(filled.map(noZone)) >= READABLE) dates.push(c);
   });
+  // A score starts out blank. Where that is the oldest value of every record, its column holds dates and no numbers.
+  const apart = (dates[0] ?? 0) - (numbers[0] ?? 0);
+  for (const d of dates) if (empty.includes(d - apart)) numbers.push(d - apart);
+  numbers.sort((a, b) => a - b);
   if (!numbers.length || numbers.length !== dates.length)
     throw new InputError(
       `The history file should hold a date for each score. It has ${numbers.length} ${numbers.length === 1 ? "column" : "columns"} of numbers and ${dates.length} of dates. ${CANNOT}`,
@@ -96,6 +106,7 @@ function readHistory(t: Table): Map<string, { value: string; t: number }[]> {
   });
   return out;
 }
+const decimals = (v: number) => (Number.isNaN(v) ? 0 : (String(v).split(".")[1]?.length ?? 0));
 const noZone = (v: string) => v.trim().replace(/\s*\(?(utc|gmt)\)?$/i, "");
 
 /**
@@ -130,12 +141,18 @@ export function rebuild(
   let same = 0,
     both = 0;
   const latest = (h: { value: string; t: number }[]) => h.reduce((a, b) => (b.t > a.t ? b : a)).value;
-  leads.rows.forEach((r, i) => {
+  const pairs = leads.rows.flatMap((r, i) => {
     const h = past.get(key(r[id]));
-    if (!h?.length || Number.isNaN(now[i]!)) return;
-    both++;
-    if (Math.abs(parseNumber(latest(h)) - now[i]!) < 0.51) same++;
+    return h?.length && !Number.isNaN(now[i]!) ? [[parseNumber(latest(h)), now[i]!] as const] : [];
   });
+  // One of the two files may round its scores. Half a step of the coarser one is no difference.
+  const finest = (side: 0 | 1) => pairs.reduce((a, p) => Math.max(a, decimals(p[side])), 0),
+    step = 10 ** -Math.min(finest(0), finest(1)),
+    differs = (a: number, b: number) => !(Math.abs(a - b) < 0.51 * step);
+  for (const [a, b] of pairs) {
+    both++;
+    if (!differs(a, b)) same++;
+  }
   if (!both || same < SAME_NOW * both)
     throw new InputError(
       `The newest score in the history file is the score in "${leads.headers[map.score]}" for only ${same.toLocaleString("en-US")} of ${both.toLocaleString("en-US")} leads. It looks like the history of another score, or the two files were exported at different times.`,
@@ -143,7 +160,7 @@ export function rebuild(
   const dates = [map.created, map.outcomeDate].map((c) =>
       c < 0 ? null : readDates(columnValues(leads, c)).values,
     ),
-    rebuilt: Rebuilt = { days, changed: 0, compared: 0, decided: 0, cut: 0, undated: 0 },
+    rebuilt: Rebuilt = { days, changed: 0, compared: 0, decided: 0, cut: 0, undated: 0, certain: true },
     rows: string[][] = [],
     // The file does not say what kind of record it is about. If nothing in it has more than 20 values, 20 is the limit.
     longest = [...past.values()].reduce((a, h) => Math.max(a, h.length), 0),
@@ -168,7 +185,7 @@ export function rebuild(
     }
     if (then.value !== "" && !Number.isNaN(now[i]!)) {
       rebuilt.compared++;
-      if (Math.abs(parseNumber(then.value) - now[i]!) >= 0.51) rebuilt.changed++;
+      if (differs(parseNumber(then.value), now[i]!)) rebuilt.changed++;
     }
     rows.push(r.map((v, c) => (c === map.score ? then.value : v)));
   });

@@ -30,8 +30,8 @@ import { asTable, h, int, pct, plural, table } from "./dom.js";
 interface Context {
   invented: boolean;
   weeks: number | null;
-  /** Puts scores back with a history file. Resolves to what went wrong, or to nothing when a new answer is on the page. */
-  putBack: (file: File) => Promise<string | null>;
+  /** Puts scores back with a history file, or returns to today's scores without one. Resolves to what went wrong, or to nothing when a new answer is on the page. */
+  putBack: (file: File | null) => Promise<string | null>;
 }
 const p3 = (p: number) => (p < 0.001 ? "under 0.001" : p.toFixed(3));
 const block = (title: string, lead: string | null, ...kids: (Node | null)[]) =>
@@ -46,6 +46,7 @@ export function results(r: Report, c: Context): HTMLElement[] {
   const enough = answered(r);
   const out: (HTMLElement | null)[] = [verdict(r, enough, c)];
   if (!enough && r.cohorts.length) out.push(time(r));
+  if (!enough && r.leaks.length) out.push(leaks(r));
   if (enough) {
     if (r.leaks.length) out.push(leaks(r));
     out.push(
@@ -84,7 +85,15 @@ function verdict(r: Report, enough: boolean, c: Context): HTMLElement {
     left.append(h("p", { class: "pair" }, pairText));
     if (rateText(r)) left.append(h("p", { class: "rates" }, rateText(r)));
     if (r.next) left.append(h("p", { class: "next" }, h("strong", null, "What to do. "), r.next));
-    if (r.rebuilt) left.append(h("p", { class: "when" }, h("strong", null, "Day-one scores. "), dayText(r)));
+    if (r.rebuilt)
+      left.append(
+        h("p", { class: "when" }, h("strong", null, "Day-one scores. "), dayText(r)),
+        h(
+          "button",
+          { type: "button", class: "second", id: "today", onclick: () => void c.putBack(null) },
+          "Use today's scores again",
+        ),
+      );
     else
       left.append(
         h(
@@ -203,7 +212,7 @@ function putBack(c: Context): HTMLElement {
     h(
       "p",
       null,
-      "In HubSpot, open Settings, then Properties. Hover over your score, choose More, then Export property history, as a CSV. Choose that file here. This list also needs HubSpot's Record ID and Create Date. Each lead gets the score it had one day after it was created.",
+      "In HubSpot, open Settings, then Properties. Hover over your score, choose More, then Export property history, as a CSV. Choose that file here. This list also needs HubSpot's Record ID and Create Date, and should have Became a Customer Date. Each lead gets the score it had one day after it was created.",
     ),
     h(
       "p",

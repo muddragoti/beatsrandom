@@ -66,6 +66,8 @@ export type VerdictKind =
   | "fit-not-buyers"
   /** It only looks good because low scores were never called. */
   | "called-not-buyers"
+  /** High scores were called more, and a total of calls cannot say whether that or the score explains the wins. */
+  | "calls-or-score"
   /** Some groups score higher and win more, but among leads of one group it is no help. */
   | "groups-not-leads"
   /** No better than a coin over all leads, but the few best-scored ones do win far more often. */
@@ -155,7 +157,14 @@ export interface Versus {
   differenceLow: number;
   differenceHigh: number;
   pValue: number;
+  /** The one that is clearly ahead, whatever the reason. */
+  ahead: "score" | "other" | null;
+  /** The one to use. Null when neither is ahead, or when something else explains the lead. */
   better: "score" | "other" | null;
+  /** Why the one that is ahead is not called better. Empty when there is nothing to say. */
+  doubt: string;
+  /** Names of columns that were turned around, because 1 seems to be the best there. */
+  turned: string[];
 }
 
 export interface Cohort {

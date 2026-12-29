@@ -13,7 +13,7 @@ export function nextStep(r: Report): string {
   const c = r.challenger,
     table =
       c && c.verdict === "challenger-wins" && c.challenger.low > 0.5
-        ? ` The points table further down did better on ${c.split === "time" ? "the newest leads" : "leads it never saw"}, ${picks(c.challenger.auc)} against ${picks(c.score.auc)}. It uses ${listed(c.rules.map((x) => `"${x.column}"`))}. If ${c.rules.length > 1 ? "all of these are" : "this is"} known the day a lead arrives, use that instead.`
+        ? ` The points table further down did better on ${c.split === "time" ? "the newest leads" : "leads it never saw"}, ${picks(c.challenger.auc)} against ${picks(c.score.auc)}. It uses ${listed(c.rules.map((x) => `"${x.column}"`))}. If ${c.rules.length > 1 ? "all of these are" : "this is"} known the day a lead arrives, try it beside your score on new leads.`
         : "";
   if (r.cutAt !== null && ["barely", "no-better", "cannot-tell", "backwards"].includes(v.kind))
     return `Check again with every lead, including those that score below ${r.cutAt}. Change nothing until then.`;
@@ -46,6 +46,8 @@ export function nextStep(r: Report): string {
         : `Use it to drop bad fits. Do not use it to choose whom to call first among the rest.${table}`;
     case "groups-not-leads":
       return `Do not use it to order the leads of one group. Somebody who calls all groups can start with those that win most, and needs no score for that.${table}`;
+    case "calls-or-score":
+      return `Add the number of calls each lead got in its first week, and check again. Without that figure, have reps work some leads in random order for a few weeks, all to the same plan, then check those.${table}`;
     case "called-not-buyers":
       return `Have reps work some leads in random order for a few weeks, all to the same plan, then check those.${table}`;
     default:

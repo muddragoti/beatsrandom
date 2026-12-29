@@ -343,6 +343,8 @@ for (const width of [375, 768, 1366, 1920])
       await page.setViewportSize({ width, height: 900 });
       bad = await layout(page);
       check(`history layout ${width} ${theme}`, !bad.length, bad.join("; "));
+      await page.waitForTimeout(300); // colours fade when the theme changes
+      await page.locator(".rebuild").scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${out}history-${width}-${theme}.png` });
     }
   await page.emulateMedia({ colorScheme: "light" });
@@ -389,6 +391,29 @@ for (const width of [375, 768, 1366, 1920])
       await page.screenshot({ path: `${out}versus-${width}-${theme}.png`, fullPage: true });
     }
   await page.emulateMedia({ colorScheme: "light" });
+  check(
+    "no winner is named between day one and today",
+    (await page.textContent("main")).includes("This is not a fair race, so no winner is named."),
+  );
+  await page.click(".columns > summary");
+  await page.selectOption('[data-role="score"]', { label: "Fit Model" });
+  await page.selectOption('[data-role="versus"]', { label: "Contact Score" });
+  await page.click("text=Check these columns");
+  await page.waitForFunction(() =>
+    document.querySelector(".verdict")?.textContent.includes('The history file belongs to "Contact Score"'),
+  );
+  check("another score can be chosen, and the history file is not used for it", !(await page.$("#today")));
+  await page.click(".columns > summary");
+  await page.selectOption('[data-role="score"]', { label: "Contact Score" });
+  await page.selectOption('[data-role="versus"]', { label: "None" });
+  await page.click("text=Check these columns");
+  await page.click("#today");
+  await page.waitForSelector(".rebuild");
+  check(
+    "today's scores can be used again",
+    !(await page.textContent(".verdict")).includes("Day-one scores.") &&
+      Number(await page.textContent(".score-line strong")) > 85,
+  );
   await again();
   // Two score columns that disagree: the same, and choosing one gives its answer.
   const twoScores = (name) =>

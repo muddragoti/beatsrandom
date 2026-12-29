@@ -3,7 +3,7 @@
 import { analyze, parseCsv } from "../dist/core/index.js";
 import { rng } from "../dist/core/math.js";
 
-const FILES = 1000;
+const FILES = Number(process.argv[2] ?? 1000);
 const normals = (seed) => {
   const r = rng(seed);
   return () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
@@ -40,6 +40,8 @@ for (const [leads, groups] of [
     );
   }
 console.log(`\nWorst: ${(100 * worst).toFixed(1)}%`);
+// Worse than one in twelve, luck allowed for, is not what the documentation promises.
+if (worst > 0.08 + 3 * Math.sqrt((0.08 * 0.92) / FILES)) process.exitCode = 1;
 
 // And how often does it miss a real difference? Group A picks 50, the others 75, with 15 wins and 45 losses in each.
 let missed = 0;

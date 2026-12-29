@@ -30,7 +30,7 @@ export function shareFacts(r: Report): ShareFacts | null {
     wins: r.wins,
     topFifth: Math.round((100 * capacityAt(r.capacity, 0.2).found) / r.wins),
     money: r.money ? Math.round(100 * r.money.share) : null,
-    dayOne: r.rebuilt !== null,
+    dayOne: r.rebuilt?.certain === true,
     but: r.exceptions.length
       ? `Not for ${r.exceptions.length} of ${r.segments.length + r.segmentsLeftOut} groups of leads`
       : r.verdict.kind === "buyers-untested"
@@ -39,15 +39,17 @@ export function shareFacts(r: Report): ShareFacts | null {
           : "Measured against leads marked as a bad fit"
         : r.verdict.kind === "fit-not-buyers"
           ? r.verdict.title.startsWith("It only knows")
-            ? "Measured without the lowest score"
+            ? "Measured without one very common score"
             : "Measured among leads that were worked"
           : r.verdict.kind === "groups-not-leads"
             ? "Measured among leads of the same group"
             : r.verdict.kind === "called-not-buyers"
               ? "Measured among leads that were called"
-              : r.top
-                ? `Except for the best-scored ${Math.max(1, Math.round((100 * r.top.leads) / r.leads))}%`
-                : "",
+              : r.verdict.kind === "calls-or-score"
+                ? "High scores also got more calls"
+                : r.top
+                  ? `Except for the best-scored ${Math.max(1, Math.round((100 * r.top.leads) / r.leads))}%`
+                  : "",
   };
 }
 
@@ -147,25 +149,20 @@ export function versusText(r: Report): string {
   const mine = `"${r.columns.score}"`,
     other = `"${v.column}"`,
     [a, b] = [picks(v.score.auc), picks(v.other.auc)];
-  const said =
-    v.better === null
-      ? `There is no clear difference on the ${int(v.leads)} leads that have both: ${a} in 100 for ${mine}, ${b} for ${other}.`
-      : `${v.better === "other" ? other : mine} is clearly better on the ${int(v.leads)} leads that have both: ${Math.max(a, b)} in 100 against ${Math.min(a, b)}.`;
-  const best =
-      v.better === "score"
-        ? v.score
-        : v.better === "other"
-          ? v.other
-          : v.score.auc > v.other.auc
-            ? v.score
-            : v.other,
-    more =
-      best.auc >= 0.95
-        ? " It is too good for a score made on day one, so it probably changed once deals were decided."
-        : best.low <= 0.5
-          ? " But neither clearly beats a coin."
-          : "";
-  return `${said}${more} This is fair only if both are from the day each lead arrived. A score worked out today has seen how deals ended.`;
+  const both = `on the ${int(v.leads)} leads that have both`,
+    figures = `${a} in 100 for ${mine}, ${b} for ${other}`,
+    turned = v.turned.length
+      ? ` In ${listed(v.turned.map((x) => `"${x}"`))}, 1 was taken for the best, because low numbers win more often there.`
+      : "";
+  if (r.rebuilt)
+    return `This is not a fair race, so no winner is named. ${mine} holds the scores of the day each lead arrived. ${other} was not put back, so it may have seen how deals ended. It is ${figures}, ${both}.${turned}`;
+  const fair =
+    " This is fair only if both are from the day each lead arrived. A score worked out today has seen how deals ended.";
+  if (v.better)
+    return `${v.better === "other" ? other : mine} is clearly better ${both}: ${Math.max(a, b)} in 100 against ${Math.min(a, b)}.${turned}${fair}`;
+  if (v.ahead)
+    return `${v.ahead === "other" ? other : mine} is ahead ${both}, with ${Math.max(a, b)} in 100 against ${Math.min(a, b)}. That does not make it better. A closer look at it says: ${v.doubt}${turned}`;
+  return `There is no clear difference ${both}: ${figures}.${Math.max(v.score.low, v.other.low) <= 0.5 ? " And neither clearly beats a coin." : ""}${turned}${fair}`;
 }
 
 const pc = (x: number, d = 0) => `${(x * 100).toFixed(d)}%`;
@@ -212,7 +209,6 @@ export function toMarkdown(r: Report): string {
         `| ${cell(b.label)} | ${int(Math.round(b.leads))} | ${int(Math.round(b.wins))} | ${pc(b.rate, 1)} | ${b.lift.toFixed(2)}x |`,
       );
   }
-  if (!answered(r)) return finish(o, r);
   if (r.leaks.length) {
     o.push("", "## Columns that may know the answer already", "");
     for (const l of r.leaks)
@@ -220,6 +216,7 @@ export function toMarkdown(r: Report): string {
         `- **${cell(l.column)}** (${{ leak: "very likely", check: "check", same: "the outcome again" }[l.level]}): ${l.reason}`,
       );
   }
+  if (!answered(r)) return finish(o, r);
   if (r.versus) o.push("", "## Against another score", "", versusText(r));
   if (r.challenger) {
     const c = r.challenger;

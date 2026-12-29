@@ -42,6 +42,7 @@ function fold(text: string, indent = 2, width = 78): string {
 
 export function render(r: Report, p: Paint): string {
   const o: string[] = ["", `  ${p.bold(r.verdict.title)}`, fold(r.verdict.detail), ""];
+  if (r.next) o.push(fold(`What to do: ${r.next}`), "");
   for (const c of r.caveats) o.push(p.coin(fold(c)), "");
   if (r.result && answered(r)) {
     const n = picks(r.result.auc);
@@ -120,7 +121,7 @@ export function render(r: Report, p: Paint): string {
       "",
       p.dim(
         fold(
-          "Was this score read on the day each lead arrived, or today? A score that keeps rising after a sale always looks good.",
+          "Was this score read on the day each lead arrived, or today? A score that keeps rising after a sale always looks good. So does one that decided who got called: add a column with the number of calls to leave out leads that nobody called.",
         ),
       ),
     );

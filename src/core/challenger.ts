@@ -1,5 +1,5 @@
 import type { Challenger, Rule } from "./types.js";
-import { auc, comparePaired, placements } from "./auc.js";
+import { auc, comparePaired, placements, type Groups } from "./auc.js";
 import { evidence, fitBins, type Binner, type Field } from "./fields.js";
 import { rng } from "./math.js";
 
@@ -36,6 +36,7 @@ export function challenge(
   created: Float64Array | null,
   cutoff = Infinity,
   seed?: number,
+  company: Groups | null = null,
 ): Challenger | string {
   if (fields.length === 0) return "There are no other usable columns to build one from.";
   let order = Array.from({ length: won.length }, (_, i) => i);
@@ -101,7 +102,8 @@ export function challenge(
   const testWon = pickRows(won, test);
   const theirs = Float64Array.from(test, (r) => score[r]!);
   const ours = Float64Array.from(test, (r) => total(card, r));
-  const cmp = comparePaired(theirs, ours, testWon);
+  const together = company && test.map((r) => company[r]!),
+    cmp = comparePaired(theirs, ours, testWon, together);
   const rules: Rule[] = card.fields.map((f, i) => ({
     column: f.name,
     bands: card.bins[i]!.labels.map((label, k) => ({
@@ -120,8 +122,8 @@ export function challenge(
     trainLeads: train.length,
     testLeads: test.length,
     testWins: wTest,
-    score: auc(theirs, testWon),
-    challenger: auc(ours, testWon),
+    score: auc(theirs, testWon, together),
+    challenger: auc(ours, testWon, together),
     difference: cmp.difference,
     differenceLow: cmp.low,
     differenceHigh: cmp.high,

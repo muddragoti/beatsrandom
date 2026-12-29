@@ -8,13 +8,34 @@ const DELIMITERS = [",", ";", "\t", "|"] as const;
 /** Only a name can tell the day number 45678 from any other number. */
 const DATE_NAME = /(^|[^a-z])(date|created|closed|converted)([^a-z]|$)/i;
 
+/** Text from the bytes of a file. Excel also writes UTF-16, and older versions the Windows character set. */
+export function decode(bytes: Uint8Array): string {
+  const is = (a: number, b: number) => bytes[0] === a && bytes[1] === b;
+  if (is(0xff, 0xfe)) return new TextDecoder("utf-16le").decode(bytes);
+  if (is(0xfe, 0xff)) return new TextDecoder("utf-16be").decode(bytes);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+
+/** The number of cells that most rows have. */
+function usualWidth(rows: string[][]): number {
+  const n = new Map<number, number>();
+  for (const r of rows) n.set(r.length, (n.get(r.length) ?? 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? 0;
+}
+
 /** Picks the delimiter that splits the first lines into the most consistent number of cells. */
 export function detectDelimiter(text: string): string {
   let best = ",";
   let bestScore = 0;
   for (const d of DELIMITERS) {
-    const counts = parseRows(text, d, 20).map((r) => r.length);
-    const first = counts[0] ?? 0;
+    const rows = parseRows(text, d, 20),
+      counts = rows.map((r) => r.length);
+    // A title above the table has no delimiter in it.
+    const first = (counts[0] ?? 0) > 1 ? counts[0]! : usualWidth(rows);
     if (first < 2) continue;
     const same = counts.filter((c) => c === first).length / counts.length;
     const score = same * 1000 + first;
@@ -25,6 +46,9 @@ export function detectDelimiter(text: string): string {
   }
   return best;
 }
+
+/** Reports put a title, a date and who ran them above the column names. */
+const TITLE_ROWS = 15;
 
 /** A swallowed row looks like the rows around it. This many in one cell are not a note that happens to hold commas. */
 const SWALLOWED = 3;
@@ -120,13 +144,24 @@ export function parseCsv(input: string): Table {
   if (sep) text = text.slice(sep[0].length);
   const delimiter = sep?.[1] ?? detectDelimiter(text);
   const all = parseRows(text, delimiter, Infinity, true);
+  const warnings: string[] = [];
+  // Half the usual cells or fewer are no row of column names.
+  const usual = usualWidth(all),
+    start = all
+      .slice(0, TITLE_ROWS + 1)
+      .findIndex((r) => r.filter((c) => c.trim() !== "").length > Math.max(1, usual / 2));
+  if (start > 0) {
+    all.splice(0, start);
+    warnings.push(
+      `${start === 1 ? "The first line was" : `The first ${start} lines were`} taken for a title above the table and left out.`,
+    );
+  }
   const head = all[0];
   if (!head || head.length < 2)
     throw new InputError(
       "Only one column was found. The file needs at least a score column and an outcome column.",
     );
   if (all.length < 2) throw new InputError("The file has column names but no rows under them.");
-  const warnings: string[] = [];
   const seen = new Map<string, number>();
   const headers = head.map((h, i) => {
     const name = h.trim() || `Column ${i + 1}`;

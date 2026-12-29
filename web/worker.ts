@@ -1,6 +1,7 @@
 import {
   analyze,
   columnValues,
+  decode,
   detectMapping,
   distinct,
   guessOutcome,
@@ -78,7 +79,9 @@ self.onmessage = async (m: MessageEvent<Ask>) => {
   let a: Answer;
   try {
     if (q.do === "load") {
-      table = parseCsv(typeof q.file === "string" ? q.file : await q.file.text());
+      table = parseCsv(
+        typeof q.file === "string" ? q.file : decode(new Uint8Array(await q.file.arrayBuffer())),
+      );
       a = answer(q.id, table, detectMapping(table));
     } else if (!table) a = { id: q.id, ok: false, problem: "Choose a file first." };
     else if (q.do === "analyze") a = answer(q.id, table, q.mapping);

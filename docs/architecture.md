@@ -24,6 +24,7 @@ flowchart TD
   columns --> values[values.ts: scores, dates, grades]
   values --> select[select.ts: which leads count, and as what]
   select --> doubts[doubts.ts: every other way to read the file]
+  select --> related[related.ts: which leads belong together, who was called]
   doubts -- readings disagree --> question[A question, no verdict]
   doubts -- readings agree --> analyze[analyze.ts]
   analyze --> groups[groups.ts: over time, by group]
@@ -33,7 +34,8 @@ flowchart TD
   analyze --> leaks[leaks.ts: columns that know the answer]
   leaks --> challenger[challenger.ts: points table]
   auc --> verdict[verdict.ts: plain words]
-  verdict --> report[Report]
+  verdict --> next[next.ts: what to do now]
+  next --> report[Report]
   lift --> report
   challenger --> report
   groups --> report

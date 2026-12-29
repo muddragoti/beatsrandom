@@ -186,8 +186,10 @@ button {
   color: var(--ink);
   background: var(--tint);
 }
-select {
+select,
+input[type="date"] {
   background: var(--bg);
+  color: inherit;
   border: 1px solid var(--edge);
   border-radius: 8px;
   min-height: 40px;
@@ -495,7 +497,8 @@ summary::marker {
   font-weight: 600;
   min-width: 0;
 }
-.picks select {
+.picks select,
+.picks input {
   width: 100%;
   font-weight: 400;
 }
@@ -572,6 +575,11 @@ summary::marker {
   color: var(--muted);
   max-width: 60ch;
   margin-top: 16px;
+}
+.next {
+  max-width: 60ch;
+  margin-top: 16px;
+  font-size: 17px;
 }
 .caveat {
   max-width: 60ch;

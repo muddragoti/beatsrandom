@@ -6,6 +6,7 @@ import {
   analyze,
   answered,
   columnValues,
+  decode,
   detectMapping,
   EVERYONE_ELSE,
   guessOutcome,
@@ -15,7 +16,9 @@ import {
   readOutcome,
   shareFacts,
   shareSvg,
+  sinceLast,
   toMarkdown,
+  type Before,
   type Mapping,
   type Table,
 } from "../core/index.js";
@@ -35,9 +38,11 @@ const HELP = `
     --lost-column <column>               where lost leads are marked, when not in the outcome.
                                          "none" counts everyone who was not won as lost
     --created <column>  --closed <column>  --segment <column>
+    --since <yyyy-mm-dd>                 only leads created since then, for a score that was changed
     --json                               full report as JSON
     --md <file>  --card <file.svg>       save a report or a share card
     --fail-under <50-100>                exit 2 if the score picks fewer winners in 100
+    --compare <last.json>                exit 2 if it clearly got worse since an earlier --json report
     --seed <number>
 
   Rebuild past scores from HubSpot (read only)
@@ -52,7 +57,7 @@ const HELP = `
     --include <a,b>                      other properties, as they stood that day
     --created-after <yyyy-mm-dd>
 
-  Exit codes: 0 fine, 1 problem with the input, 2 below --fail-under, 3 no verdict possible.
+  Exit codes: 0 fine, 1 problem with the input, 2 below --fail-under or worse than --compare, 3 no verdict possible.
 `;
 
 const list = (s: string) =>
@@ -128,6 +133,22 @@ function countAs(t: Table, now: Mapping, won?: string, lost?: string, lostColumn
   return { ...said, filledMeansWon: false, lostColumn: -1, lost: values };
 }
 
+/** An earlier report, as --json wrote it. */
+function earlier(path: string): Before {
+  let r: Partial<Before> | null = null;
+  try {
+    r = JSON.parse(readFileSync(path, "utf8")) as Partial<Before> | null;
+  } catch {
+    // Said below, whatever the reason was.
+  }
+  const x = r?.result;
+  if (!x || [x.auc, x.se, x.low, x.high, x.wins, x.losses].some((n) => typeof n !== "number"))
+    throw new UsageError(
+      `${path} holds no earlier result. Save one with: beatsrandom leads.csv --json > last.json`,
+    );
+  return { result: x };
+}
+
 export interface Io {
   out(s: string): void;
   err(s: string): void;
@@ -153,9 +174,11 @@ export async function run(argv: string[], io: Io): Promise<number> {
         created: { type: "string" },
         closed: { type: "string" },
         segment: { type: "string" },
+        since: { type: "string" },
         md: { type: "string" },
         card: { type: "string" },
         "fail-under": { type: "string" },
+        compare: { type: "string" },
         seed: { type: "string" },
         "score-property": { type: "string" },
         "outcome-property": { type: "string" },
@@ -250,7 +273,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
         : pos[0]!;
     let text: string;
     try {
-      text = readFileSync(file, "utf8");
+      text = decode(readFileSync(file));
     } catch {
       throw new UsageError(`Could not read ${String(file)}. Check the path.`);
     }
@@ -270,6 +293,10 @@ export async function run(argv: string[], io: Io): Promise<number> {
       // A column the person named must not also play a role we guessed.
       if (m[k] === undefined && Object.values(m).includes(found[k])) m[k] = -1;
     }
+    if (v.since !== undefined) {
+      m.since = Date.parse(v.since);
+      if (Number.isNaN(m.since)) throw new UsageError("--since must be a date such as 2026-01-31.");
+    }
     const seed = v.seed === undefined ? undefined : Number(v.seed);
     if (seed !== undefined && !Number.isInteger(seed)) throw new UsageError("--seed must be a whole number.");
     let floor: number | null = null;
@@ -279,6 +306,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
       if (!(floor >= 0 && floor <= 100)) throw new UsageError("--fail-under takes a number from 50 to 100.");
     }
 
+    const last = v.compare === undefined ? null : earlier(v.compare);
     const report = analyze(table, { mapping: m, ...(seed !== undefined ? { seed } : {}) });
     if (v.md) writeFileSync(v.md, toMarkdown(report));
     if (v.card) {
@@ -293,19 +321,23 @@ export async function run(argv: string[], io: Io): Promise<number> {
       io.out(
         report.verdict.title === "Which leads were lost?"
           ? '  Name the values with --lost "a,b", and their column with --lost-column if it is not the outcome.\n  "--lost-column none" counts everyone else as lost.\n'
-          : report.verdict.title.startsWith("Which column")
-            ? "  Name the right columns with --score and --outcome, even if they are the ones above.\n"
-            : "  Change these with --score, --outcome, --created and --closed.\n",
+          : report.verdict.title === "The score changed over time"
+            ? "  Leave out older leads with --since 2026-01-31, using the day the score last changed.\n"
+            : report.verdict.title.startsWith("Which column")
+              ? "  Name the right columns with --score and --outcome, even if they are the ones above.\n"
+              : "  Change these with --score, --outcome, --created and --closed.\n",
       );
     }
     if (!answered(report)) return 3;
+    const since = last && sinceLast(last, report);
+    if (since) (v.json ? io.err : io.out)(`  ${since.text}\n`);
     if (floor !== null && report.result!.auc * 100 < floor) {
       io.err(
         `  Below the limit: ${(report.result!.auc * 100).toFixed(1)} in 100, and --fail-under is ${floor}.`,
       );
       return 2;
     }
-    return 0;
+    return since?.worse ? 2 : 0;
   } catch (e) {
     const known =
       e instanceof InputError ||

@@ -10,6 +10,16 @@ AUC ignores the scale of the score, so a 1 to 5 grade and a 0 to 1,000 number ca
 
 **Range.** DeLong, DeLong and Clarke-Pearson (1988), using the fast rank method of Sun and Xu (2014). The interval is built on the logit scale so it stays between 0 and 1. If the score separates every win from every loss, that method gives zero width, which is false certainty, so a rule-of-three bound is used instead. (`auc.ts`)
 
+**Several contacts from one company.** Colleagues are won or lost together and often have similar scores, so they are not separate proof. When the file has a company, account or domain column, or work email addresses, each company counts as one source of chance: the DeLong parts of its leads are added up before their spread is taken, as in Obuchowski (1997). The figure itself does not change, only its range. It applies when at least 30 companies appear more than once. `npm run bench:companies` gives each company one outcome and scores that share 80% of their spread, 1,000 files of 1,000 leads per line:
+
+| Contacts per company | Useless score gets a confident answer | The same, counted as strangers | 95% range holds the truth | The same, counted as strangers |
+|---|---|---|---|---|
+| 1 | 4.9% | 4.9% | 94.6% | 94.6% |
+| 3 | 5.0% | 22.5% | 94.0% | 77.1% |
+| 5 | 5.8% | 32.4% | 94.6% | 68.3% |
+
+The ranges on wins found, money and groups redraw or add up whole companies in the same way. The win rate bars are widened instead. (`related.ts`)
+
 ## The verdict
 
 | Verdict | Rule |
@@ -18,6 +28,8 @@ AUC ignores the scale of the score, so a 1 to 5 grade and a 0 to 1,000 number ca
 | No verdict | The file can be read in two ways, and they lead to different verdicts |
 | It spots bad fits, not buyers | Above 50 with all losses, but not without the leads marked as a bad fit |
 | It spots bad fits. Buyers are untested | Above 50, but fewer than 30 losses are left without the bad fits, which are most of them |
+| It follows who was called, not who buys | Above 50 with all losses, but not among the leads that somebody called |
+| Most lost leads were never called | Above 50, but fewer than 30 losses are left among the leads that somebody called |
 | Suspiciously bad | The range is below 50, and the estimate is 5 or less |
 | Backwards | The whole range is below 50 |
 | No better than a coin flip | The range includes 50 and ends below 60 |
@@ -37,9 +49,17 @@ The cut-offs at 5, 60, 75 and 95 are judgement calls.
 
 **Who was lost.** Values that start with won, lost, unqualified, disqualified, rejected, not converted or not interested count as such, also after "Closed" or a stage number: "Closed Lost - No budget", "7 - Closed Won". "Won't buy" and "Won by competitor" are losses. "Booked" is a win only when the column has no other word for one. If the outcome only knows wins, as a lifecycle stage or a date won does, losses are taken from a column of lost dates, or else from the words for lost in the lead status. That column must mark at least 30 of the other leads, or a tenth of them, and no more than a tenth of the wins. A value that is neither known nor a usual open stage, such as "Ghosted", is left out and named in a note. The answer is also worked out with those leads as lost. If the verdict changes and they add more than 5% to the losses, you are asked. The 5% is a judgement call. (`readOutcome` in `columns.ts`)
 
-**Open leads behind a plain "no".** When losses are marked only by "no", 0 or a blank, a "no" can mean "not yet". A yes or no column called "Closed" or "Lost", or else a stage or status column that has a word for lost or says "Closed", then decides: rows that are neither won, lost nor closed there are left out and counted. The name alone is not enough, because a "Lead Status" may only say who was qualified. At least nine in ten wins must sit under a won or closed value, or under a value that nearly only wins have. If they do not, the next such column is tried. Stage names may carry the name of their pipeline, as in "Closed won (Sales Pipeline)". If the file has no such column, other signs are tried, and the answer is worked out with and without the leads they show as open: a status that says they are still being worked, a close date that is blank or still to come, or a blank lost reason. If the status holds only words the tool does not know, those with the lowest scores are taken for open one after the other, and then those with the highest. If any of this changes the answer, you are asked. If not, or if there is no sign at all, every "no" counts as lost and the report says so beside the verdict. (`openColumn` in `columns.ts`, `lostOrOpen` in `doubts.ts`)
+**Open leads behind a plain "no".** When losses are marked only by "no", 0 or a blank, a "no" can mean "not yet". A yes or no column called "Closed" or "Lost", or else a stage or status column that has a word for lost or says "Closed", then decides: rows that are neither won, lost nor closed there are left out and counted. The name alone is not enough, because a "Lead Status" may only say who was qualified. At least nine in ten wins must sit under a won or closed value, or under a value that nearly only wins have. If they do not, the next such column is tried. Stage names may carry the name of their pipeline, as in "Closed won (Sales Pipeline)". If the file has no such column, other signs are tried, and the answer is worked out with and without the leads they show as open: a status that says they are still being worked, a close date that is blank or still to come, or a blank lost reason. If the status holds only words the tool does not know, those with the lowest scores are taken for open one after the other, and then those with the highest, for up to 12 words. If any of this changes the answer, you are asked. If not, or if there is no sign at all, every "no" counts as lost and the report says so beside the verdict. (`openColumn` in `columns.ts`, `lostOrOpen` in `doubts.ts`)
 
 **Bad fits.** A lead marked unqualified, disqualified, junk, spam, invalid or a bad fit was never a real prospect. Telling those from buyers is easier than telling who buys. So when a score beats a coin, the answer is worked out again without them. If it no longer does, that is the verdict, and all figures are for the leads that were worked. If it still does, the second figure is given when it differs by 3 or more. A team may use "Unqualified" for every lost lead. The report says what follows in that case too. (`select.ts`)
+
+**Leads nobody called.** Reps start with the high scores, and a lead without a call cannot be won. So the score helps to cause its own result. If a column says how often a lead was called or contacted, or when last, and a lead without any was almost never won, the lost leads without any are left out. The verdict is for the rest. The report gives the figure with them too, when it differs by 3 or more. This removes the largest part of the effect, not all of it: a lead called once had less chance than one called five times. (`amongCalled` in `select.ts`)
+
+**When scores and win rates both move.** If scores crept up over the year while the win rate rose, new leads have both higher scores and more wins, and a useless score looks good. So the answer is worked out again with each lead compared only to others created in the same month. If that changes the verdict, or the figure by 3 or more, and is unlikely to be luck (p under 0.01), it is the one shown, and the report says so. (`byMonth` in `select.ts`)
+
+**When the score itself was changed.** The older and newer half of the leads are compared. If they differ (p under 0.01), and the newer half would get another kind of verdict than the whole file or is 10 or more away from it, there is no single verdict. The report gives both figures and asks for the day the score changed. The same goes for leads without a created date, which are often old ones moved over from another system. The 10 is a judgement call. (`changed` in `analyze.ts`, `undatedDiffer` in `doubts.ts`)
+
+**Scores set after the sale.** Some systems set a won lead to 0 or 100. When one end of the scale holds many wins and hardly any losses, the answer is worked out without those leads as well. If it changes, you are asked. (`setAfterwards` in `doubts.ts`)
 
 **Dates.** The created date is a column of dates with "created" in its name, then "Lead Date" or "Date", then words such as received, submitted or opened. The date won is one with "closed", "won" or "converted". Expected, estimated, last, next and lost dates are never used, nor is the arrival of a payment or a proposal. If the file has dates but one of the two is not recognised, or is there but cannot be read, the report says so, because leads too new to judge cannot be found without both. Day numbers from a spreadsheet, such as 45678, are read as dates in a column named as one.
 
@@ -92,6 +112,8 @@ A period or group needs 10 wins and 10 losses to be shown. Older and newer halve
 
 Each group is compared with everyone else, and the p-values are Holm-adjusted for the number of groups. Two groups are simply compared with each other, which is one test and needs no adjusting. The 12 largest groups are always listed. Beyond those, every group with enough results is compared too, up to the 50 largest. The report says how many were left out. Both comparisons are made on the logit scale, where the error of an AUC near 100 is more even. A flawless group gets half a wrong pair and the Hanley and McNeil (1982) standard error, because DeLong gives it none. (`compareIndependent` in `auc.ts`)
 
+`--compare` sets a report beside an earlier one in the same way, as two independent samples. If many leads are in both files, a real change is harder to see than this test assumes, so it errs towards "could be luck".
+
 How often does it cry wolf? In `npm run bench:groups` every group is truly the same, so any flag is wrong. The aim is 5% of files. One lead in four is won, 1,000 files per cell:
 
 | The score truly picks | 5 groups, 600 leads | 5 groups, 250 leads | 10 groups, 1,200 leads |
@@ -114,4 +136,4 @@ Shown only if the score looks like a probability: numbers between 0 and 1, perce
 
 ## Checking all this
 
-`test/fixtures/make_reference.py` computes AUC with scikit-learn, Wilson intervals and normal tails with SciPy, and DeLong from its slow textbook definition in NumPy. The TypeScript must match. Property tests check, among others, that AUC equals the literal pair count, that reversing a score mirrors it, and that row order never matters. `test/misread.test.ts` holds files that once got a confident wrong answer.
+`test/fixtures/make_reference.py` computes AUC with scikit-learn, Wilson intervals and normal tails with SciPy, and DeLong from its slow textbook definition in NumPy. The TypeScript must match. Property tests check, among others, that AUC equals the literal pair count, that reversing a score mirrors it, and that row order never matters. `test/misread.test.ts` holds files that once got a confident wrong answer, and `test/traps.test.ts` files that were read correctly and misled all the same. Those are drawn many times over, because one lucky draw proves nothing.

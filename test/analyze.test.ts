@@ -109,6 +109,9 @@ describe("results over time", () => {
     expect(t.pValue).toBe(compareIndependent(t.early, t.late));
     expect(t.pValue).toBeLessThan(0.001);
     expect(trendText(r)).toContain("unlikely to be luck alone");
+    expect(r.verdict).toMatchObject({ kind: "unclear", title: "The score changed over time" });
+    expect(r.verdict.detail).toContain("Choose the day the score last changed");
+    expect(r.cohorts.length).toBeGreaterThan(1);
   });
   it("counts weeks as weeks", () => {
     expect(r.weeks).toBeCloseTo(10, 10);

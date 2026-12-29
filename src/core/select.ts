@@ -1,5 +1,5 @@
 import type { AucResult, Mapping, Maturity, Table, Verdict } from "./types.js";
-import { auc } from "./auc.js";
+import { auc, aucWithin, midranks } from "./auc.js";
 import {
   columnValues,
   EVERYONE_ELSE,
@@ -14,7 +14,7 @@ import { ID_NAME } from "./fields.js";
 import { quantile } from "./math.js";
 import { listed } from "./share.js";
 import { DAY, isBlank, noScore, readDates } from "./values.js";
-import { beatsCoin, MIN_LOSSES, picks, span, verdict } from "./verdict.js";
+import { beatsCoin, MIN_LOSSES, picks, side, span, verdict } from "./verdict.js";
 
 /** Above this share of leads too new to judge, the whole report leaves them out. A judgement call. */
 const MANY_TOO_NEW = 0.1;
@@ -32,11 +32,27 @@ export interface Source {
   dates: Dates;
   /** Rows that are copies of others. */
   skip: Set<number>;
+  /** Which leads belong to one company, by row. */
+  company: Company | null;
+  /** The column that says whether anybody ever called a lead. */
+  effort: Effort | null;
+}
+export interface Company {
+  name: string;
+  ids: Int32Array;
+}
+export interface Effort {
+  column: number;
+  called: (row: number) => boolean;
 }
 /** Another way to read the same file. Each one answers a doubt about it, see doubts.ts. */
 export interface Way {
-  /** Every status that is not plainly open is a loss. */
-  unsureIsLost?: boolean;
+  /** Statuses to count as lost although this tool does not know them. */
+  alsoLost?: (value: string) => boolean;
+  /** Keep leads without a created date where those too new to judge are left out. */
+  keepUndated?: boolean;
+  /** Leave out leads that nobody ever called. */
+  onlyCalled?: boolean;
   /** Leads that were not won, but that something in the file shows as still open. */
   open?: (row: number) => boolean;
   /** Losses that were never real prospects. */
@@ -57,6 +73,8 @@ export interface Selection {
   noScoreWins: number;
   badScore: number;
   tooNew: number;
+  /** Leads left out because no date says how old they are. */ undated: number;
+  /** Leads left out because nobody ever called them. */ uncalled: number;
   /** Lost leads left out because they never were a fit. */ badFit: number;
   wins: number;
   losses: number;
@@ -66,8 +84,10 @@ export interface Selection {
   cutoff: number;
   result: AucResult | null;
   verdict: Verdict;
-  /** What counting bad fits as losses does to the answer, when that has to be said beside the verdict. */
-  badFitNote: string;
+  /** Which of the leads that count belong to one company. Null when that is not known, or when each has its own. */
+  company: Int32Array | null;
+  /** What has to be said beside the verdict about how leads were compared. */
+  notes: string[];
 }
 
 const ANY = "any value";
@@ -76,7 +96,7 @@ function pick(s: Source, way: Way): Selection {
   const { table: t, map, values, dates, skip } = s,
     lostIn = map.lostColumn ?? -1;
   const maybeLost = (v: string) =>
-    way.unsureIsLost === true && !isBlank(v) && !isOpen(v) && !isNo(v) && guessOutcome([v]).won.length === 0;
+    !isBlank(v) && !isOpen(v) && !isNo(v) && guessOutcome([v]).won.length === 0 && way.alsoLost?.(v) === true;
   const wonSet = new Set(map.won.map((v) => v.toLowerCase())),
     lostSet = new Set(map.lost.map((v) => v.toLowerCase()));
   const said = columnValues(t, map.outcome),
@@ -95,7 +115,17 @@ function pick(s: Source, way: Way): Selection {
     return lostSet.has(key) || maybeLost(cell) ? cell.trim() || "blank" : null;
   };
   const tally = { won: new Map<string, number>(), lost: new Map<string, number>() },
-    left = { open: 0, notYet: 0, noScore: 0, noScoreWins: 0, badScore: 0, tooNew: 0, badFit: 0 };
+    left = {
+      open: 0,
+      notYet: 0,
+      noScore: 0,
+      noScoreWins: 0,
+      badScore: 0,
+      tooNew: 0,
+      undated: 0,
+      uncalled: 0,
+      badFit: 0,
+    };
   let kept: { row: number; won: number; by: string }[] = [];
   t.rows.forEach((row, i) => {
     if (skip.has(i)) return;
@@ -109,6 +139,7 @@ function pick(s: Source, way: Way): Selection {
         way.open?.(i))
     )
       left.notYet++;
+    else if (way.onlyCalled && s.effort && !s.effort.called(i)) left.uncalled++;
     else if (!won[i] && way.notBadFits && isBadFit(by)) left.badFit++;
     else if (!Number.isNaN(values[i]!)) kept.push({ row: i, won: Number(won[i]), by });
     else if (noScore(row[map.score] ?? "")) {
@@ -122,23 +153,28 @@ function pick(s: Source, way: Way): Selection {
   const age = settling(rows(), outcome(), dates);
   let maturity: Maturity | null = null;
   if (age) {
-    const old = kept.filter((k) => dates.created![k.row]! <= age.cutoff),
-      setAside = age.young > kept.length * MANY_TOO_NEW;
+    const undated = (k: { row: number }) => Number.isNaN(dates.created![k.row]!),
+      setAside = age.young > kept.length * MANY_TOO_NEW,
+      old = kept.filter((k) =>
+        undated(k) ? way.keepUndated === true : dates.created![k.row]! <= age.cutoff,
+      );
     maturity = {
       medianDays: age.medianDays,
       p90Days: age.p90Days,
       immatureLeads: age.young,
+      undated: 0,
       setAside,
       matured: result(
         old.map((k) => k.row),
         old.map((k) => k.won),
-        values,
+        s,
         30,
       ),
-      everyone: result(rows(), outcome(), values),
+      everyone: result(rows(), outcome(), s),
     };
     if (setAside) {
-      left.tooNew = kept.length - old.length;
+      left.tooNew = age.young;
+      left.undated = maturity.undated = kept.length - old.length - age.young;
       kept = old;
     }
   }
@@ -156,7 +192,8 @@ function pick(s: Source, way: Way): Selection {
   };
   const wins = ended.reduce((a, b) => a + b, 0),
     losses = keep.length - wins,
-    r = result(keep, ended, values);
+    r = result(keep, ended, s),
+    company = s.company && Int32Array.from(keep, (i) => s.company!.ids[i]!);
   return {
     ...left,
     keep,
@@ -172,9 +209,91 @@ function pick(s: Source, way: Way): Selection {
     cutoff: age?.cutoff ?? Infinity,
     result: r,
     verdict: verdict(r, wins, losses),
-    badFitNote: "",
+    company: company && new Set(company).size < keep.length ? company : null,
+    notes: [],
   };
 }
+
+/** Below this, the gap between the two ways to compare is no accident. */
+const SURE = 0.01;
+
+/**
+ * Compares each lead with others created in the same month when that changes the answer or the figure. A rep chooses between leads that are
+ * there at the same time. Each score is then replaced by its place among the scores of its month.
+ */
+function byMonth(x: Selection): Selection {
+  if (!x.created || !x.result) return x;
+  const month = Array.from(x.created, (t) => {
+      const d = new Date(t);
+      return Number.isNaN(t) ? -1 : d.getUTCFullYear() * 12 + d.getUTCMonth();
+    }),
+    own = aucWithin(x.score, x.won, month, x.company);
+  if (!own || own.pValue >= SURE) return x;
+  const v = verdict(own.result, x.wins, x.losses);
+  if (side(v) === side(x.verdict) && Math.abs(picks(own.result.auc) - picks(x.result.auc)) < SAME) return x;
+  const rows = new Map<number, number[]>(),
+    score = new Float64Array(x.score.length);
+  month.forEach((m, i) => {
+    const r = rows.get(m);
+    if (r) r.push(i);
+    else rows.set(m, [i]);
+  });
+  for (const r of rows.values())
+    midranks(r.map((i) => x.score[i]!)).forEach((place, k) => (score[r[k]!] = (place - 0.5) / r.length));
+  return {
+    ...x,
+    score,
+    result: own.result,
+    verdict: v,
+    notes: [
+      `Scores or win rates changed over time in this file. So each lead was compared with others created in the same month, which is the choice a rep has. Across all months at once the score would seem to pick the winner ${picks(x.result.auc)} times in 100.`,
+    ],
+  };
+}
+
+/**
+ * A lead that nobody called could not be won. When reps call high scores first, low scores lose for that reason alone, and any
+ * score looks good. So where a column says who was called, the answer has to hold among those leads.
+ */
+function amongCalled(s: Source, way: Way): Selection {
+  const all = byMonth(pick(s, way));
+  if (!s.effort || way.onlyCalled || !all.result) return all;
+  const called = byMonth(pick(s, { ...way, onlyCalled: true })),
+    lostUncalled = all.losses - called.losses,
+    column = `"${s.table.headers[s.effort.column]}"`;
+  // Were many won without a call, the column would be about something else.
+  if (lostUncalled < all.losses * UNCALLED || all.wins - called.wins > all.wins * UNCALLED) return all;
+  if (called.losses < MIN_LOSSES || !called.result)
+    return !beatsCoin(all.verdict)
+      ? all
+      : {
+          ...all,
+          verdict: {
+            kind: "buyers-untested",
+            title: "Most lost leads were never called",
+            detail: `Going by ${column}, nobody called ${lostUncalled.toLocaleString("en-US")} of the ${all.losses.toLocaleString("en-US")} lost leads. If reps call high scores first, low scores lose because of that, whatever the score is worth. Call some low scores too, and check again.`,
+          },
+        };
+  const n = picks(called.result.auc);
+  if (beatsCoin(all.verdict) && !beatsCoin(called.verdict))
+    return {
+      ...called,
+      verdict: {
+        kind: "called-not-buyers",
+        title: "It follows who was called, not who buys",
+        detail: `Among leads that somebody called, it is ${called.verdict.kind === "backwards" || called.verdict.kind === "too-bad" ? "worse than" : called.verdict.kind === "cannot-tell" ? "not clearly better than" : "no better than"} a coin. It only looks better, with ${picks(all.result.auc)} in 100, when leads that nobody called count as lost.`,
+      },
+    };
+  return {
+    ...called,
+    notes: [
+      ...called.notes,
+      `Going by ${column}, nobody called ${lostUncalled.toLocaleString("en-US")} lost leads, so they had no chance to be won. They are left out.${Math.abs(n - picks(all.result.auc)) < SAME ? "" : ` With them the score would seem to pick the winner ${picks(all.result.auc)} times in 100.`}`,
+    ],
+  };
+}
+/** Fewer uncalled leads than this share are not worth a second reading. */
+const UNCALLED = 0.1;
 
 /** A gap smaller than this between two readings, in picks out of 100, is not worth a sentence. */
 const SAME = 3;
@@ -186,12 +305,14 @@ const SAME = 3;
  * help in choosing among real prospects. So a good answer has to hold without them too.
  */
 export function select(s: Source, way: Way = {}): Selection {
-  const all = pick(s, way);
+  const all = amongCalled(s, way);
+  // Whatever was left out above stays out below.
+  if (all.uncalled) way = { ...way, onlyCalled: true };
   const words = all.counted.lost.filter((x) => isBadFit(x.value)),
     marked = listed(words.slice(0, 3).map((x) => `"${x.value}"`)),
     badFits = words.reduce((n, x) => n + x.leads, 0);
   if (!badFits || !all.result || !beatsCoin(all.verdict)) return all;
-  const real = pick(s, { ...way, notBadFits: true });
+  const real = byMonth(pick(s, { ...way, notBadFits: true }));
   if (real.losses < MIN_LOSSES || !real.result) {
     if (badFits <= all.losses / 2) return all;
     const who =
@@ -212,7 +333,10 @@ export function select(s: Source, way: Way = {}): Selection {
       ? all
       : {
           ...all,
-          badFitNote: `Leads marked ${marked} count as lost here. Without them the score picks the winner ${n} times in 100 (likely range ${range}).`,
+          notes: [
+            ...all.notes,
+            `Leads marked ${marked} count as lost here. Without them the score picks the winner ${n} times in 100 (likely range ${range}).`,
+          ],
         };
   return {
     ...real,
@@ -224,12 +348,13 @@ export function select(s: Source, way: Way = {}): Selection {
   };
 }
 
-function result(rows: number[], outcome: number[], values: Float64Array, min = 1): AucResult | null {
+function result(rows: number[], outcome: number[], s: Source, min = 1): AucResult | null {
   const wins = outcome.reduce((a, b) => a + b, 0);
   return wins >= min && rows.length - wins >= min
     ? auc(
-        Float64Array.from(rows, (i) => values[i]!),
+        Float64Array.from(rows, (i) => s.values[i]!),
         outcome,
+        s.company && rows.map((i) => s.company!.ids[i]!),
       )
     : null;
 }

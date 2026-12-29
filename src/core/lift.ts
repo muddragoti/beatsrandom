@@ -1,4 +1,5 @@
 import type { Band, CalibrationBin, CapacityPoint } from "./types.js";
+import type { Groups } from "./auc.js";
 import { quantile, rng, wilson } from "./math.js";
 
 /** Leads sharing a score, best score first. */
@@ -49,12 +50,16 @@ function winsAt(wins: ArrayLike<number>, sizes: ArrayLike<number>, at: number[])
 
 const STEPS = 50;
 
-/** Wins found when working the best-scored share of leads, with a stratified bootstrap 95% range. */
+/**
+ * Wins found when working the best-scored share of leads, with a bootstrap 95% range. Wins and losses are drawn apart, so that
+ * their number stays the same. Where leads belong to companies, whole companies are drawn instead.
+ */
 export function capacityCurve(
   score: ArrayLike<number>,
   won: ArrayLike<number>,
   seed?: number,
   resamples?: number,
+  company: Groups | null = null,
 ): CapacityPoint[] {
   const n = score.length;
   const { groups, member } = ties(score, won);
@@ -75,9 +80,39 @@ export function capacityCurve(
   const draws = at.map(() => new Float64Array(B));
   const rw = new Float64Array(groups.length),
     rs = new Float64Array(groups.length);
+  const colleagues = new Map<number, number[]>();
+  if (company)
+    for (let i = 0; i < n; i++) {
+      const c = colleagues.get(company[i]!);
+      if (c) c.push(i);
+      else colleagues.set(company[i]!, [i]);
+    }
+  const each = [...colleagues.values()];
   for (let b = 0; b < B; b++) {
     rw.fill(0);
     rs.fill(0);
+    if (company) {
+      let size = 0,
+        wins = 0;
+      for (let k = 0; k < each.length; k++)
+        for (const i of each[(next() * each.length) | 0]!) {
+          const g = member[i]!;
+          rs[g]!++;
+          size++;
+          if (won[i]) {
+            rw[g]!++;
+            wins++;
+          }
+        }
+      winsAt(
+        rw,
+        rs,
+        at.map((k) => (k * size) / n),
+      ).forEach((v, i) => {
+        draws[i]![b] = wins ? (v * total) / wins : 0;
+      });
+      continue;
+    }
     for (let i = 0; i < winGroup.length; i++) {
       const g = winGroup[(next() * winGroup.length) | 0]!;
       rw[g]!++;
@@ -120,12 +155,14 @@ export function capacityAt(curve: CapacityPoint[], share: number): CapacityPoint
 
 /**
  * Win rate by band, best scores first. A score with ten or fewer distinct values is shown value by value,
- * because slicing it into tenths would invent an order inside ties.
+ * because slicing it into tenths would invent an order inside ties. `crowd` is how many leads of one company tell as much as a
+ * single lead would. It widens the ranges.
  */
 export function bands(
   score: ArrayLike<number>,
   won: ArrayLike<number>,
   labelOf: (s: number) => string,
+  crowd = 1,
 ): { bands: Band[]; are: "tenths" | "values" } {
   const { groups } = ties(score, won);
   const n = score.length;
@@ -133,7 +170,14 @@ export function bands(
   const overall = total / n;
   const make = (label: string, leads: number, wins: number): Band => {
     const rate = leads > 0 ? wins / leads : 0;
-    return { label, leads, wins, rate, ...wilson(wins, leads), lift: overall > 0 ? rate / overall : 0 };
+    return {
+      label,
+      leads,
+      wins,
+      rate,
+      ...wilson(wins / crowd, leads / crowd),
+      lift: overall > 0 ? rate / overall : 0,
+    };
   };
   if (groups.length <= 10) {
     return { are: "values", bands: groups.map((g) => make(labelOf(g.score), g.wins + g.losses, g.wins)) };
@@ -160,7 +204,7 @@ export function bands(
 }
 
 /** Predicted against actual win rate in ten equal groups. Only meaningful when the score claims to be a probability. */
-export function calibration(prob: ArrayLike<number>, won: ArrayLike<number>): CalibrationBin[] {
+export function calibration(prob: ArrayLike<number>, won: ArrayLike<number>, crowd = 1): CalibrationBin[] {
   const order = Array.from({ length: prob.length }, (_, i) => i).sort((a, b) => prob[a]! - prob[b]!);
   const out: CalibrationBin[] = [];
   const size = order.length / 10;
@@ -176,7 +220,7 @@ export function calibration(prob: ArrayLike<number>, won: ArrayLike<number>): Ca
       w += won[order[i]!] ? 1 : 0;
     }
     const leads = stop - start;
-    out.push({ predicted: p / leads, observed: w / leads, leads, ...wilson(w, leads) });
+    out.push({ predicted: p / leads, observed: w / leads, leads, ...wilson(w / crowd, leads / crowd) });
     start = stop;
   }
   return out;

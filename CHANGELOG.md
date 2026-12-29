@@ -9,10 +9,12 @@ First version.
 - **Bad fits set apart.** A score that only spots "Unqualified" and "Junk" leads is told so.
 - **What it is worth.** Wins found for any number of leads worked, win rate by score, and the share of the money won in the best-scored fifth.
 - **Where it fails.** Groups that the score does not work for are named in the verdict. Results over time. Leads too new to judge are set aside.
+- **Traps in the file itself.** Leads nobody called are left out when a column says so. Colleagues from one company count as one source of chance. Scores that drift are compared within a month. A score that was replaced halfway gets two figures instead of one verdict.
+- **A next step** under every verdict, and `--compare` with an earlier report.
 - **Leak check.** Columns filled in after the deal was decided.
 - **A simpler rival.** A points table, learned from older leads and tested on newer ones.
-- **Files it reads.** Comma, semicolon, tab and pipe files. Scores as numbers, percentages, grades or words. Dates in the usual orders, with times, and as spreadsheet day numbers. Exports from HubSpot, Salesforce and Pipedrive.
+- **Files it reads.** Comma, semicolon, tab and pipe files. Scores as numbers, percentages, grades or words. UTF-8, UTF-16 and Windows text, with or without title lines on top. Dates in the usual orders, with times, and as spreadsheet day numbers. Exports from HubSpot, Salesforce and Pipedrive.
 - **HubSpot history pull.** Each contact's score as it stood days after creation. Read only. Not yet tried on a real account.
 - **Ways to take it along.** Share card, Markdown, JSON, and an exit code for builds.
 
-Four rounds of independent review came before this version. What they found is now covered by tests, most of it in `test/misread.test.ts` and `test/exports.test.ts`.
+Several rounds of review by independent AI agents came before this version. What they found is now covered by tests, most of it in `test/misread.test.ts`, `test/exports.test.ts` and `test/traps.test.ts`.

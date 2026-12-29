@@ -518,6 +518,21 @@ function columnPicker(a: Ready, name: string, invented: boolean): HTMLElement {
         pick("Date created", "created", false),
         pick("Date won or lost", "outcomeDate", false),
         pick("Compare groups by", "segment", false),
+        h(
+          "label",
+          null,
+          "Only leads created since",
+          h("input", {
+            type: "date",
+            "data-role": "since",
+            value: m.since === undefined ? "" : new Date(m.since).toISOString().slice(0, 10),
+            onchange: (e: Event) => {
+              const day = (e.target as HTMLInputElement).valueAsNumber;
+              if (Number.isNaN(day)) delete m.since;
+              else m.since = day;
+            },
+          }),
+        ),
       ),
       valuesBox,
       go,

@@ -29,6 +29,17 @@ export const answered = (r: { result: AucResult | null; verdict: Verdict }): boo
 export const beatsCoin = (v: Verdict): boolean =>
   v.kind === "barely" || v.kind === "useful" || v.kind === "strong";
 
+/** A part of the leads this many points away from the rest has another score in effect, even if both beat a coin. */
+export const FAR = 10;
+
+/** Which side of a coin an answer is on: better, worse, or not shown to be either. */
+export const side = (v: Verdict): "better" | "worse" | "neither" =>
+  beatsCoin(v) || v.kind === "too-good"
+    ? "better"
+    : v.kind === "backwards" || v.kind === "too-bad"
+      ? "worse"
+      : "neither";
+
 export function verdict(r: AucResult | null, wins: number, losses: number): Verdict {
   if (!r || wins < MIN_WINS || losses < MIN_LOSSES) {
     const need: string[] = [];

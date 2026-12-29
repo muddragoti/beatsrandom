@@ -37,6 +37,7 @@ const block = (title: string, lead: string | null, ...kids: (Node | null)[]) =>
 export function results(r: Report, c: Context): HTMLElement[] {
   const enough = answered(r);
   const out: (HTMLElement | null)[] = [verdict(r, enough)];
+  if (!enough && r.cohortTrend) out.push(time(r));
   if (enough) {
     if (r.leaks.length) out.push(leaks(r));
     out.push(
@@ -77,6 +78,7 @@ function verdict(r: Report, enough: boolean): HTMLElement {
         ),
       ),
     );
+    if (r.next) left.append(h("p", { class: "next" }, h("strong", null, "What to do. "), r.next));
     left.append(
       h(
         "p",
@@ -85,6 +87,16 @@ function verdict(r: Report, enough: boolean): HTMLElement {
         "If it is today's score, it may already know who bought, and the real answer is worse.",
       ),
     );
+    if (r.verdict.kind === "strong" || r.verdict.kind === "useful" || r.verdict.kind === "barely")
+      if (!r.excluded.some((e) => e.reason === "never called"))
+        left.append(
+          h(
+            "p",
+            { class: "when" },
+            h("strong", null, "Did reps call high scores first? "),
+            "Then low scores had less chance to win, which flatters any score. Add a column with the number of calls, and leads that nobody called are left out.",
+          ),
+        );
   } else if (r.verdict.kind === "not-enough-data") {
     left.append(
       progress("Wins", r.wins, MIN_WINS),
@@ -407,7 +419,10 @@ function numbers(r: Report): HTMLElement {
     c = r.challenger;
   const rows: [string, string][] = [
     ["Area under the ROC curve", `${x.auc.toFixed(4)}, ties count half`],
-    ["95% interval", `${between(x.low, x.high, (v) => v.toFixed(4))}, DeLong, on the logit scale`],
+    [
+      "95% interval",
+      `${between(x.low, x.high, (v) => v.toFixed(4))}, DeLong, on the logit scale${r.columns.company ? ", by company" : ""}`,
+    ],
     ["Standard error", x.se.toFixed(4)],
     ["Finished leads", `${int(r.leads)}: ${int(r.wins)} won, ${int(r.losses)} lost`],
     ["Different scores", int(r.distinctScores)],

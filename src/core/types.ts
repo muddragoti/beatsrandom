@@ -28,6 +28,8 @@ export interface Mapping {
   weak?: boolean;
   /** A person has looked at the values that mean lost. A plain "no" stays in doubt until `lostColumn` says what it means. */
   sure?: boolean;
+  /** Only leads created on this day or later count, in milliseconds since 1970. For a score that was changed. */
+  since?: number;
   /** Other columns that could be the outcome, or the score. Leave them out, or empty, once a person has chosen. */
   rivals?: number[];
   scoreRivals?: number[];
@@ -58,7 +60,9 @@ export type VerdictKind =
   | "too-good"
   /** It tells buyers from leads that were never a fit, but not from the ones that were worked and lost. */
   | "fit-not-buyers"
-  /** Nearly every loss was a bad fit, so nothing shows whether it can tell who buys. */
+  /** It only looks good because low scores were never called. */
+  | "called-not-buyers"
+  /** Nearly every loss was a bad fit, or was never called, so nothing shows whether it can tell who buys. */
   | "buyers-untested";
 
 export interface Verdict {
@@ -151,6 +155,8 @@ export interface CalibrationBin {
 export interface Maturity {
   medianDays: number;
   p90Days: number;
+  /** Leads without a created date that were left out along with them. */
+  undated: number;
   /** Leads younger than `p90Days`. Many of the wins among them have not happened yet. */
   immatureLeads: number;
   /** True when there were so many of them that the whole report leaves them out. */
@@ -183,12 +189,14 @@ export interface Report {
   money: Money | null;
   excluded: { reason: string; count: number }[];
   /** The names of the columns that were used. Null when there was none. */
-  columns: Record<"score" | "outcome" | "lost" | "created" | "closed" | "segment", string | null>;
+  columns: Record<"score" | "outcome" | "lost" | "created" | "closed" | "segment" | "company", string | null>;
   scoreKind: ScoreKind;
   distinctScores: number;
   /** Null when there is nothing to compare, or when the file could be read in two ways that disagree. */
   result: AucResult | null;
   verdict: Verdict;
+  /** One thing to do with the answer, in a sentence or two. Empty when the verdict already asks for something. */
+  next: string;
   bands: Band[];
   bandsAre: "tenths" | "values";
   capacity: CapacityPoint[];

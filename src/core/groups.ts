@@ -1,5 +1,5 @@
 import type { AucResult, Cohort, Report } from "./types.js";
-import { auc, compareIndependent } from "./auc.js";
+import { auc, compareIndependent, type Groups } from "./auc.js";
 import { holm } from "./math.js";
 import { DAY, isBlank } from "./values.js";
 
@@ -27,6 +27,7 @@ function subset(
   score: Float64Array,
   won: Uint8Array,
   rows: number[],
+  company: Groups | null,
   min = SMALL,
 ): { wins: number; result: AucResult | null } {
   const w = Uint8Array.from(rows, (r) => won[r]!);
@@ -38,6 +39,7 @@ function subset(
         ? auc(
             Float64Array.from(rows, (r) => score[r]!),
             w,
+            company && rows.map((r) => company[r]!),
           )
         : null,
   };
@@ -48,6 +50,7 @@ export function overTime(
   won: Uint8Array,
   created: Float64Array | null,
   cutoff: number,
+  company: Groups | null = null,
 ): { cohorts: Cohort[]; trend: Report["cohortTrend"] } {
   if (!created) return { cohorts: [], trend: null };
   const rows = Array.from({ length: score.length }, (_, i) => i)
@@ -78,15 +81,15 @@ export function overTime(
           return {
             label,
             leads: g.length,
-            ...subset(score, won, g),
+            ...subset(score, won, g, company),
             immature: Date.UTC(y, m + step, 1) > cutoff,
           };
         });
 
   const settled = rows.filter((i) => created[i]! <= cutoff);
   const half = Math.floor(settled.length / 2);
-  const early = subset(score, won, settled.slice(0, half), 20).result,
-    late = subset(score, won, settled.slice(half), 20).result;
+  const early = subset(score, won, settled.slice(0, half), company, 20).result,
+    late = subset(score, won, settled.slice(half), company, 20).result;
   return { cohorts, trend: early && late ? { early, late, pValue: compareIndependent(early, late) } : null };
 }
 
@@ -94,6 +97,7 @@ export function bySegment(
   score: Float64Array,
   won: Uint8Array,
   raw: string[],
+  company: Groups | null = null,
 ): Pick<Report, "segments" | "segmentsLeftOut"> {
   const groups = new Map<string, { name: string; rows: number[] }>();
   raw.forEach((v, i) => {
@@ -107,13 +111,13 @@ export function bySegment(
   const top = [...groups.values()]
     .sort((a, b) => b.rows.length - a.rows.length)
     .slice(0, COMPARED)
-    .map((g) => ({ g, own: subset(score, won, g.rows) }))
+    .map((g) => ({ g, own: subset(score, won, g.rows, company) }))
     .filter((x, i) => i < LISTED || x.own.result);
   const tested = top.map(({ g, own }) => {
     const inside = new Set(g.rows),
       rest: number[] = [];
     for (let i = 0; i < score.length; i++) if (!inside.has(i)) rest.push(i);
-    const other = subset(score, won, rest).result;
+    const other = subset(score, won, rest, company).result;
     return { g, own, p: own.result && other ? compareIndependent(own.result, other) : null };
   });
   const have = tested.filter((t) => t.p !== null),

@@ -55,14 +55,11 @@ const OPEN = [
   "in progress",
   "pending",
   "new",
-  "nurture",
-  "nurturing",
   "contacted",
   "connected",
   "attempting",
   "attempted to contact",
   "qualified",
-  "bad timing",
   "active",
   "discovery",
   "demo",
@@ -94,7 +91,10 @@ const MAYBE_OUTCOME = /(^|[^a-z])(signed|booked|success|enrolled|subscribed)([^a
 const OTHER_SUBJECT =
   /(^|[^a-z])(payment|invoice|billing|e ?mail|call|meeting|demo|newsletter|trial|contract|credit|task|ticket|onboarding|sync|import|survey)([^a-z]|$)/;
 /** Scores, but about something other than how good a lead is. */
-const OTHER_SCORE = /(^|[^a-z])(nps|csat|ces|promoter|satisfaction)([^a-z]|$)/;
+const OTHER_SCORE =
+  /(^|[^a-z])(nps|csat|ces|promoter|satisfaction|change|changes|delta|difference|reason|reasons|notes?|version|updated|threshold)([^a-z]|$)/;
+/** A score from before, or one that a bank gives. Any other score comes first. */
+const OLD_SCORE = /(^|[^a-z])(previous|prior|old|former|past|initial|credit)([^a-z]|$)/;
 /** "Rank 1" and "tier 1" are usually the best. */
 const RANK_NAMES = /(^|[^a-z])(rank|ranking|tier|priority)([^a-z]|$)/;
 const SCALE_NAMES = /(^|[^a-z])(grade|rating|class|level|band)([^a-z]|$)/;
@@ -124,7 +124,17 @@ const LOST_DATE_NAME = /(^| )(lost|loss)( |$)/,
     /(^| )(lost|loss|disqualif[a-z]*|rejection)( |$).*(reason|why|notes?|cause)|(reason|why).*( |^)(lost|loss)( |$)/;
 /** Columns that tell an open deal from a lost one: a yes or no called "Closed" or "Lost", or the stage. */
 const CLOSED_FLAG = /^((is|deal|opportunity|lead) )*(closed|lost|closed lost)( numeric)?$/;
-const STAGE_NAME = /^((lead|deal|opportunity|contact|sales|pipeline|lifecycle|current) )*(stage|status)$/;
+const OPEN_FLAG = /^((is|deal|opportunity|lead|still) )*open$/;
+const STAGE_NAME =
+  /^((lead|deal|opportunity|contact|sales|pipeline|lifecycle|current) )*(stage|status)( name)?$/;
+/** A yes under such a name says that the lead was not won, or was lost later. */
+const NEGATED =
+  /(^|[^a-z])(not|non|lost|loss|churn(ed)?|cancell?ed|competitors?|competition|refund(ed)?|unsubscribed|opted out|bounced|disqualified|rejected)([^a-z]|$)/;
+/** What the name of a yes or no may hold beside its subject to be about the sale and nothing else. */
+const FILLER =
+    /(^| )(is|has|was|became|become|did|a|an|the|to|new|this|lead|deal|contact|opportunity|account|person|flag|numeric|yn|y n|final|finally|closed|into)(?= |$)/g,
+  THE_SALE =
+    /^((lost|loss|or|outcome|converted|conversion|convert|won|win|result|customer|customers|status|stage|purchased|purchase|sold|bought|sale|paying|paid) ?)+$/;
 
 const norm = (s: string) =>
   s
@@ -283,6 +293,18 @@ export function statusWithOpen(t: Table, not: number[]): number {
   );
 }
 
+/** A yes or no that says whether a lead is still being worked, under a name that could mean something else too. */
+export const activeFlag = (t: Table, not: number[]): number =>
+  t.headers.findIndex((h, i) => {
+    if (
+      not.includes(i) ||
+      !/^((is|deal|opportunity|lead|still) )*(active|in pipeline|in progress|being worked)$/.test(cleaned(h))
+    )
+      return false;
+    const keys = [...distinct(columnValues(t, i)).keys()].filter((k) => k !== "");
+    return keys.length > 0 && keys.every((k) => YES.includes(k) || NO.includes(k));
+  });
+
 /** A status in words this tool does not know at all, with the values that leads which were not won have there. */
 export function strangeStatus(
   t: Table,
@@ -298,7 +320,9 @@ export function strangeStatus(
     if (g.lost.length || g.unknown.some(isOpen) || g.unknown.length > 30) continue;
     cells.forEach((v, row) => (won(row) ? wins : rest).add(v.trim().toLowerCase()));
     const values = [...rest].filter((v) => !isBlank(v) && !wins.has(v));
-    if (values.length > 1) return { column: i, values };
+    // A blank among the others is one more thing nobody can be sure about.
+    if (values.length > 1 || (values.length === 1 && [...rest].some(isBlank)))
+      return { column: i, values: [...rest].some(isBlank) ? [...values, ""] : values };
   }
   return null;
 }
@@ -336,10 +360,19 @@ function outcomeRank(header: string, values: string[]): number {
     stage = /(^|[^a-z])(stage|status)([^a-z]|$)/.test(name);
   if (g.byDate) return WON_DATE_NAMES.test(name) && !OTHER_DATES.test(name) && !stage ? 7 : 0;
   if (BEFORE.test(name)) return 0;
+  const answers = [...distinct(values).keys()].filter((k) => k !== ""),
+    yesNo = answers.length > 0 && answers.every((k) => YES.includes(k) || NO.includes(k));
+  if (yesNo && NEGATED.test(name) && !/(^|[^a-z])(won|win)([^a-z]|$)/.test(name)) return 0;
   if (OTHER_SUBJECT.test(name) && (OUTCOME_NAMES.test(name) || MAYBE_OUTCOME.test(name)))
     return g.filledMeansWon || (g.won.length > 0 && g.lost.length > 0) ? WEAK - 1 : 0;
-  const clear = OUTCOME_NAMES.test(name),
-    named = clear || MAYBE_OUTCOME.test(name),
+  // "Customer" with a yes says who bought. "Customer portal access" does not.
+  const about = norm(header)
+      .replace(/[^a-z]+/g, " ")
+      .replace(FILLER, "")
+      .replace(/\s+/g, " ")
+      .trim(),
+    clear = OUTCOME_NAMES.test(name) && (!yesNo || about === "" || THE_SALE.test(about)),
+    named = clear || OUTCOME_NAMES.test(name) || MAYBE_OUTCOME.test(name),
     flag = g.won.every((w) => YES.includes(w)),
     words = g.won.length > 0 && g.lost.length > 0;
   // Without a telling name, only a column that itself says won, lost or converted will do. A yes or no could be about anything.
@@ -408,6 +441,15 @@ export function openColumn(
     (v, name) => agrees(v, new Set(YES), name.includes("lost")),
   );
   if (flag >= 0) return { column: flag, decided: new Set(YES) };
+  const open = find(
+    OPEN_FLAG,
+    (v) => {
+      const keys = [...distinct(v).keys()].filter((k) => k !== "");
+      return keys.length > 1 && keys.every((k) => YES.includes(k) || NO.includes(k));
+    },
+    (v) => agrees(v, new Set(NO)),
+  );
+  if (open >= 0) return { column: open, decided: new Set(NO) };
   const stage = find(
     STAGE_NAME,
     (v) => distinct(v).has("closed") || guessOutcome(v).lost.some((k) => !isNo(k)),
@@ -417,6 +459,8 @@ export function openColumn(
 }
 /** True for a header such as "Lead Score" or "HubSpot lead score". Nothing else has to be asked then. */
 export const isLeadScore = (header: string): boolean => /(^|[^a-z])lead score([^a-z]|$)/.test(norm(header));
+/** True for a score that is not the one in use, going by its name. */
+export const isOldScore = (header: string): boolean => OLD_SCORE.test(norm(header));
 /** True for a rank, a tier, or a short scale of grades in numbers, where 1 is often the best. */
 export const isRank = (header: string, distinctNumbers = Infinity): boolean =>
   RANK_NAMES.test(norm(header)) || (distinctNumbers <= 10 && SCALE_NAMES.test(norm(header)));
@@ -445,6 +489,17 @@ export function unreadDates(t: Table): { column: string; example: string } | nul
     if (!/(^|[^a-z])(date|created)([^a-z]|$)/.test(norm(h))) continue;
     const v = firstFilled(columnValues(t, i), 200);
     if (v.length && dateShare(v) <= 0.5) return { column: h, example: v[0]!.trim() };
+  }
+  return null;
+}
+/** A column that is called a score, with an example of a value in it that is no score this tool can read. */
+export function unreadScore(t: Table): { column: string; example: string } | null {
+  for (const [i, h] of t.headers.entries()) {
+    if (!SCORE_NAMES.test(norm(h)) || OTHER_SCORE.test(norm(h))) continue;
+    const v = firstFilled(columnValues(t, i), 200).filter((x) => !noScore(x)),
+      read = readScores(v, t.delimiter).values,
+      bad = v.findIndex((_, k) => Number.isNaN(read[k]!));
+    if (bad >= 0) return { column: h, example: v[bad]!.trim() };
   }
   return null;
 }
@@ -496,7 +551,11 @@ export function detectMapping(t: Table): Mapping {
 
   const scores = find(
     (n) =>
-      SCORE_NAMES.test(n) && !OTHER_SCORE.test(n) ? 1 + Number(/score/.test(n)) + Number(/lead/.test(n)) : 0,
+      SCORE_NAMES.test(n) && !OTHER_SCORE.test(n)
+        ? OLD_SCORE.test(n)
+          ? 0.5
+          : 1 + Number(/score/.test(n)) + Number(/lead/.test(n))
+        : 0,
     (filled) => {
       const v = filled.filter((x) => !noScore(x));
       return (

@@ -62,7 +62,11 @@ const layout = (page) =>
         r.height > 6 * parseFloat(getComputedStyle(e).lineHeight)
       )
         bad.push(`squeezed to ${Math.round(r.width)}: ${e.textContent.slice(0, 40)}`);
-      if (e.matches("button, select, summary, input[type=range]") && r.height && r.height < 22)
+      if (
+        e.matches("button, select, summary, input[type=range], input[type=date]") &&
+        r.height &&
+        r.height < 22
+      )
         bad.push(`small target: ${e.textContent.slice(0, 40)}`);
     }
     return [...new Set(bad)].slice(0, 5);
@@ -388,6 +392,55 @@ for (const width of [375, 768, 1366, 1920])
       }
     await page.emulateMedia({ colorScheme: "light" });
   };
+  // A score that was replaced: nothing before the summer, then a good one. The way out is a date, and it is on the page.
+  const day = (n) => new Date(Date.UTC(2025, 0, 1) + n * 864e5).toISOString().slice(0, 10);
+  await give(
+    "replaced.csv",
+    "Lead Score,Outcome,Created Date\n" +
+      Array.from(
+        { length: 3000 },
+        (_, i) =>
+          `${dice(70) + (i % 3 || i < 1500 ? (i < 1500 && i % 3 ? 12 : 0) : 25)},${i % 3 ? "Lost" : "Won"},${day(i / 5)}`,
+      ).join("\n"),
+  );
+  await page.waitForSelector(".verdict h1");
+  check(
+    "a replaced score is not given one verdict",
+    (await page.textContent(".verdict h1")) === "The score changed over time" &&
+      (await page.locator(".block", { hasText: "Is it holding up over time?" }).count()) === 1,
+    await page.textContent(".verdict h1"),
+  );
+  await both("replaced");
+  await page.fill('[data-role="since"]', day(300));
+  await page.click("text=Check these columns");
+  await page.waitForSelector(".score-line");
+  check(
+    "leaving out older leads settles it",
+    (await page.textContent(".verdict h1")).startsWith("Yes") &&
+      (await page.textContent(".next")).includes("Call the best-scored leads first") &&
+      (await page.textContent(".notes")).includes("created before the day you chose"),
+    await page.textContent(".verdict h1"),
+  );
+  await again();
+  // Reps called high scores first, and the score knows nothing else. Four contacts for each company.
+  await give(
+    "called.csv",
+    "Lead Score,Outcome,Calls Made,Company\n" +
+      Array.from({ length: 3000 }, (_, i) => {
+        const s = dice(100),
+          called = dice(100) < s;
+        return `${s},${called && dice(3) === 0 ? "Won" : "Lost"},${called ? 1 + dice(4) : 0},Firm ${i % 750}`;
+      }).join("\n"),
+  );
+  await page.waitForSelector(".score-line");
+  check(
+    "leads that nobody called do not make a score look good",
+    (await page.textContent(".verdict h1")) === "It follows who was called, not who buys" &&
+      /The [\d,]+ leads come from \d+ companies/.test(await page.textContent(".notes")),
+    await page.textContent(".verdict h1"),
+  );
+  await both("called");
+  await again();
   // Half the losses are bad fits with low scores. Among the rest the score knows nothing.
   await give(
     "fits.csv",

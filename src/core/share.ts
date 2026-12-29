@@ -31,10 +31,14 @@ export function shareFacts(r: Report): ShareFacts | null {
     but: r.exceptions.length
       ? `Not for ${r.exceptions.length} of ${r.segments.length + r.segmentsLeftOut} groups of leads`
       : r.verdict.kind === "buyers-untested"
-        ? "Measured against leads marked as a bad fit"
+        ? r.verdict.title.includes("called")
+          ? "Most lost leads were never called"
+          : "Measured against leads marked as a bad fit"
         : r.verdict.kind === "fit-not-buyers"
           ? "Measured among leads that were worked"
-          : "",
+          : r.verdict.kind === "called-not-buyers"
+            ? "Measured among leads that were called"
+            : "",
   };
 }
 
@@ -108,6 +112,7 @@ export function toMarkdown(r: Report): string {
     "",
     `**${r.verdict.title}.** ${r.verdict.detail}`,
     "",
+    ...(r.next ? [`**What to do:** ${r.next}`, ""] : []),
     ...r.caveats.flatMap((c) => [`> ${c}`, ""]),
   ];
   o.push(`${int(r.leads)} finished leads, ${int(r.wins)} won, ${int(r.losses)} lost.`);
@@ -218,11 +223,11 @@ export function challengerText(r: Report): string {
 
 /** Which columns were read, dates included: a wrong date column changes which leads are too new to judge. */
 export function columnsText(r: Report): string {
-  const { score, outcome, lost, created, closed } = r.columns;
+  const { score, outcome, lost, created, closed, company } = r.columns;
   const converted = /convert/i.test(outcome ?? "")
     ? ' So "won" here means converted, which may come before a sale.'
     : "";
-  return `Read ${listed([`"${score}" as the score`, `"${outcome}" as the outcome`, ...(lost ? [`"${lost}" for who was lost`] : []), ...(created ? [`"${created}" as the date created`] : []), ...(closed ? [`"${closed}" as the date won or lost`] : [])])}.${converted}`;
+  return `Read ${listed([`"${score}" as the score`, `"${outcome}" as the outcome`, ...(lost ? [`"${lost}" for who was lost`] : []), ...(created ? [`"${created}" as the date created`] : []), ...(closed ? [`"${closed}" as the date won or lost`] : []), ...(company ? [`"${company}" to see which leads belong to one company`] : [])])}.${converted}`;
 }
 
 /** Which values counted as won and as lost. A word on the wrong side changes everything, so it is always shown. */
@@ -288,6 +293,6 @@ export function settledText(r: Report): string {
   if (!m || m.immatureLeads === 0) return "";
   const who = `${int(m.immatureLeads)} ${m.immatureLeads === 1 ? "lead is" : "leads are"} younger than the ${int(Math.round(m.p90Days))} days that nine in ten wins take, so some of their wins have not happened yet.`;
   if (m.setAside)
-    return `${who} They are left out of this report.${m.everyone && answered(r) ? ` With them it would have been ${picks(m.everyone.auc)} in 100.` : ""}`;
+    return `${who} They are left out of this report${m.undated ? `, and so ${m.undated === 1 ? "is 1 lead" : `are ${int(m.undated)} leads`} without a created date` : ""}.${m.everyone && answered(r) ? ` With them it would have been ${picks(m.everyone.auc)} in 100.` : ""}`;
   return `${who}${m.matured ? ` Without them the score picks ${picks(m.matured.auc)} in 100.` : ""}`;
 }

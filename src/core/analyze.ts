@@ -1,4 +1,5 @@
 import type { AucResult, CalibrationBin, Mapping, Report, Segment, Table, Verdict } from "./types.js";
+import { auc } from "./auc.js";
 import { challenge } from "./challenger.js";
 import {
   columnValues,
@@ -10,6 +11,7 @@ import {
   saysOnlyNo,
   tellsOutcome,
   unreadDates,
+  unreadScore,
 } from "./columns.js";
 import { InputError } from "./csv.js";
 import { findDoubts, unsureIn } from "./doubts.js";
@@ -18,10 +20,12 @@ import { bySegment, overTime, weeksIn } from "./groups.js";
 import { findLeaks } from "./leaks.js";
 import { bands, calibration, capacityCurve } from "./lift.js";
 import { moneyInTopFifth } from "./money.js";
+import { nextStep } from "./next.js";
+import { companies, effort } from "./related.js";
 import { readBoth, repeats, select, type Selection, type Source } from "./select.js";
 import { listed } from "./share.js";
 import { isBlank, readScores } from "./values.js";
-import { beatsCoin, MIN_LOSSES, MIN_WINS, picks, span } from "./verdict.js";
+import { beatsCoin, FAR, MIN_LOSSES, MIN_WINS, picks, side, span, verdict } from "./verdict.js";
 
 export interface Options {
   mapping?: Partial<Mapping>;
@@ -34,10 +38,16 @@ export interface Options {
 /** A score out of 10, 20 or 50 is not a percentage. One that never passes this is not taken for a chance of winning. */
 const LIKE_PERCENT = 50;
 const NOT_PREDICTORS = /(^|[ _])(owner|rep|assigned|assignee)([ _]|$)/i;
+/** Below this, a difference between older and newer leads is taken to be real. */
+const SURE = 0.01;
+/** With fewer leads for each company than this, they hardly change a range. */
+const COLLEAGUES = 1.1;
 const count = (n: number) => n.toLocaleString("en-US");
 
-export function analyze(table: Table, options: Options = {}): Report {
-  const map: Mapping = { ...detectMapping(table), ...options.mapping };
+export function analyze(file: Table, options: Options = {}): Report {
+  const map: Mapping = { ...detectMapping(file), ...options.mapping },
+    table = createdSince(file, map),
+    before = file.rows.length - table.rows.length;
   // A choice made by a person settles which column it is.
   if (options.mapping?.outcome !== undefined) {
     if (!options.mapping.rivals) map.rivals = [];
@@ -47,6 +57,11 @@ export function analyze(table: Table, options: Options = {}): Report {
   }
   if (options.mapping?.score !== undefined && !options.mapping.scoreRivals) map.scoreRivals = [];
   const list = table.headers.join(", ");
+  const unread = map.score < 0 && unreadScore(table);
+  if (unread)
+    throw new InputError(
+      `"${unread.column}" sounds like your score, but "${unread.example}" could not be read as one. Write scores as plain numbers, or as grades from A to F, and try again.`,
+    );
   if (map.score < 0)
     throw new InputError(
       `No score column was found. Columns in this file: ${list}. Choose the one that holds your lead score.`,
@@ -74,15 +89,18 @@ export function analyze(table: Table, options: Options = {}): Report {
     values: scores.values,
     dates: readBoth(table, map, options.today ?? Date.now(), warnings),
     skip: copies,
+    company: companies(table),
+    effort: effort(table, [map.score, map.outcome, map.created, map.outcomeDate, map.lostColumn ?? -1]),
   };
   const main = select(source);
   const doubts = findDoubts(source, main, scores, { rows: again, column: idName });
   warnings.push(...doubts.notes);
 
-  const { keep, score, won, created, closed, cutoff, maturity, wins, losses } = main,
+  const { keep, score, won, created, closed, cutoff, maturity, wins, losses, company } = main,
     name = (i: number) => table.headers[i] ?? null,
     lostIn = map.lostColumn ?? -1;
   const excluded = [
+    { reason: "created before the day you chose, or without a created date", count: before },
     {
       reason:
         lostIn >= 0
@@ -95,7 +113,9 @@ export function analyze(table: Table, options: Options = {}): Report {
     { reason: "no score", count: main.noScore },
     { reason: "score could not be read", count: main.badScore },
     { reason: "an exact copy of another row", count: copies.size },
-    { reason: "too new to judge, or no created date to tell", count: main.tooNew },
+    { reason: "too new to judge", count: main.tooNew },
+    { reason: "no created date, so perhaps too new to judge", count: main.undated },
+    { reason: "never called", count: main.uncalled },
   ].filter((e) => e.count > 0);
   if (main.noScore > table.rows.length * 0.1)
     warnings.push(
@@ -110,16 +130,25 @@ export function analyze(table: Table, options: Options = {}): Report {
     );
   const missing = missingDates(table, map);
   if (missing) warnings.push(missing);
+  const firms = company && new Set(company).size;
+  if (firms && keep.length / firms >= COLLEAGUES)
+    warnings.push(
+      `The ${count(keep.length)} leads come from ${count(firms)} companies, going by "${source.company!.name}". Colleagues tend to be won or lost together, so the likely ranges are wider than for as many strangers.`,
+    );
   if (distinctScores === 1) warnings.push("Every lead has the same score, so it cannot rank anything.");
+
+  const { cohorts, trend } = overTime(score, won, created, maturity?.setAside ? Infinity : cutoff, company);
+  const moved = !doubts.open.length && trend !== null && trend.pValue < SURE && changed(trend, main);
+  if (moved) doubts.open.push(moved);
 
   const base = {
     version: 1 as const,
-    rowsRead: table.rows.length,
+    rowsRead: file.rows.length,
     leads: keep.length,
     wins,
     losses,
     counted: main.counted,
-    caveats: [assumedLost(source, main), main.badFitNote].filter(Boolean),
+    caveats: [assumedLost(source, main), ...main.notes].filter(Boolean),
     excluded,
     columns: {
       score: name(map.score),
@@ -128,6 +157,7 @@ export function analyze(table: Table, options: Options = {}): Report {
       created: name(map.created),
       closed: name(map.outcomeDate),
       segment: name(map.segment),
+      company: company ? source.company!.name : null,
     },
     scoreKind: scores.kind,
     distinctScores,
@@ -143,16 +173,17 @@ export function analyze(table: Table, options: Options = {}): Report {
         title: doubts.open[0]!.title,
         detail: doubts.open.map((d) => d.detail).join(" "),
       },
+      next: "",
       exceptions: [],
       money: null,
       bands: [],
       bandsAre: "values",
       capacity: [],
       calibration: null,
-      cohorts: [],
-      cohortTrend: null,
+      cohorts: moved ? cohorts : [],
+      cohortTrend: moved ? trend : null,
       maturity: null,
-      weeks: null,
+      weeks: weeksIn(created),
       segments: [],
       segmentsLeftOut: 0,
       leaks: [],
@@ -161,16 +192,23 @@ export function analyze(table: Table, options: Options = {}): Report {
     };
   }
 
+  // The scores as they are written. Those in `score` may stand for a place among the scores of one month.
+  const raw = Float64Array.from(keep, (i) => scores.values[i]!);
   const enough = wins >= MIN_WINS && losses >= MIN_LOSSES;
   const labels = new Map<number, string>();
   keep.forEach((i) => {
     const s = scores.values[i]!;
     if (!labels.has(s)) labels.set(s, scoreRaw[i]!.trim());
   });
+  const alone = company && main.result && auc(score, won).se,
+    crowd = alone ? Math.max(1, (main.result!.se / alone) ** 2) : 1;
   const band =
     keep.length > 0
-      ? bands(score, won, (s) =>
-          scores.kind === "number" ? `Score ${labels.get(s)}` : (labels.get(s) ?? String(s)),
+      ? bands(
+          score,
+          won,
+          (s) => (scores.kind === "number" ? `Score ${labels.get(s)}` : (labels.get(s) ?? String(s))),
+          crowd,
         )
       : { bands: [], are: "values" as const };
 
@@ -197,10 +235,11 @@ export function analyze(table: Table, options: Options = {}): Report {
       !leaky.has(f.name) &&
       !NOT_PREDICTORS.test(f.name) &&
       !isScoreName(f.name) &&
-      f.name !== table.headers[main.settles?.column ?? -1],
+      f.name !== table.headers[main.settles?.column ?? -1] &&
+      f.name !== table.headers[source.effort?.column ?? -1],
   );
   const challenger = enough
-    ? challenge(usable, score, won, created, cutoff, options.seed)
+    ? challenge(usable, score, won, created, cutoff, options.seed, company)
     : "There are not enough results yet.";
   const groups =
     map.segment >= 0 && enough
@@ -208,11 +247,10 @@ export function analyze(table: Table, options: Options = {}): Report {
           score,
           won,
           keep.map((i) => table.rows[i]![map.segment] ?? ""),
+          company,
         )
       : { segments: [], segmentsLeftOut: 0 };
-  const { cohorts, trend } = overTime(score, won, created, maturity?.setAside ? Infinity : cutoff);
-
-  return {
+  const report: Report = {
     ...base,
     result: main.result,
     ...exceptFor(
@@ -220,11 +258,12 @@ export function analyze(table: Table, options: Options = {}): Report {
       groups.segments,
       name(map.segment) ?? "",
     ),
-    money: enough ? moneyInTopFifth(table, keep, score, won, options.seed) : null,
+    next: "",
+    money: enough ? moneyInTopFifth(table, keep, score, won, options.seed, company) : null,
     bands: band.bands,
     bandsAre: band.are,
-    capacity: main.result ? capacityCurve(score, won, options.seed, options.resamples) : [],
-    calibration: enough ? maybeCalibrate(score, won, scores.kind, table.headers[map.score]!) : null,
+    capacity: main.result ? capacityCurve(score, won, options.seed, options.resamples, company) : [],
+    calibration: enough ? maybeCalibrate(raw, won, scores.kind, table.headers[map.score]!, crowd) : null,
     cohorts,
     cohortTrend: trend,
     maturity,
@@ -234,6 +273,38 @@ export function analyze(table: Table, options: Options = {}): Report {
     challenger: typeof challenger === "string" ? null : challenger,
     challengerSkipped: typeof challenger === "string" ? challenger : null,
   };
+  return { ...report, next: nextStep(report) };
+}
+
+/**
+ * Scores are replaced and tuned. When the newer half of the leads would get another answer than the whole file does, the
+ * whole file describes a score that is no longer there.
+ */
+function changed(
+  { early, late }: NonNullable<Report["cohortTrend"]>,
+  main: Selection,
+): { title: string; detail: string } | null {
+  const far = main.result !== null && Math.abs(picks(late.auc) - picks(main.result.auc)) >= FAR;
+  if (!far && side(verdict(late, late.wins, late.losses)) === side(main.verdict)) return null;
+  const say = (x: AucResult) => `${picks(x.auc)} times in 100 (likely range ${span(x.low, x.high)})`;
+  return {
+    title: "The score changed over time",
+    detail: `Among the older half of leads it picks the winner ${say(early)}. Among the newer half it is ${say(late)}. One verdict for both would be wrong. Choose the day the score last changed under "Only leads created since", and check again.`,
+  };
+}
+
+/** The file without leads from before the day a person chose, such as the day the score was changed. */
+function createdSince(t: Table, map: Mapping): Table {
+  const since = map.since;
+  if (since === undefined) return t;
+  const created = readBoth(t, { ...map, outcomeDate: -1 }, 0, []).created;
+  if (!created)
+    throw new InputError(
+      "To leave out older leads, the file needs a column with the date each lead was created. Choose it and try again.",
+    );
+  const rows = t.rows.filter((_, i) => created[i]! >= since);
+  if (!rows.length) throw new InputError("No lead was created on or after that day. Choose an earlier one.");
+  return { ...t, rows };
 }
 
 /** Values that were neither won, lost nor plainly open, in the outcome and in the column that tells open leads from lost ones. */
@@ -330,6 +401,7 @@ function maybeCalibrate(
   won: Uint8Array,
   kind: string,
   header: string,
+  crowd: number,
 ): CalibrationBin[] | null {
   let min = Infinity,
     max = -Infinity,
@@ -345,6 +417,7 @@ function maybeCalibrate(
     return calibration(
       score.map((s) => s / 100),
       won,
+      crowd,
     );
-  return kind === "number" && max <= 1 && !whole ? calibration(score, won) : null;
+  return kind === "number" && max <= 1 && !whole ? calibration(score, won, crowd) : null;
 }

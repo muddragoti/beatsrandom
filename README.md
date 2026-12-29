@@ -27,13 +27,20 @@ node dist/cli/main.js leads.csv
 
 The file needs a score and a won or lost column. Scores can be numbers, percentages, grades such as `A+` or `B2`, or words such as hot, warm and cold. A created date, a close date and a group such as lead source unlock more. Columns are found for you. Every answer names the ones it used and the values that counted as won and as lost, so you can correct the guess. If two columns could each be the score or the outcome, no name settles it, and they disagree, you get a question instead of an answer.
 
-Who was lost is the hard part. "No" in a column called "Won" can mean lost or still open, and a HubSpot export marks customers in one column and turned-down leads in another. So the tool looks for a "Closed" column, a deal stage, a lead status, a date lost or a lost reason, and leaves open leads out. If any of these leaves room for two answers, you are asked. If nothing in the file can tell, every "no" counts as lost, and that is said right beside the verdict. To settle it yourself:
+Who was lost is the hard part. "No" in a column called "Won" can mean lost or still open, and a HubSpot export marks customers in one column and turned-down leads in another. So the tool looks for a "Closed" column, a deal stage, a lead status, a date lost or a lost reason, and leaves open leads out. When it sees two ways to read them and they lead to different answers, you are asked. If it sees no sign of open leads, every "no" counts as lost, and that is said right beside the verdict. To settle it yourself:
 
 ```sh
 node dist/cli/main.js leads.csv --lost-column "Lead Status" --lost "no response,chose competitor"
 ```
 
-`npm test` reads 18 kinds of export, from HubSpot, Salesforce and Pipedrive files to hand-made sheets, in four situations each. The fate of every lead is known. Each file has to be read right, or lead to a question.
+`npm test` reads 18 kinds of export, from HubSpot, Salesforce and Pipedrive files to hand-made sheets, in four situations each. The fate of every lead is known. Each file has to be read right, or lead to a question. `test/traps.test.ts` holds files that are read correctly and still mislead.
+
+Two more columns make the answer safer, if you have them:
+
+- **How often each lead was called**, such as "Number of times contacted". Reps call high scores first, and a lead nobody called cannot buy. That alone makes a useless score look good. With this column, such leads are left out.
+- **The company**, or a work email address. Five contacts at one company that bought are one win, not five.
+
+If the score was replaced or retuned along the way, look only at the newer leads: `--since 2026-03-01`.
 
 A lead that converted is not always a sale. If your outcome is "Converted", the report says so.
 
@@ -41,14 +48,16 @@ A lead that converted is not always a sale. If your outcome is "Converted", the 
 
 | Question | What you get |
 |---|---|
-| Does the score work? | "Picks the winner 74 times in 100, likely 71 to 77." Or "not enough results yet", if there are fewer than 30 wins or 30 losses. If the file can be read in two ways that disagree, it asks you instead of guessing. |
+| Does the score work? | "Picks the winner 74 times in 100, likely 71 to 77." Or "not enough results yet", if there are fewer than 30 wins or 30 losses. If it finds two ways to read the file and they disagree, it asks you instead of guessing. |
+| What should we do now? | One next step under every verdict, such as "Call the best-scored leads first" or "Stop sorting the call list by this score". |
 | What is it worth? | A slider: call this many leads a week, and the score finds this many wins against this many at random. |
 | Does it spot buyers, or only bad fits? | Leads marked "Unqualified" or "Junk" are easy losses, and they flatter a score. If the answer does not hold without them, the verdict is "It spots bad fits, not buyers". |
 | Does it find the large deals? | With an amount column: how much of the money won sits in the best-scored 20% of leads, with a range. |
 | Is it backwards? | It says so. This happens when a scale is flipped in an export. |
 | Is it cheating? | Columns that were filled in after the sale are flagged, because a score that uses them only looks good. |
 | Would something simpler win? | A short points table is learned from your older leads and tested on your newer ones. |
-| Does it hold up? | Results over time and by group. If the score fails for one group, such as one lead source, the verdict names it. The report says when a gap could be luck, when a group is too small to compare, and how many groups were left out. |
+| Did it get better or worse since last time? | `--compare last.json` tells a real change from luck. |
+| Does it hold up? | Results over time and by group. If the newer half of your leads tells another story than the whole file, you get both figures and no single verdict. If the score fails for one group, such as one lead source, the verdict names it. The report says when a gap could be luck, when a group is too small to compare, and how many groups were left out. |
 
 | | |
 |---|---|
@@ -99,6 +108,7 @@ docker run --rm -p 127.0.0.1:8080:8080 beatsrandom    # then open http://127.0.0
 beatsrandom leads.csv --json                 # the full report
 beatsrandom leads.csv --fail-under 60        # exit code 2 below 60 in 100
 beatsrandom leads.csv --md report.md --card card.svg
+beatsrandom leads.csv --compare last.json    # exit code 2 if the score clearly got worse
 ```
 
 Exit codes: 0 fine, 1 problem with the input, 2 below the limit, 3 no verdict, because there are too few results or the file can be read two ways. `--help` lists the rest.
@@ -110,7 +120,8 @@ Each figure below comes from a command you can run.
 | Claim | Result | Command |
 |---|---|---|
 | Statistics agree with scikit-learn, SciPy and a from-the-definition DeLong | AUC, ranges and p-values equal to 10 decimal places on six data sets | `npm test` |
-| A "95% range" holds the truth about 95% of the time | 94.1% to 95.0% in four simulations of 2,000 files | `npm test -- --silent=false --reporter=verbose` |
+| A "95% range" holds the truth about 95% of the time, if the leads are independent | 94.1% to 95.0% in four simulations of 2,000 files | `npm test -- --silent=false --reporter=verbose` |
+| Colleagues from one company do not fool it | With 5 contacts per company, a useless score got a confident answer in 5.8% of 1,000 files. Counted as strangers it was 32.4%. The aim is 5% | `npm run bench:companies`, 2 minutes |
 | At the 30-win minimum, a useful score (65 in 100) is told apart from a coin | 76% of the time with 600 losses, and about half the time (51%) with only 30. With 10 wins and 600 losses, 40% | same |
 | Groups that behave the same are rarely called different | 3.2% to 7.0% of 1,000 invented files raise a false alarm, against an aim of 5% | `npm run bench:groups`, 6 to 9 minutes |
 | Flags a real after-the-fact column | On 41,188 real bank sales calls, `duration` is the only one of 20 columns flagged | `npm run bench:bank` |
@@ -123,9 +134,9 @@ That same run shows a limit. The points table, learned from the first 70% of cal
 ## What it cannot do
 
 - **It cannot tell when a score was recorded.** It can only warn you.
-- **It only knows common English words** for won, lost, open and bad fit. Others lead to a question or a note, not to a guess.
+- **It can still misread a file.** It knows common English words for won, lost, open and bad fit, and tries other readings where it sees a reason to. A name or a word it has never met can get past that. So every report says which columns and values it used. Read that line before you trust the figure.
 - **A plain "no" with nothing beside it counts as lost.** The report says so next to the verdict, but it cannot know better.
-- **Leads nobody called look like losses.** If reps skipped low scores, the score helped cause its own result. No file can undo that.
+- **Leads nobody called look like losses.** If reps skipped low scores, the score helped cause its own result. A column with the number of calls fixes the worst of this. It does not help where low scores got one call and high scores got five. The report reminds you when no such column was found.
 - **It judges ranking, not cause.** A good score does not prove that calling a lead changes the outcome.
 - **The leak check has blind spots.** Its thresholds are judgement calls. A leaking column that predicts only modestly gets through.
 - **A group that really differs can go unnoticed.** With 15 wins and 45 losses in each group, one that picked 50 among others at 75 was missed 48% of the time.

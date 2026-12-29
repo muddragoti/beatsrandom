@@ -131,6 +131,10 @@ const WORDS: Record<string, number> = {
   hot: 3,
   "very high": 4,
   "very hot": 4,
+  no: 0,
+  false: 0,
+  yes: 1,
+  true: 1,
 };
 
 /** Letter grades: A best, F worst; "+" and "-" shift within a letter; A1 to D4 rank by letter, then number. */

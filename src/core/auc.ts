@@ -63,30 +63,130 @@ function covariance(a: Float64Array, b: Float64Array): number {
   return s / (n - 1);
 }
 
+/** A number for each lead. Leads with the same number belong together, such as the contacts of one company. */
+export type Groups = ArrayLike<number>;
+
 /**
- * AUC with a 95% DeLong interval, built on the logit scale so it stays inside 0 to 1.
- * When wins and losses separate perfectly the DeLong variance is zero, which would claim certainty.
- * There the open end falls back to the rule of three on the smaller group.
+ * Variance of a sum when the leads of a company tend to end alike: their parts are added up before they are squared
+ * (Obuchowski 1997). `part[i]` is how far lead i moves the result away from its centre.
  */
-export function auc(score: ArrayLike<number>, won: ArrayLike<number>): AucResult {
-  const p = placements(score, won);
-  const wins = p.win.length,
-    losses = p.loss.length;
-  const variance =
-    covariance(p.win, p.win) / Math.max(1, wins) + covariance(p.loss, p.loss) / Math.max(1, losses);
-  const se = Math.sqrt(variance);
-  const a = p.auc;
-  const base = { auc: a, se, wins, losses };
+function byGroup(part: ArrayLike<number>, group: Groups): number {
+  const sums = new Map<number, number>();
+  for (let i = 0; i < part.length; i++) sums.set(group[i]!, (sums.get(group[i]!) ?? 0) + part[i]!);
+  let s = 0;
+  for (const v of sums.values()) s += v * v;
+  return sums.size > 1 ? (s * sums.size) / (sums.size - 1) : 0;
+}
+
+/** How far each lead moves the AUC away from its centre, in the order of the leads. */
+function parts(p: Placements, won: ArrayLike<number>): Float64Array {
+  let w = 0,
+    l = 0;
+  return Float64Array.from({ length: won.length }, (_, i) =>
+    won[i] ? (p.win[w++]! - p.auc) / p.win.length : (p.loss[l++]! - p.auc) / p.loss.length,
+  );
+}
+
+/** Puts a 95% range around an AUC, on the logit scale so that it stays inside 0 to 1. `few` is the smaller side's size. */
+function ranged(base: Omit<AucResult, "low" | "high">, few: number): AucResult {
+  const { auc: a, se } = base;
   if (!(a > 0 && a < 1)) {
-    const slack = Math.min(1, 3 / Math.max(1, Math.min(wins, losses)));
+    const slack = Math.min(1, 3 / Math.max(1, few));
     return a >= 1 ? { ...base, low: 1 - slack, high: 1 } : { ...base, low: 0, high: slack };
   }
-  const logit = Math.log(a / (1 - a));
-  const half = (Z95 * se) / (a * (1 - a));
-  const inv = (x: number) => 1 / (1 + Math.exp(-x));
+  const logit = Math.log(a / (1 - a)),
+    half = (Z95 * se) / (a * (1 - a)),
+    inv = (x: number) => 1 / (1 + Math.exp(-x));
   return { ...base, low: inv(logit - half), high: inv(logit + half) };
 }
 
+/**
+ * AUC with a 95% DeLong interval. `group` says which leads belong to one company, and widens the range for it.
+ * When wins and losses separate perfectly the DeLong variance is zero, which would claim certainty.
+ * There the open end falls back to the rule of three on the smaller side.
+ */
+export function auc(
+  score: ArrayLike<number>,
+  won: ArrayLike<number>,
+  group: Groups | null = null,
+): AucResult {
+  const p = placements(score, won);
+  const wins = p.win.length,
+    losses = p.loss.length;
+  const variance = group
+    ? byGroup(parts(p, won), group)
+    : covariance(p.win, p.win) / Math.max(1, wins) + covariance(p.loss, p.loss) / Math.max(1, losses);
+  const side = (w: number) =>
+    group
+      ? new Set(Array.from(won, (x, i) => (x === w ? group[i]! : -1)).filter((g) => g >= 0)).size
+      : Infinity;
+  const few = Math.min(wins, losses),
+    flat = !(p.auc > 0 && p.auc < 1);
+  return ranged(
+    { auc: p.auc, se: Math.sqrt(variance), wins, losses },
+    flat ? Math.min(few, side(1), side(0)) : few,
+  );
+}
+
+/**
+ * The AUC among leads of the same period only, and how it compares with the AUC over all of them.
+ * A rep chooses between leads that are there at the same time. Over all periods, scores and win rates that both rose make a
+ * useless score look good, and scores that rose while win rates fell make a good one look bad.
+ */
+export function aucWithin(
+  score: Float64Array,
+  won: Uint8Array,
+  period: ArrayLike<number>,
+  group: Groups | null = null,
+): { result: AucResult; pValue: number } | null {
+  const rows = new Map<number, number[]>();
+  for (let i = 0; i < score.length; i++) {
+    const r = rows.get(period[i]!);
+    if (r) r.push(i);
+    else rows.set(period[i]!, [i]);
+  }
+  if (rows.size < 2) return null;
+  const place = new Float64Array(score.length),
+    weight = new Float64Array(score.length);
+  let pairs = 0,
+    sum = 0;
+  for (const r of rows.values()) {
+    const w = r.map((i) => won[i]!),
+      p = placements(
+        r.map((i) => score[i]!),
+        w,
+      ),
+      m = p.win.length,
+      n = p.loss.length;
+    if (!m || !n) continue;
+    pairs += m * n;
+    sum += m * n * p.auc;
+    let a = 0,
+      b = 0;
+    r.forEach((i, k) => {
+      place[i] = w[k] ? p.win[a++]! : p.loss[b++]!;
+      weight[i] = w[k] ? n : m;
+    });
+  }
+  if (!pairs) return null;
+  const a = sum / pairs,
+    all = placements(score, won),
+    apart = parts(all, won),
+    own = place.map((v, i) => (weight[i]! * (v - a)) / pairs),
+    alone = group ?? Float64Array.from(score, (_, i) => i),
+    gap = Math.sqrt(
+      byGroup(
+        own.map((v, i) => v - apart[i]!),
+        alone,
+      ),
+    ),
+    wins = all.win.length,
+    losses = all.loss.length;
+  return {
+    result: ranged({ auc: a, se: Math.sqrt(byGroup(own, alone)), wins, losses }, Math.min(wins, losses)),
+    pValue: gap < 1e-12 ? 1 : twoSidedP((a - all.auc) / gap),
+  };
+}
 export interface PairedResult {
   difference: number;
   low: number;
@@ -99,14 +199,21 @@ export function comparePaired(
   a: ArrayLike<number>,
   b: ArrayLike<number>,
   won: ArrayLike<number>,
+  group: Groups | null = null,
 ): PairedResult {
   const x = placements(a, won),
     y = placements(b, won);
   const m = x.win.length,
     n = x.loss.length;
-  const v =
-    (covariance(x.win, x.win) + covariance(y.win, y.win) - 2 * covariance(x.win, y.win)) / m +
-    (covariance(x.loss, x.loss) + covariance(y.loss, y.loss) - 2 * covariance(x.loss, y.loss)) / n;
+  const one = group && parts(x, won),
+    two = group && parts(y, won);
+  const v = group
+    ? byGroup(
+        two!.map((t, i) => t - one![i]!),
+        group,
+      )
+    : (covariance(x.win, x.win) + covariance(y.win, y.win) - 2 * covariance(x.win, y.win)) / m +
+      (covariance(x.loss, x.loss) + covariance(y.loss, y.loss) - 2 * covariance(x.loss, y.loss)) / n;
   const difference = y.auc - x.auc;
   const se = Math.sqrt(Math.max(0, v));
   const pValue = se < 1e-12 ? (Math.abs(difference) < 1e-12 ? 1 : 0) : twoSidedP(difference / se);

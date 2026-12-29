@@ -25,13 +25,15 @@ On your own file:
 node dist/cli/main.js leads.csv
 ```
 
-The file needs a score and a won or lost column. Scores can be numbers, percentages, grades such as `A+` or `B2`, or words such as hot, warm and cold. A created date, a close date and a group such as lead source unlock more. Columns are found for you, and every answer names the ones it used, dates included, so you can correct the guess. If two columns could each be the score or the outcome, no name settles it, and they disagree, you get a question instead of an answer.
+The file needs a score and a won or lost column. Scores can be numbers, percentages, grades such as `A+` or `B2`, or words such as hot, warm and cold. A created date, a close date and a group such as lead source unlock more. Columns are found for you. Every answer names the ones it used and the values that counted as won and as lost, so you can correct the guess. If two columns could each be the score or the outcome, no name settles it, and they disagree, you get a question instead of an answer.
 
-Who was lost is the hard part. "No" in a column called "Won" can mean lost or still open, and a HubSpot export marks customers in one column and turned-down leads in another. So the tool looks for a "Closed" column, a deal stage or a lead status, and leaves open leads out. If it matters and the file does not settle it, you are asked. To answer:
+Who was lost is the hard part. "No" in a column called "Won" can mean lost or still open, and a HubSpot export marks customers in one column and turned-down leads in another. So the tool looks for a "Closed" column, a deal stage, a lead status, a date lost or a lost reason, and leaves open leads out. If any of these leaves room for two answers, you are asked. If nothing in the file can tell, every "no" counts as lost, and that is said right beside the verdict. To settle it yourself:
 
 ```sh
-node dist/cli/main.js leads.csv --lost-column "Lead Status" --lost "unqualified,no response"
+node dist/cli/main.js leads.csv --lost-column "Lead Status" --lost "no response,chose competitor"
 ```
+
+`npm test` reads 18 kinds of export, from HubSpot, Salesforce and Pipedrive files to hand-made sheets, in four situations each. The fate of every lead is known. Each file has to be read right, or lead to a question.
 
 A lead that converted is not always a sale. If your outcome is "Converted", the report says so.
 
@@ -41,10 +43,12 @@ A lead that converted is not always a sale. If your outcome is "Converted", the 
 |---|---|
 | Does the score work? | "Picks the winner 74 times in 100, likely 71 to 77." Or "not enough results yet", if there are fewer than 30 wins or 30 losses. If the file can be read in two ways that disagree, it asks you instead of guessing. |
 | What is it worth? | A slider: call this many leads a week, and the score finds this many wins against this many at random. |
+| Does it spot buyers, or only bad fits? | Leads marked "Unqualified" or "Junk" are easy losses, and they flatter a score. If the answer does not hold without them, the verdict is "It spots bad fits, not buyers". |
+| Does it find the large deals? | With an amount column: how much of the money won sits in the best-scored 20% of leads, with a range. |
 | Is it backwards? | It says so. This happens when a scale is flipped in an export. |
 | Is it cheating? | Columns that were filled in after the sale are flagged, because a score that uses them only looks good. |
 | Would something simpler win? | A short points table is learned from your older leads and tested on your newer ones. |
-| Does it hold up? | Results over time and by group. It says when a gap could be luck, when a group is too small to compare, and how many groups were left out. |
+| Does it hold up? | Results over time and by group. If the score fails for one group, such as one lead source, the verdict names it. The report says when a gap could be luck, when a group is too small to compare, and how many groups were left out. |
 
 | | |
 |---|---|
@@ -60,15 +64,17 @@ Many systems keep raising a score as a deal moves along. Export today and the sc
 On HubSpot, Beats Random can rebuild it from the property history:
 
 ```sh
-export HUBSPOT_TOKEN=...            # private app token with crm.objects.contacts.read
+export HUBSPOT_TOKEN=...            # a service key with the scope crm.objects.contacts.read
 node dist/cli/main.js pull hubspot --score-property <your_score_property> --days 1 \
-  --lost-property hs_lead_status --lost unqualified --out leads.csv
+  --lost-property hs_lead_status --lost unqualified,bad_timing --out leads.csv
 node dist/cli/main.js leads.csv
 ```
 
 The internal name of your score is in HubSpot under Settings, Properties. The old built-in score, `hubspotscore`, [stopped updating on 31 August 2025](https://www.weidert.com/blog/hubspot-lead-scoring-tutorial), so use the one your team set up since.
 
-You say which values mean lost. Every contact that is neither won nor lost is marked open and stays out of the result.
+A service key is made in HubSpot under Settings, Integrations. It replaces the older private app token, which also works.
+
+You say which values mean lost. Name every status your team uses for a lead that is lost, above all the ones for good prospects who said no. If "unqualified" is the only one, the report can only say whether the score spots bad fits. Every contact that is neither won nor lost is marked open and stays out of the result.
 
 A win counts if it lasted at least a day, even if the customer left later. One undone sooner is treated as a slip. A loss counts only if it still stands, because a lead that was reopened is not lost. If no contact has a value for a property you named, the command stops and asks you to check the spelling.
 
@@ -117,6 +123,8 @@ That same run shows a limit. The points table, learned from the first 70% of cal
 ## What it cannot do
 
 - **It cannot tell when a score was recorded.** It can only warn you.
+- **It only knows common English words** for won, lost, open and bad fit. Others lead to a question or a note, not to a guess.
+- **A plain "no" with nothing beside it counts as lost.** The report says so next to the verdict, but it cannot know better.
 - **Leads nobody called look like losses.** If reps skipped low scores, the score helped cause its own result. No file can undo that.
 - **It judges ranking, not cause.** A good score does not prove that calling a lead changes the outcome.
 - **The leak check has blind spots.** Its thresholds are judgement calls. A leaking column that predicts only modestly gets through.
@@ -127,7 +135,9 @@ That same run shows a limit. The points table, learned from the first 70% of cal
 
 - **scikit-learn or a notebook** has all the statistics and more. Use it if you have an analyst. This is for the sales or operations lead who does not.
 - **[lead-scoring-lab](https://github.com/kunal-martech/lead-scoring-lab)** scores leads with its own model, then backtests that model. Beats Random checks the score you already have.
-- **Tools that build a score also grade it.** [Dynamics 365](https://learn.microsoft.com/en-us/dynamics365/sales/scoring-model-accuracy) shows the same measure used here, AUC, for its own model, checked on its most recent 20% of leads. Salesforce Einstein reports conversion rate by score. ¹ [MadKudu](https://help.madkudu.com/docs/recall-and-precision-how-is-the-performance-of-a-prediction-model-measured) reports how many conversions its top groups caught. If you only use one of them, start there. Beats Random is for any score, from any tool or a hand-made points table, and puts them on one scale. It adds a likely range and a check for columns that knew the answer. The two linked pages mention neither, though we did not try the products.
+- **Tools that build a score also grade it.** [Dynamics 365](https://learn.microsoft.com/en-us/dynamics365/sales/scoring-model-accuracy) shows the same measure used here, AUC, for its own model, checked on its most recent 20% of leads. Salesforce Einstein reports conversion rate by score. ¹ [MadKudu, now HG Insights](https://help.hginsights.com/docs/recall-and-precision-how-is-the-performance-of-a-prediction-model-measured) reports how many conversions its top groups caught. If you only use one of them, start there. Beats Random is for any score, from any tool or a hand-made points table, and puts them on one scale. It adds a likely range and a check for columns that knew the answer. The two linked pages mention neither, though we did not try the products.
+- **HubSpot's [score performance page](https://knowledge.hubspot.com/scoring/lead-score-history-and-performance)** shows how scores are spread and how their average moves. The help page describes nothing that compares scores with who was won.
+- **A pivot table** of win rate by score band answers half the question in five minutes, and is worth doing. It does not say whether the gap is luck, whether open leads were counted as lost, or whether bad fits do all the work.
 
 ¹ From search results of Salesforce's training site. We could not open the page.
 

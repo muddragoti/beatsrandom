@@ -573,6 +573,25 @@ summary::marker {
   max-width: 60ch;
   margin-top: 16px;
 }
+.caveat {
+  max-width: 60ch;
+  margin-top: 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--coin-soft);
+  font-size: 15px;
+}
+.counted {
+  max-width: 64ch;
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.say.money {
+  margin-top: -12px;
+  font-size: 17px;
+}
 .when strong {
   color: var(--ink);
 }

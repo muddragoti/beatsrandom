@@ -234,7 +234,7 @@ for (const width of [375, 768, 1366, 1920])
   check("choosing the outcome settles it", true);
   await again();
   // A HubSpot export: customers have a date, and only the status says who was lost.
-  const status = (i) => (i % 3 === 1 ? "UNQUALIFIED" : i % 2 ? "OPEN_DEAL" : "IN_PROGRESS");
+  const status = (i) => (i % 3 === 1 ? "NO_SHOW" : i % 2 ? "OPEN_DEAL" : "IN_PROGRESS");
   await give(
     "hubspot.csv",
     "HubSpot Score,Became a Customer Date,Lead Status\n" +
@@ -251,15 +251,16 @@ for (const width of [375, 768, 1366, 1920])
   await page.selectOption('[data-role="lostColumn"]', { label: "Lead Status" });
   await page.waitForFunction(() => document.querySelectorAll(".each select").length === 3);
   check(
-    "the status that means lost is preselected",
+    "nothing is preselected when no word there clearly means lost",
     (
       await page.$$eval(".each label", (x) =>
         x.map((l) => `${l.querySelector("span").firstChild.textContent}:${l.querySelector("select").value}`),
       )
     )
       .sort()
-      .join() === "IN_PROGRESS:out,OPEN_DEAL:out,UNQUALIFIED:lost".toLowerCase(),
+      .join() === "in_progress:out,no_show:out,open_deal:out",
   );
+  await page.selectOption('.each label:has-text("no_show") select', "lost");
   for (const theme of ["light", "dark"])
     for (const width of [375, 1366]) {
       await page.emulateMedia({ colorScheme: theme });
@@ -374,6 +375,93 @@ for (const width of [375, 768, 1366, 1920])
       await page.screenshot({ path: `${out}deals-${width}-${theme}.png`, fullPage: true });
     }
   await page.emulateMedia({ colorScheme: "light" });
+  await again();
+  const both = async (name) => {
+    for (const theme of ["light", "dark"])
+      for (const width of [375, 1366]) {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.setViewportSize({ width, height: 900 });
+        bad = await layout(page);
+        check(`${name} layout ${width} ${theme}`, !bad.length, bad.join("; "));
+        await page.screenshot({ path: `${out}${name}-${width}-${theme}.png`, fullPage: true });
+      }
+    await page.emulateMedia({ colorScheme: "light" });
+  };
+  // Half the losses are bad fits with low scores. Among the rest the score knows nothing.
+  await give(
+    "fits.csv",
+    "Lead Score,Lead Status\n" +
+      Array.from({ length: 1500 }, (_, i) => {
+        const junk = i % 5 > 2;
+        return `${dice(50) + (junk ? 0 : 40)},${junk ? "Unqualified" : i % 5 ? "Lost" : "Customer"}`;
+      }).join("\n"),
+  );
+  await page.waitForSelector(".score-line");
+  check(
+    "bad fits do not flatter a score",
+    (await page.textContent("h1")) === "It spots bad fits, not buyers",
+    await page.textContent("h1"),
+  );
+  check(
+    "the values that counted are shown",
+    /Counted as won: "Customer" \(300\).*Counted as lost: "Lost" \(600\)/.test(
+      await page.textContent(".counted"),
+    ),
+    await page.textContent(".counted"),
+  );
+  await both("fits");
+  await again();
+  // The score fails for one source and misses the large deals, and "no" is all that marks the losses.
+  await give(
+    "money.csv",
+    "Lead Score,Won,Lead Source,Amount\n" +
+      Array.from({ length: 3000 }, () => {
+        const won = dice(10) < 3,
+          poor = dice(10) < 4,
+          large = dice(10) === 0;
+        return `${dice(60) + (won && !poor && !large ? 35 : 0)},${won ? "Yes" : "No"},${poor ? "Paid Social" : "Referral"},${large ? 90000 : 1000}`;
+      }).join("\n"),
+  );
+  await page.waitForSelector(".score-line");
+  check(
+    "a group that the score fails is in the verdict",
+    (await page.textContent("h1")) === "Yes, but not for every group" &&
+      (await page.textContent(".lede")).includes("Paid Social ("),
+    await page.textContent(".verdict-text"),
+  );
+  check(
+    "what the answer rests on stands beside it",
+    (await page.textContent(".caveat")).includes('Every "No" in "Won" was counted as lost'),
+  );
+  check(
+    "the share of the money is shown",
+    /hold \d+% of the money won/.test(await page.textContent(".money")),
+  );
+  await both("money");
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await again();
+  // A column of dates can mark the losses. Its name does not say so here, so a person picks it.
+  await give(
+    "dates.csv",
+    "Lead Score,Date Won,Ended\n" +
+      Array.from(
+        { length: 900 },
+        (_, i) =>
+          `${dice(60) + (i % 3 ? 0 : 20)},${i % 3 ? "" : "2026-02-03"},${i % 3 === 1 ? "2026-02-04" : ""}`,
+      ).join("\n"),
+  );
+  await page.waitForSelector(".score-line");
+  if (!(await page.locator(".columns[open]").count())) await page.click(".columns summary");
+  await page.selectOption("[data-role=lostColumn]", { label: "Ended" });
+  await page.waitForSelector('text=Any value in "Ended" means lost');
+  await page.screenshot({ path: `${out}lost-dates.png`, fullPage: true });
+  await page.click("text=Check these columns");
+  await page.waitForFunction(() => document.querySelector(".counted")?.textContent.includes('in "Ended"'));
+  check(
+    "a column of dates can mark the losses",
+    (await page.textContent(".counted")).includes('any value (300) in "Ended"'),
+    await page.textContent(".counted"),
+  );
   await again();
   // Wins take two months and most leads are newer than that.
   const on = (d) => new Date(Date.UTC(2026, 0, 1) + d * 864e5).toISOString().slice(0, 10);

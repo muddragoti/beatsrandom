@@ -9,7 +9,10 @@ const OTHER_MONEY =
   /(^|[^a-z])(annual|company|expected|weighted|forecast|budget|target|spend|cost|currency|lost|score|probability)([^a-z]|$)/;
 /** Fewer won amounts than this say too little. */
 const ENOUGH = 30;
-const RESAMPLES = 1000;
+/** Draws for the range. Thousands of deals need fewer, because their range is narrow anyway. */
+const RESAMPLES = 1000,
+  FEWER = 300,
+  MANY_DEALS = 5000;
 
 const named = (h: string) =>
   h
@@ -87,9 +90,9 @@ export function moneyInTopFifth(
   };
   if (!deals.some((d) => d.amount > 0)) return null;
   const next = rng(seed),
-    draws = Array.from({ length: RESAMPLES }, () => share(() => deals[(next() * deals.length) | 0]!)).sort(
-      (a, b) => a - b,
-    );
+    draws = Array.from({ length: deals.length > MANY_DEALS ? FEWER : RESAMPLES }, () =>
+      share(() => deals[(next() * deals.length) | 0]!),
+    ).sort((a, b) => a - b);
   return {
     column: found.column,
     share: share((i) => deals[i]!),

@@ -46,6 +46,7 @@
     "test:e2e": "node test/e2e/walk.mjs",
     "demo:data": "node demo/generate.mjs",
     "bench:bank": "npm run build:lib && node bench/bank.mjs",
+    "bench:groups": "npm run build:lib && node bench/groups.mjs",
     "capture": "npm run build && node docs/capture.mjs",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
     "prepack": "npm run build:lib"

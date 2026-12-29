@@ -36,9 +36,9 @@ flowchart TD
 
 ## Decisions
 
-- **The privacy promise is enforced, not stated.** The production page carries a content security policy with `connect-src 'none'` (`vite.config.ts`). Example files and fonts ship inside the bundle because the page cannot fetch them. `test/e2e/walk.mjs` tries to send data four ways and expects refusal. Hosts should also send the policy as a header, since a meta tag cannot set `frame-ancestors`.
+- **The privacy promise has two locks.** No code sends a file anywhere. Behind that, the production page carries a content security policy (`vite.config.ts`) that refuses fetches, beacons, forms, images from any server, and scripts from other sites. It cannot stop a page from opening another address. Example files and the icon ship inside the page because it cannot fetch them. `test/e2e/walk.mjs` tries to send data five ways and expects refusal. Hosts should also send the policy as a header, since a meta tag cannot set `frame-ancestors`.
 - **Work happens in a Web Worker**, so the page stays usable on large files.
-- **The share card is built from `ShareFacts`**, a type with eight fields and no room for a name or a row. A test fills a file with secret strings and looks for them in the card.
+- **The share card is built from `ShareFacts`**, a type with seven fields and no room for a name or a row. A test fills a file with secret strings and looks for them in the card.
 - **Same file, same answer.** Every random step uses a fixed seed.
 - **No interface framework.** `web/dom.ts` is about 60 lines. Text is always set as text, never as HTML, so a hostile cell cannot run code.
-- **Unknown means unknown.** Unreadable scores, open deals and cut history are left out and counted in the report.
+- **Unknown means unknown.** Unreadable scores, open deals and cut history are left out and counted in the report. Where two readings of a file disagree, there is no verdict.

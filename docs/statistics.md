@@ -15,13 +15,21 @@ AUC ignores the scale of the score, so a 1 to 5 grade and a 0 to 1,000 number ca
 | Verdict | Rule |
 |---|---|
 | Not enough results yet | Fewer than 30 wins or 30 losses |
+| No verdict | The file can be read in two ways, and they lead to different verdicts |
+| Suspiciously bad | The range is below 50, and the estimate is 5 or less |
 | Backwards | The whole range is below 50 |
 | No better than a coin flip | The range includes 50 and ends below 60 |
 | Too close to call | The range includes 50 and reaches 60 or more |
 | Only just / Yes / Yes, comfortably | The range is above 50, and the estimate is below 60 / 60 to 75 / 75 or more |
 | Suspiciously good | The range is above 50, and the estimate is 95 or more |
 
-The cut-offs at 60, 75 and 95 are judgement calls.
+The cut-offs at 5, 60, 75 and 95 are judgement calls.
+
+**When a file can be read two ways.** The whole answer is worked out both ways. If the verdicts match, the report says which reading it used. If not, there is no verdict, only the question to settle. (`analyze.ts`) This covers:
+
+- **Numbers.** "1,234" can be 1,234 or a little over 1. Clear values in the same column, such as "12,5" or "1.234,5", settle it. So do whole numbers from 100 to 999 with none of 1,000 or more left unmarked. In a comma-separated file "1.234" stays in doubt.
+- **The outcome.** Two columns that both look like won or lost.
+- **Repeated leads.** Exact copies of a row are counted once when the file has an ID, email or name. Other rows with the same ID or email are counted, but the answer is also worked out with each lead once.
 
 **Why 30.** With many losses, the standard error of the AUC near 0.5 is about √(1 ÷ (12 × wins)), or 0.053 at 30 wins. A score that truly picks 65 in 100 is then nearly three standard errors from a coin. In our simulation with 600 losses it was told apart 76% of the time at 30 wins and 40% at 10. With only 30 of *each* the odds are lower, so "too close to call" is a common and correct answer there.
 
@@ -55,8 +63,8 @@ These thresholds are judgement calls. They were set knowing that call duration i
 
 A points table built from your other columns, leaving out flagged ones, dates, IDs and owners. (`challenger.ts`)
 
-1. Order leads by created date. The oldest 70% are for learning, the newest 30% for testing. Without dates the split is random, and the report says so.
-2. Cut each column into a few levels. Each level's points come from how much more common it is among wins (weight of evidence, shrunk towards zero). Ten points double the odds.
+1. Order leads by created date. The oldest 70% are for learning, the newest 30% for testing. Leads too new to judge are kept out, and so are undated ones. If more than 20% have no date, the split is random instead. The report says which it was and who was left out.
+2. Cut each column into a few levels. A level needs 20 leads, or 1% in a large file, and as few as 5 in a small one. Each level's points come from how much more common it is among wins (weight of evidence, shrunk towards zero). Ten points double the odds.
 3. Add up to five columns, one at a time, while a later slice *inside the learning part* improves by at least 0.005.
 4. Test once on the newest 30%, against your score on the same leads, with the paired DeLong test.
 
@@ -66,9 +74,23 @@ It needs 40 wins to learn from and 20 to test on. Points are added as if columns
 
 A period or group needs 10 wins and 10 losses to be shown. Older and newer halves are compared with a z-test on two independent AUCs.
 
-Each group is compared with everyone else, and the p-values are Holm-adjusted for the number of groups. With five identical groups, 7.7% of 300 simulated files raised a false alarm, slightly above the intended 5%, since the test is approximate for small groups.
+Each group is compared with everyone else, and the p-values are Holm-adjusted for the number of groups. Both comparisons are made on the logit scale, where the error of an AUC near 100 is more even. A flawless group gets half a wrong pair and the Hanley and McNeil (1982) standard error, because DeLong gives it none. (`compareIndependent` in `auc.ts`)
 
-**Unsettled leads.** Nine in ten wins close within some number of days. Leads younger than that are marked, and the result is repeated without them.
+How often does it cry wolf? In `npm run bench:groups` every group is truly the same, so any flag is wrong. The aim is 5% of files. One lead in four is won, 1,000 files per cell:
+
+| The score truly picks | 5 groups, 600 leads | 5 groups, 250 leads | 10 groups, 1,200 leads |
+|---|---|---|---|
+| 50 | 4.6% | 3.2% | 5.3% |
+| 65 | 4.1% | 3.4% | 5.0% |
+| 80 | 4.7% | 3.5% | 5.5% |
+| 90 | 5.3% | 4.3% | 6.3% |
+| 95 | 5.3% | 3.3% | 7.0% |
+
+The worst is 7.0%, for a very strong score split into ten groups. Before the move to the logit scale, strong scores raised a false alarm in up to 16% of 300 files.
+
+It also misses real differences. When one group truly picked 50 and the rest 75, with 15 wins and 45 losses each, it was missed in 48% of 1,000 files. So the report says "not clearly different", never "the same", and "too few results to compare" where nothing was tested.
+
+**Unsettled leads.** Nine in ten wins close within some number of days. Leads younger than that have not had a fair chance to be won. If they are more than 10% of the file, the whole report leaves them out, says how many, and gives the figure with them for comparison. Otherwise they are marked, and the result is repeated without them. The points table never uses them. This needs created and close dates and at least 20 dated wins. The 10% is a judgement call. Recent wins are mostly quick ones, so the waiting time may be put a little too short.
 
 ## Can you take the number literally?
 
@@ -76,4 +98,4 @@ Shown only if the score looks like a probability: values between 0 and 1, or up 
 
 ## Checking all this
 
-`test/fixtures/make_reference.py` computes AUC with scikit-learn, Wilson intervals and normal tails with SciPy, and DeLong from its slow textbook definition in NumPy. The TypeScript must match. Property tests check, among others, that AUC equals the literal pair count, that reversing a score mirrors it, and that row order never matters.
+`test/fixtures/make_reference.py` computes AUC with scikit-learn, Wilson intervals and normal tails with SciPy, and DeLong from its slow textbook definition in NumPy. The TypeScript must match. Property tests check, among others, that AUC equals the literal pair count, that reversing a score mirrors it, and that row order never matters. `test/misread.test.ts` holds files that once got a confident wrong answer.

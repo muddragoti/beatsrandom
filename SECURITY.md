@@ -4,7 +4,7 @@ Please report problems privately, through "Report a vulnerability" on the reposi
 
 ## What we promise
 
-- The web app sends nothing. Its content security policy blocks outgoing requests.
+- The web app sends nothing. No code in it does, and its content security policy makes the browser refuse fetches, beacons, forms, images from any server, and scripts from other sites. A policy cannot stop a page from opening another address.
 - The HubSpot command only reads. It takes the token from `HUBSPOT_TOKEN`, sends it only over https (or to your own machine), does not follow redirects, and removes it from error messages.
 - The share card holds totals only.
 

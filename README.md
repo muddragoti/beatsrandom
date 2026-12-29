@@ -6,7 +6,7 @@ Take one lead you won and one you lost. A good lead score ranks the winner highe
 
 ![Opening an example, reading the verdict, moving the slider for how many leads reps can call, and comparing with a simple points table](docs/images/demo.gif)
 
-It runs in your browser or your terminal. Your leads are never uploaded: the page's security policy tells the browser to refuse every outgoing request, and a test tries four ways to break that.
+It runs in your browser or your terminal. Your leads are never uploaded: the page has no code that sends them. As a second lock, its security policy tells the browser to refuse fetches, form posts and remote images, and a test tries five ways round it. A policy cannot stop a page from opening another address, so that part rests on the code, which you can read.
 
 ## Try it
 
@@ -31,16 +31,16 @@ The file needs a score and a won or lost column. Scores can be numbers, percenta
 
 | Question | What you get |
 |---|---|
-| Does the score work? | "Picks the winner 74 times in 100, likely 71 to 77." Or "not enough results yet", if there are fewer than 30 wins or 30 losses. |
+| Does the score work? | "Picks the winner 74 times in 100, likely 71 to 77." Or "not enough results yet", if there are fewer than 30 wins or 30 losses. If the file can be read in two ways that disagree, it asks you instead of guessing. |
 | What is it worth? | A slider: call this many leads a week, and the score finds this many wins against this many at random. |
 | Is it backwards? | It says so. This happens when a scale is flipped in an export. |
 | Is it cheating? | Columns that were filled in after the sale are flagged, because a score that uses them only looks good. |
 | Would something simpler win? | A short points table is learned from your older leads and tested on your newer ones. |
-| Does it hold up? | Results by month and by group, with a warning when a gap is just luck. |
+| Does it hold up? | Results by month and by group. It says when a gap could be luck, and when a group is too small to compare. |
 
 | | |
 |---|---|
-| ![The verdict page for a score that does nothing](docs/images/verdict.png) | ![Dark mode, with two leaking columns flagged](docs/images/dark.png) |
+| ![The verdict page for a score that does nothing](docs/images/verdict.png) | ![Dark mode, with a score that is too good to be true](docs/images/dark.png) |
 | ![The points table beating a useless score on newer leads](docs/images/simpler.png) | <img src="docs/images/phone.png" alt="The verdict on a phone" width="260"> |
 
 The people and leads in every picture are invented. `npm run demo:data` regenerates them.
@@ -53,11 +53,14 @@ On HubSpot, Beats Random can rebuild it from the property history:
 
 ```sh
 export HUBSPOT_TOKEN=...            # private app token with crm.objects.contacts.read
-node dist/cli/main.js pull hubspot --score-property hubspotscore --days 1 --out leads.csv
+node dist/cli/main.js pull hubspot --score-property hubspotscore --days 1 \
+  --lost-property hs_lead_status --lost unqualified --out leads.csv
 node dist/cli/main.js leads.csv
 ```
 
-It only reads. The token comes from the environment and is kept out of messages. HubSpot keeps [up to 45 past values per contact property](https://www.spotdev.co.uk/blog/governing-ai-write-access-to-your-crm); where the old value may be gone, the contact is left out and counted instead of guessed.
+You say which values mean lost. Every contact that is neither won nor lost is marked open and stays out of the result.
+
+It only reads. The token comes from the environment and is kept out of messages. HubSpot keeps [up to 45 past values per contact property](https://knowledge.hubspot.com/properties/export-property-history). Where the old score or stage may be gone, the contact is left out and counted instead of guessed. Contacts made by a merge are left out too, because [a merge joins both histories](https://knowledge.hubspot.com/records/merge-records). An extra column you ask for with `--include` is dropped when its past value is gone for more than 5% of contacts.
 
 > **Not yet tried on a real HubSpot account.** It is tested against a local stand-in server that pages, throttles and fails on purpose.
 
@@ -69,7 +72,7 @@ beatsrandom leads.csv --fail-under 60        # exit code 2 below 60 in 100
 beatsrandom leads.csv --md report.md --card card.svg
 ```
 
-Exit codes: 0 fine, 1 problem with the input, 2 below the limit, 3 not enough results. `--help` lists the rest.
+Exit codes: 0 fine, 1 problem with the input, 2 below the limit, 3 no verdict, because there are too few results or the file can be read two ways. `--help` lists the rest.
 
 ## Can you trust the numbers?
 
@@ -80,8 +83,9 @@ Each figure below comes from a command you can run.
 | Statistics agree with scikit-learn, SciPy and a from-the-definition DeLong | AUC, ranges and p-values equal to 10 decimal places on six data sets | `npm test` |
 | A "95% range" holds the truth about 95% of the time | 94.1% to 95.0% in four simulations of 2,000 files | `npm test -- --silent=false --reporter=verbose` |
 | At the 30-win minimum, a useful score (65 in 100) is told apart from a coin | 76% of the time, against 40% with 10 wins | same |
+| Groups that behave the same are rarely called different | 3.2% to 7.0% of 1,000 invented files raise a false alarm, against an aim of 5% | `npm run bench:groups`, about 6 minutes |
 | Flags a real after-the-fact column | On 41,188 real bank sales calls, `duration` is the only one of 20 columns flagged | `npm run bench:bank` |
-| Nothing leaves the page | fetch, beacon, remote image and form are all refused | `npm run build && npm run test:e2e` |
+| The browser refuses to send data from the page | fetch, beacon, form, and images from another site or its own host are all refused | `npm run build && npm run test:e2e` |
 
 The bank data is [Bank Marketing](https://archive.ics.uci.edu/dataset/222/bank+marketing) by Moro, Cortez and Rita, from the UCI repository, under CC BY 4.0. Its authors warn that call duration is not known before the call and should be dropped from any realistic model. Beats Random marks it "check", not "very likely", because at 82 in 100 it is suspicious and not proof.
 
@@ -93,7 +97,8 @@ That same run shows a limit. The points table, learned from the first 70% of cal
 - **Leads nobody called look like losses.** If reps skipped low scores, the score helped cause its own result. No file can undo that.
 - **It judges ranking, not cause.** A good score does not prove that calling a lead changes the outcome.
 - **The leak check has blind spots.** Its thresholds are judgement calls. A leaking column that predicts only modestly gets through.
-- **Files are read whole.** 100,000 rows took about 4 seconds in Chrome on one laptop. Millions will not fit.
+- **A group that really differs can go unnoticed.** With 15 wins and 45 losses in each group, one that picked 50 among others at 75 was missed 48% of the time.
+- **Files are read whole.** 100,000 rows took 3.8 to 4.6 seconds in Chrome on one laptop when it was mostly idle, and up to 11 when it was busy with other work. Millions will not fit.
 
 ## How it compares
 

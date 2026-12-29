@@ -64,6 +64,17 @@ It only reads. The token comes from the environment and is kept out of messages.
 
 > **Not yet tried on a real HubSpot account.** It is tested against a local stand-in server that pages, throttles and fails on purpose.
 
+## Host the page yourself
+
+The web app is a folder of static files. After `npm run build`, put `dist-web/` on any web host. The included GitHub Pages workflow does this for a public repository.
+
+There is also a Dockerfile. **It has not been run**: it was written on a machine without Docker.
+
+```sh
+docker build -t beatsrandom .
+docker run --rm -p 127.0.0.1:8080:8080 beatsrandom    # then open http://127.0.0.1:8080
+```
+
 ## In a build
 
 ```sh
@@ -87,7 +98,7 @@ Each figure below comes from a command you can run.
 | Flags a real after-the-fact column | On 41,188 real bank sales calls, `duration` is the only one of 20 columns flagged | `npm run bench:bank` |
 | The browser refuses to send data from the page | fetch, beacon, form, and images from another site or its own host are all refused | `npm run build && npm run test:e2e` |
 
-The bank data is [Bank Marketing](https://archive.ics.uci.edu/dataset/222/bank+marketing) by Moro, Cortez and Rita, from the UCI repository, under CC BY 4.0. Its authors warn that call duration is not known before the call and should be dropped from any realistic model. Beats Random marks it "check", not "very likely", because at 82 in 100 it is suspicious and not proof.
+The bank data is [Bank Marketing](https://archive.ics.uci.edu/dataset/222/bank+marketing) by Moro, Cortez and Rita, from the UCI repository, under CC BY 4.0. This shows the idea and is not independent proof, because the limits were set knowing that column. Its authors warn that call duration is not known before the call and should be dropped from any realistic model. Beats Random marks it "check", not "very likely", because at 82 in 100 it is suspicious and not proof.
 
 That same run shows a limit. The points table, learned from the first 70% of calls, did *worse than a coin* on the last 30% (32 in 100). The calls span the 2008 crisis and the pattern reversed. The later test exists to catch exactly that.
 
@@ -104,6 +115,7 @@ That same run shows a limit. The points table, learned from the first 70% of cal
 
 - **scikit-learn or a notebook** has all the statistics and more. Use it if you have an analyst. This is for the sales or operations lead who does not.
 - **[lead-scoring-lab](https://github.com/kunal-martech/lead-scoring-lab)** scores leads with its own model, then backtests that model. Beats Random checks the score you already have.
+- **Predictive scoring products** such as MadKudu build a new score for you and connect to your CRM. They answer a different question. Run this on theirs too.
 - **Your CRM's built-in reports** can show win rate by score. Check whether yours gives a range, uses the score from the day, or looks for leaks.
 
 People often say that sales teams distrust lead scores. We looked for a rigorous study of how often scores fail and did not find one, so no such figure appears here.

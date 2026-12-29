@@ -22,7 +22,7 @@ async function open(width, theme, extra = {}) {
   await page.waitForSelector("h1");
   return { ctx, page, noise };
 }
-/** Anything wider than the window, any clipped text, any control too small to tap. */
+/** Anything wider than the window, any clipped or squeezed text, any control too small to tap. */
 const layout = (page) => page.evaluate(() => {
   const bad = [], w = document.documentElement.clientWidth;
   if (document.documentElement.scrollWidth > w) bad.push(`page is ${document.documentElement.scrollWidth} wide in ${w}`);
@@ -31,6 +31,7 @@ const layout = (page) => page.evaluate(() => {
     const r = e.getBoundingClientRect();
     if (r.width && (r.right > w + 1 || r.left < -1)) bad.push(`${e.tagName}.${e.className} runs from ${Math.round(r.left)} to ${Math.round(r.right)}`);
     if (e.children.length === 0 && e.textContent && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== "visible") bad.push(`clipped: ${e.textContent.slice(0, 40)}`);
+    if (e.matches("p, li") && r.width && r.width < 180 && r.height > 6 * parseFloat(getComputedStyle(e).lineHeight)) bad.push(`squeezed to ${Math.round(r.width)}: ${e.textContent.slice(0, 40)}`);
     if (e.matches("button, select, summary, input[type=range]") && r.height && r.height < 22) bad.push(`small target: ${e.textContent.slice(0, 40)}`);
   }
   return [...new Set(bad)].slice(0, 5);

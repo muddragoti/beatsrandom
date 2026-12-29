@@ -18,7 +18,9 @@ const settle = (p) => p.waitForTimeout(1300);
 
 let p = await open(1280, 800, "light");
 await p.click('[data-example="coin-flip-score"]'); await p.waitForSelector(".verdict h1"); await settle(p); await p.screenshot({ path: `${images}verdict.png` });
-await p.locator(".block", { hasText: "Could something simpler" }).screenshot({ path: `${images}simpler.png` });
+const simpler = p.locator(".block", { hasText: "Could something simpler" }); await simpler.scrollIntoViewIfNeeded();
+const box = await simpler.boundingBox(), edge = 32;
+await p.screenshot({ path: `${images}simpler.png`, clip: { x: box.x - edge, y: box.y + 1, width: box.width + 2 * edge, height: box.height - 2 } });
 p = await open(1280, 800, "dark"); await p.click('[data-example="leaky-score"]'); await p.waitForSelector(".leaks"); await settle(p); await p.screenshot({ path: `${images}dark.png` });
 p = await open(390, 844, "light", 2); await p.click('[data-example="working-score"]'); await p.waitForSelector(".verdict h1"); await settle(p); await p.screenshot({ path: `${images}phone.png` });
 

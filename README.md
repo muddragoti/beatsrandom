@@ -2,7 +2,7 @@
 
 **Does your lead score beat a coin flip?**
 
-Take one lead you won and one you lost. A good lead score ranks the winner higher. A coin gets it right half the time. Beats Random takes a CSV of finished leads and tells you which one yours is closer to, with an honest range around the answer.
+Take one lead you won and one you lost. A good lead score ranks the winner higher. A coin gets it right half the time. Beats Random takes a CSV or Excel file of finished leads and tells you which one yours is closer to, with an honest range around the answer.
 
 ![Opening an example, reading the verdict, moving the slider for how many leads reps can call, and comparing with a simple points table](docs/images/demo.gif)
 

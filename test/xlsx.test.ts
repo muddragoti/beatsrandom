@@ -1,0 +1,141 @@
+import { readFileSync } from "node:fs";
+import { deflateRawSync } from "node:zlib";
+import { describe, expect, it } from "vitest";
+import { analyze, parseCsv, readTable } from "../src/core/index.js";
+
+const file = (name: string) => new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
+const text = (s: string) => new TextEncoder().encode(s);
+
+/** A zip with the given files, the way a spreadsheet program writes one. */
+function zip(files: Record<string, string>, packed = true): Uint8Array {
+  const out: Buffer[] = [],
+    list: Buffer[] = [];
+  let at = 0;
+  for (const [name, content] of Object.entries(files)) {
+    const raw = Buffer.from(content),
+      data = packed ? deflateRawSync(raw) : raw,
+      local = Buffer.alloc(30),
+      entry = Buffer.alloc(46);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(packed ? 8 : 0, 8);
+    local.writeUInt16LE(name.length, 26);
+    entry.writeUInt32LE(0x02014b50, 0);
+    entry.writeUInt16LE(packed ? 8 : 0, 10);
+    entry.writeUInt32LE(data.length, 20);
+    entry.writeUInt32LE(raw.length, 24);
+    entry.writeUInt16LE(name.length, 28);
+    entry.writeUInt32LE(at, 42);
+    out.push(local, Buffer.from(name), data);
+    list.push(entry, Buffer.from(name));
+    at += 30 + name.length + data.length;
+  }
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(list.length / 2, 10);
+  end.writeUInt32LE(at, 16);
+  return new Uint8Array(Buffer.concat([...out, ...list, end]));
+}
+const book = (rows: string, more: Record<string, string> = {}, packed = true) =>
+  zip(
+    {
+      "xl/workbook.xml": '<workbook><sheets><sheet name="A" sheetId="1" r:id="r1"/></sheets></workbook>',
+      "xl/_rels/workbook.xml.rels":
+        '<Relationships><Relationship Id="r1" Target="worksheets/sheet1.xml"/></Relationships>',
+      "xl/worksheets/sheet1.xml": `<worksheet><sheetData>${rows}</sheetData></worksheet>`,
+      ...more,
+    },
+    packed,
+  );
+const inline = (...cells: string[]) =>
+  `<row>${cells.map((c) => `<c t="inlineStr"><is><t>${c}</t></is></c>`).join("")}</row>`;
+
+describe("Excel workbooks", () => {
+  it.each(["excel.xlsx", "openpyxl.xlsx", "since1904.xlsx", "xlsxwriter.xlsx"])("reads %s", async (name) => {
+    const t = await readTable(file(name));
+    expect(t.headers).toEqual([
+      ...["Lead Score", "Outcome", "Create Date", "Won At", "Company"],
+      ...["Ratio", "Called", "Double", "Notes"],
+    ]);
+    expect(t.rows).toEqual([
+      [
+        "72",
+        "Won",
+        "2026-03-01",
+        "2026-03-09 14:30:00",
+        "Köln & Söhne <GmbH>",
+        "0.3",
+        "TRUE",
+        "144",
+        "two\nlines",
+      ],
+      // Not "1.234", which could be read as a thousand.
+      ["15", "Lost", "2026-03-02", "", 'Málaga "Sol"', "1.2340", "FALSE", "30", ""],
+      ["8.5", "Open", "2024-02-29", "", "🚀 Labs", "1234567.891", "FALSE", "17", "  spaces  "],
+    ]);
+    // The hidden sheet has more rows, and does not count.
+    expect(t.warnings).toEqual([
+      'This workbook has 2 sheets with something in them. Only "All & leads" was read, because it has the most rows.',
+    ]);
+  });
+
+  it("gives the same report as the CSV", async () => {
+    const csv = readFileSync(new URL("../demo/working-score.csv", import.meta.url), "utf8"),
+      t = parseCsv(csv),
+      safe = (c: string) => c.replace(/&/g, "&amp;").replace(/</g, "&lt;"),
+      cell = (c: string) =>
+        /^-?\d+(\.\d+)?$/.test(c) ? `<c><v>${c}</v></c>` : `<c t="str"><v>${safe(c)}</v></c>`,
+      rows = [t.headers, ...t.rows].map((r) => `<row>${r.map(cell).join("")}</row>`).join("");
+    expect(analyze(await readTable(book(rows)))).toEqual(analyze(t));
+  });
+
+  it("keeps cells in their columns when blank ones are missing", async () => {
+    const t = await readTable(
+      book(
+        `${inline("Score", "Outcome", "Owner", "Source")}<row r="2"><c r="A2"><v>5</v></c><c r="B2" s="1"/><c r="D2" t="str"><v>Web</v></c></row><row r="3"/>`,
+      ),
+    );
+    expect(t.rows).toEqual([["5", "", "", "Web"]]);
+  });
+
+  it("joins styled text, leaves phonetic hints out, and reads tags with a prefix and files that are not packed", async () => {
+    const t = await readTable(
+      book(
+        '<x:row><x:c t="s"><x:v>0</x:v></x:c><x:c t="s"><x:v>1</x:v></x:c></x:row><x:row><x:c><x:v>7</x:v></x:c><x:c t="s"><x:v>2</x:v></x:c></x:row>',
+        {
+          "xl/sharedStrings.xml":
+            "<x:sst><x:si><x:r><x:t>Lead </x:t></x:r><x:r><x:t>Score</x:t></x:r></x:si><x:si><x:t>Outcome</x:t><x:rPh><x:t>hint</x:t></x:rPh></x:si><x:si><x:t>Won&#32;it &amp;amp; more</x:t></x:si></x:sst>",
+        },
+        false,
+      ),
+    );
+    expect(t.headers).toEqual(["Lead Score", "Outcome"]);
+    expect(t.rows).toEqual([["7", "Won it &amp; more"]]);
+  });
+
+  it("never writes a number in a form that means something else", async () => {
+    const t = await readTable(
+      book(
+        `${inline("A", "B", "C", "D")}<row><c><v>1.2345678901234E+16</v></c><c><v>1E-3</v></c><c><v>2.5000000000000001E-7</v></c><c t="e"><v>#N/A</v></c></row>`,
+      ),
+    );
+    expect(t.rows[0]).toEqual(["12345678901234000", "0.0010", "0.00000025", ""]);
+  });
+
+  it.each([
+    ["a zip that is no workbook", zip({ "a.txt": "hello" }), /could not be read/],
+    ["a workbook that was cut off", file("excel.xlsx").slice(0, 6000), /could not be read/],
+    [
+      "a workbook with a damaged sheet",
+      file("excel.xlsx").map((b, i) => (i > 1500 && i < 7000 ? 7 : b)),
+      /could not/,
+    ],
+    ["an empty sheet", book(""), /empty/],
+    ["an old or locked file", Uint8Array.from([0xd0, 0xcf, 0x11, 0xe0, 1, 2]), /old Excel file/],
+  ])("explains %s", async (_, bytes, words) => {
+    await expect(readTable(bytes)).rejects.toThrow(words);
+  });
+
+  it("still reads text", async () => {
+    expect((await readTable(text("Score,Outcome\n1,Won\n"))).rows).toEqual([["1", "Won"]]);
+  });
+});

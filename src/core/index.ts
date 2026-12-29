@@ -1,6 +1,7 @@
 export * from "./types.js";
 export { analyze, type Options } from "./analyze.js";
 export { decode, InputError, parseCsv } from "./csv.js";
+export { readTable } from "./read.js";
 export {
   detectMapping,
   distinct,

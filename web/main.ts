@@ -94,7 +94,7 @@ function start(problem?: string): void {
   const input = h("input", {
     type: "file",
     id: "file",
-    accept: ".csv,.tsv,.txt,text/csv",
+    accept: ".csv,.xlsx,.tsv,.txt,text/csv",
     class: "sr",
     onchange: () => {
       const f = input.files?.[0];
@@ -104,8 +104,8 @@ function start(problem?: string): void {
   const drop = h(
     "label",
     { class: "drop", for: "file" },
-    h("strong", null, "Choose a CSV of finished leads"),
-    h("span", null, "or drop it here. It needs a score column and a won or lost column."),
+    h("strong", null, "Choose a list of finished leads"),
+    h("span", null, "or drop it here. A CSV or an Excel file with a score column and a won or lost column."),
   );
   for (const t of ["dragenter", "dragover"]) drop.addEventListener(t, () => drop.classList.add("over"));
   for (const t of ["dragleave", "drop"]) drop.addEventListener(t, () => drop.classList.remove("over"));

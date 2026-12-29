@@ -136,14 +136,19 @@ export function parseCsv(input: string): Table {
   if (text.trim() === "")
     throw new InputError("This file is empty. Export your leads as a CSV and try again.");
   if (text.startsWith("PK\u0003\u0004"))
-    throw new InputError("This is an Excel workbook. Open it and save it as CSV, then try again.");
+    throw new InputError("This is an Excel workbook, not text. Read its bytes with readTable.");
   if (text.slice(0, 2000).includes("\u0000"))
     throw new InputError("This file is not plain text. Export it as a CSV in UTF-8 and try again.");
   // Excel sometimes writes the delimiter on the first line.
   const sep = /^sep=(.)\r?\n/i.exec(text);
   if (sep) text = text.slice(sep[0].length);
   const delimiter = sep?.[1] ?? detectDelimiter(text);
-  const all = parseRows(text, delimiter, Infinity, true);
+  return tableOf(parseRows(text, delimiter, Infinity, true), delimiter);
+}
+
+/** Finds the row of column names, and tidies what is under it. */
+export function tableOf(all: string[][], delimiter: string): Table {
+  if (!all.length) throw new InputError("This file is empty. Export your leads and try again.");
   const warnings: string[] = [];
   // Half the usual cells or fewer are no row of column names.
   const usual = usualWidth(all),

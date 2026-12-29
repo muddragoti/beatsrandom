@@ -5,11 +5,11 @@ One package. The core does all the thinking, and has no dependencies and no brow
 ```mermaid
 flowchart LR
   subgraph browser [Browser tab]
-    file[CSV file] --> worker[web/worker.ts]
+    file[CSV or Excel file] --> worker[web/worker.ts]
     worker -- report --> page[web/results.ts]
   end
   subgraph terminal [Terminal]
-    csv[CSV file] --> cli[src/cli/main.ts]
+    csv[CSV or Excel file] --> cli[src/cli/main.ts]
     hub[(HubSpot, read only)] --> pull[src/cli/hubspot.ts] --> csv
   end
   worker --> core[src/core]
@@ -21,7 +21,7 @@ flowchart LR
 ```mermaid
 flowchart TD
   old[history.ts: the score of the day each lead arrived] -. HubSpot export .-> csv
-  csv[csv.ts: text to rows] --> columns[columns.ts: which column is what]
+  csv[csv.ts and xlsx.ts: file to rows] --> columns[columns.ts: which column is what]
   columns --> values[values.ts: scores, dates, grades]
   values --> select[select.ts: which leads count, and as what]
   select --> doubts[doubts.ts: every other way to read the file]

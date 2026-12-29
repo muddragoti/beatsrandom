@@ -1,13 +1,13 @@
 import {
   analyze,
   columnValues,
-  decode,
   detectMapping,
   distinct,
   guessOutcome,
   InputError,
   parseCsv,
   readOutcome,
+  readTable,
   rebuild,
   type Mapping,
   type Report,
@@ -45,7 +45,7 @@ let table: Table | null = null;
 /** HubSpot's export of the score's past values. It belongs to one leads file, and is used again when other columns are chosen. */
 let history: { of: number; past: Table } | null = null;
 const read = async (file: File | string) =>
-  parseCsv(typeof file === "string" ? file : decode(new Uint8Array(await file.arrayBuffer())));
+  typeof file === "string" ? parseCsv(file) : readTable(new Uint8Array(await file.arrayBuffer()));
 
 function outcomeOf(t: Table, column: number): OutcomeValues {
   if (column < 0) return { counts: [], many: false, won: [], lost: [], filledMeansWon: false, byDate: false };

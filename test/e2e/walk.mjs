@@ -198,8 +198,19 @@ for (const width of [375, 768, 1366, 1920])
   await again();
   await give("book.xlsx", "PK\u0003\u0004zzzz");
   await page.waitForSelector(".problem");
-  check("Excel file is explained", (await page.textContent(".problem")).includes("Excel"));
+  check(
+    "damaged Excel file is explained",
+    (await page.textContent(".problem")).includes("Excel workbook could not be read"),
+  );
   await page.screenshot({ path: `${out}error.png` });
+  await page.setInputFiles("#file", fileURLToPath(new URL("../fixtures/excel.xlsx", import.meta.url)));
+  await page.waitForSelector(".verdict h1");
+  check(
+    "Excel file is read",
+    (await page.textContent("main")).includes('Only "All & leads" was read') &&
+      (await page.textContent("main")).includes("1 win and 1 loss"),
+  );
+  await again();
   await give(
     "odd.csv",
     "colour,shape\n" +

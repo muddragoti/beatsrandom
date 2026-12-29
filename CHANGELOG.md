@@ -13,7 +13,7 @@ First version.
 - **A next step** under every verdict, and `--compare` with an earlier report.
 - **Leak check.** Columns filled in after the deal was decided.
 - **A simpler rival.** A points table, learned from older leads and tested on newer ones, without figures that go on growing while a lead is worked.
-- **Files it reads.** Comma, semicolon, tab and pipe files. Scores as numbers, percentages, grades or words. UTF-8, UTF-16 and Windows text, with or without title lines on top. Dates in the usual orders, with times, and as spreadsheet day numbers. Exports from HubSpot, Salesforce and Pipedrive.
+- **Files it reads.** Excel workbooks (.xlsx). Comma, semicolon, tab and pipe files. Scores as numbers, percentages, grades or words. UTF-8, UTF-16 and Windows text, with or without title lines on top. Dates in the usual orders, with times, and as spreadsheet day numbers. Exports from HubSpot, Salesforce and Pipedrive.
 - **Two scores compared** on the same leads, with `--versus` or on the page. The one that is ahead has to pass the same checks as a score on its own.
 - **HubSpot scores of day one.** From HubSpot's own export of a property's history, in the browser or the terminal, or with a read-only key. Not yet tried on a real account.
 - **Ways to take it along.** Share card, Markdown, JSON, and an exit code for builds.

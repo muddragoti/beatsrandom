@@ -189,7 +189,7 @@ function putBack(c: Context): HTMLElement {
   const input = h("input", {
     type: "file",
     id: "history",
-    accept: ".csv,.tsv,.txt,text/csv",
+    accept: ".csv,.xlsx,.tsv,.txt,text/csv",
     class: "sr",
     onchange: () => {
       const f = input.files?.[0];

@@ -6,14 +6,13 @@ import {
   analyze,
   answered,
   columnValues,
-  decode,
   detectMapping,
   EVERYONE_ELSE,
   guessOutcome,
   InputError,
   isOpen,
-  parseCsv,
   readOutcome,
+  readTable,
   rebuild,
   shareFacts,
   shareSvg,
@@ -30,7 +29,7 @@ const HELP = `
   beatsrandom: does your lead score beat a coin flip?
 
   Check a file
-    beatsrandom leads.csv
+    beatsrandom leads.csv             (or an Excel file, leads.xlsx)
     beatsrandom demo                     try it on invented leads
 
     --score <column>                     column names, when the guess is wrong
@@ -277,15 +276,15 @@ export async function run(argv: string[], io: Io): Promise<number> {
       : pos[0] === "-"
         ? 0
         : pos[0]!;
-    const read = (path: string | URL | number) => {
+    const read = async (path: string | URL | number) => {
       try {
-        return parseCsv(decode(readFileSync(path)));
+        return await readTable(readFileSync(path));
       } catch (e) {
         if (e instanceof InputError) throw e;
         throw new UsageError(`Could not read ${String(path)}. Check the path.`);
       }
     };
-    const table = read(file);
+    const table = await read(file);
     const found = detectMapping(table);
     const m: Partial<Mapping> = {};
     // A column that was named is no longer in question.
@@ -331,7 +330,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
     const last = v.compare === undefined ? null : earlier(v.compare);
     const days = Number(v.days ?? 1);
     if (!(days >= 0)) throw new UsageError("--days must be zero or more.");
-    const put = v.history ? rebuild(table, read(v.history), { ...found, ...m }, days) : null;
+    const put = v.history ? rebuild(table, await read(v.history), { ...found, ...m }, days) : null;
     const report = analyze(put?.table ?? table, {
       mapping: put ? { ...found, ...m } : m,
       ...(seed !== undefined ? { seed } : {}),

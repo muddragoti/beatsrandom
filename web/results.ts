@@ -1,4 +1,4 @@
-import { capacityAt, challengerText, MIN_LOSSES, MIN_WINS, picks, shareFacts, shareSvg, toMarkdown, type Report } from "../src/core/index.js";
+import { answered, between, capacityAt, challengerText, MIN_LOSSES, MIN_WINS, picks, segmentText, settledText, shareFacts, shareSvg, span, splitText, toMarkdown, type Report } from "../src/core/index.js";
 import { bandBars, calibrationRows, capacityChart, coins, ranges } from "./charts.js";
 import { asTable, h, int, pct, plural, table } from "./dom.js";
 
@@ -7,7 +7,7 @@ const p3 = (p: number) => (p < 0.001 ? "under 0.001" : p.toFixed(3));
 const block = (title: string, lead: string | null, ...kids: (Node | null)[]) => h("section", { class: "wrap block" }, h("div", { class: "block-text" }, h("h2", null, title), lead ? h("p", null, lead) : null), h("div", { class: "block-body" }, kids));
 
 export function results(r: Report, c: Context): HTMLElement[] {
-  const enough = r.result !== null && r.verdict.kind !== "not-enough-data";
+  const enough = answered(r);
   const out: (HTMLElement | null)[] = [verdict(r, enough)];
   if (enough) {
     if (r.leaks.length) out.push(leaks(r));
@@ -20,13 +20,14 @@ function verdict(r: Report, enough: boolean): HTMLElement {
   const x = r.result;
   const left = h("div", { class: "verdict-text" }, h("h1", null, r.verdict.title), h("p", { class: "lede" }, r.verdict.detail));
   if (enough && x) {
-    left.append(h("p", { class: "score-line" }, h("strong", null, picks(x.auc)), h("span", null, "winners picked in 100 tries", h("br", null), `Likely range ${picks(x.low)} to ${picks(x.high)}. A coin gets 50.`)));
+    left.append(h("p", { class: "score-line" }, h("strong", null, picks(x.auc)), h("span", null, "winners picked in 100 tries", h("br", null), `Likely range ${span(x.low, x.high)}. A coin gets 50.`)));
     left.append(h("p", { class: "when" }, h("strong", null, "Is this the score from the day each lead arrived? "), "If it is today's score, it may already know who bought, and the real answer is worse."));
-  } else {
+  } else if (r.verdict.kind === "not-enough-data") {
     left.append(progress("Wins", r.wins, MIN_WINS), progress("Losses", r.losses, MIN_LOSSES), h("p", { class: "when" }, "With fewer results, luck alone can make a useless score look good. Add older leads, or come back when more have closed."));
   }
+  if (r.maturity?.setAside) left.append(h("p", { class: "when" }, h("strong", null, "Newest leads left out. "), settledText(r)));
   const notes = [...r.excluded.map((e) => `${plural(e.count, "row")} left out: ${e.reason}.`), ...r.warnings];
-  if (notes.length) left.append(h("details", { class: "notes" }, h("summary", null, plural(notes.length, "note"), " about this file"), h("ul", null, notes.map((n) => h("li", null, n)))));
+  if (notes.length) left.append(h("details", { class: "notes", open: r.warnings.length > 0 }, h("summary", null, plural(notes.length, "note"), " about this file"), h("ul", null, notes.map((n) => h("li", null, n)))));
   return h("section", { class: "verdict" }, h("div", { class: "wrap" }, left, enough && x ? coins(picks(x.auc), `The score picked the winner ${picks(x.auc)} times in 100. A coin gets 50.`, true) : null));
 }
 const progress = (label: string, have: number, need: number) => h("div", { class: "have" }, h("span", null, label), h("meter", { min: 0, max: need, value: Math.min(have, need), "aria-label": `${label}: ${have} of ${need}` }), h("span", null, `${int(have)} of ${need}`));
@@ -53,7 +54,7 @@ function capacity(r: Report, c: Context): HTMLElement {
   draw();
   return block("If reps can only call some of them", "Move the slider to the number of leads your team has time for.",
     h("div", { class: "reach" }, h("label", { for: "reach" }, "Leads worked"), amount, slider), say, chart.el,
-    asTable(["Leads worked", "Wins by score", "Likely range", "Wins at random"], [0.1, 0.2, 0.3, 0.5, 0.7].map((x) => { const p = capacityAt(r.capacity, x); return [`${int(p.leads)} (${pct(x)})`, int(p.found), `${int(p.low)} to ${int(p.high)}`, int(p.random)]; })));
+    asTable(["Leads worked", "Wins by score", "Likely range", "Wins at random"], [0.1, 0.2, 0.3, 0.5, 0.7].map((x) => { const p = capacityAt(r.capacity, x); return [`${int(p.leads)} (${pct(x)})`, int(p.found), between(p.low, p.high, int), int(p.random)]; })));
 }
 
 function byScore(r: Report): HTMLElement {
@@ -66,10 +67,9 @@ function byScore(r: Report): HTMLElement {
 function challenger(r: Report): HTMLElement {
   const c = r.challenger;
   if (!c) return block("Could something simpler do better?", r.challengerSkipped ?? "", null);
-  const how = c.split === "time" ? `The table learned from the ${int(c.trainLeads)} oldest leads. Both were then tested on the ${int(c.testLeads)} newest, which the table never saw.` : `There are no usable dates, so leads were split at random: ${int(c.trainLeads)} to learn from and ${int(c.testLeads)} to test on. A split by date is a harder and fairer test.`;
   return block("Could something simpler do better?", `This is a short points table built from your other columns. ${challengerText(r)}`,
     ranges([{ label: "Your score", result: c.score }, { label: "Points table", result: c.challenger, tone: "plain" }]),
-    h("p", { class: "fine" }, how),
+    h("p", { class: "fine" }, splitText(c)),
     h("details", { class: "as-table" }, h("summary", null, "Show the points table"), h("p", { class: "fine" }, "Add up the points for each lead. Ten points double the odds of a win."),
       h("div", { class: "rules" }, c.rules.map((x) => table([x.column, "Points"], x.bands.map((b) => [b.label, `${b.points > 0 ? "+" : ""}${b.points}`]))))));
 }
@@ -77,17 +77,15 @@ function challenger(r: Report): HTMLElement {
 function time(r: Report): HTMLElement | null {
   if (r.cohorts.length === 0) return null;
   const t = r.cohortTrend, m = r.maturity;
-  const trend = t ? (t.pValue < 0.05 ? `The older half of leads scored ${picks(t.early.auc)} and the newer half ${picks(t.late.auc)}. That is unlikely to be luck alone.` : `The older half of leads scored ${picks(t.early.auc)} and the newer half ${picks(t.late.auc)}. That gap is within normal luck.`) : "Each row is the leads created in that period.";
+  const trend = t ? (t.pValue < 0.05 ? `The older half of leads scored ${picks(t.early.auc)} and the newer half ${picks(t.late.auc)}. That is unlikely to be luck alone.` : `The older half of leads scored ${picks(t.early.auc)} and the newer half ${picks(t.late.auc)}. A gap that size could be luck.`) : "Each row is the leads created in that period.";
   return block("Is it holding up over time?", trend,
     ranges(r.cohorts.map((c) => ({ label: c.label, note: c.immature ? "too recent" : `${int(c.wins)} won`, result: c.result, empty: `Only ${plural(c.wins, "win")} so far`, tip: [`${plural(c.leads, "lead")}, ${int(c.wins)} won`, ...(c.immature ? ["These results are not settled yet"] : [])] }))),
-    m && m.immatureLeads > 0 ? h("p", { class: "fine" }, `Half of wins take ${plural(m.medianDays, "day")} and nine in ten take ${int(m.p90Days)} or less. ${plural(m.immatureLeads, "lead is", "leads are")} younger than that. Their results are not settled, so read the newest rows with care.${m.matured ? ` Without them the score picks ${picks(m.matured.auc)} in 100.` : ""}`) : null);
+    m && m.immatureLeads > 0 ? h("p", { class: "fine" }, `Half of wins take ${plural(m.medianDays, "day")} or less. ${settledText(r)}`) : null);
 }
 
 function segments(r: Report): HTMLElement | null {
   if (r.segments.length === 0) return null;
-  const odd = r.segments.filter((x) => x.flagged);
-  const lead = odd.length ? `The score behaves differently for ${odd.map((x) => `${x.name} (${picks(x.result!.auc)})`).join(" and ")}. The other gaps are within normal luck.` : "Some groups look better than others, but every gap here is within normal luck. Do not build separate rules on them.";
-  return block("Does it work for every group?", lead,
+  return block("Does it work for every group?", segmentText(r),
     ranges(r.segments.map((x) => ({ label: x.name, note: x.flagged ? "clearly different" : `${int(x.wins)} won`, result: x.result, tip: [`${plural(x.leads, "lead")}, ${int(x.wins)} won`] }))),
     h("p", { class: "fine" }, "Checking many groups turns up odd ones by chance, so the bar for calling one different rises with the number of groups."));
 }
@@ -130,11 +128,11 @@ function share(r: Report, c: Context): HTMLElement {
 function numbers(r: Report): HTMLElement {
   const x = r.result!, c = r.challenger;
   const rows: [string, string][] = [
-    ["Area under the ROC curve", `${x.auc.toFixed(4)}, ties count half`], ["95% interval", `${x.low.toFixed(4)} to ${x.high.toFixed(4)}, DeLong, on the logit scale`], ["Standard error", x.se.toFixed(4)],
+    ["Area under the ROC curve", `${x.auc.toFixed(4)}, ties count half`], ["95% interval", `${between(x.low, x.high, (v) => v.toFixed(4))}, DeLong, on the logit scale`], ["Standard error", x.se.toFixed(4)],
     ["Finished leads", `${int(r.leads)}: ${int(r.wins)} won, ${int(r.losses)} lost`], ["Different scores", int(r.distinctScores)], ["Ranges on wins found", "Stratified bootstrap, fixed seed, 95%"],
-    ...(c ? [["Points table against score", `${c.difference >= 0 ? "+" : ""}${c.difference.toFixed(4)} (${c.differenceLow.toFixed(4)} to ${c.differenceHigh.toFixed(4)}), paired DeLong, p ${p3(c.pValue)}`] as [string, string]] : []),
+    ...(c ? [["Points table against score", `${c.difference >= 0 ? "+" : ""}${c.difference.toFixed(4)} (${between(c.differenceLow, c.differenceHigh, (v) => v.toFixed(4))}), paired DeLong, p ${p3(c.pValue)}`] as [string, string]] : []),
     ...(r.cohortTrend ? [["Older half against newer half", `p ${p3(r.cohortTrend.pValue)}`] as [string, string]] : []),
-    ...(r.segments.some((s) => s.adjustedP !== null) ? [["Groups", "Each against the rest, Holm-adjusted"] as [string, string]] : []),
+    ...(r.segments.some((s) => s.adjustedP !== null) ? [["Groups", "Each against the rest, on the logit scale, Holm-adjusted"] as [string, string]] : []),
     ["Smallest file judged", `${MIN_WINS} wins and ${MIN_LOSSES} losses`],
   ];
   return h("section", { class: "wrap block last" }, h("div", { class: "block-text" }, h("h2", null, "The statistics"), h("p", null, "For the person who will ask how this was worked out.")), h("div", { class: "block-body" }, h("dl", null, rows.map(([k, v]) => h("div", null, h("dt", null, k), h("dd", null, v))))));

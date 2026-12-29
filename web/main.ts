@@ -65,7 +65,7 @@ function start(problem?: string): void {
         h("p", { class: "lede" }, "Take one lead you won and one you lost. A good score ranks the winner higher. A coin gets it right half the time. This page checks yours."),
         input, drop,
         problem ? h("p", { class: "problem", role: "alert" }, problem) : null,
-        h("p", { class: "private" }, "Your file stays in this browser tab. The page is blocked from sending data anywhere."),
+        h("p", { class: "private" }, "Your file stays in this browser tab. Nothing on the page sends it, and the browser is told to block uploads and forms."),
         h("div", { class: "examples" }, h("p", null, "No file handy? Open an example, made from invented leads."),
           h("div", null, EXAMPLES.map((e) => h("button", { type: "button", class: "second", "data-example": e.key, onclick: () => void example(e.key) }, e.name))))),
       h("div", { class: "hero-coins" }, coins(74, "Example: a score that picks the winner 74 times in 100. A coin gets 50.", true), h("p", null, "Example: a score that picks the winner 74 times in 100."))),
@@ -79,7 +79,7 @@ function start(problem?: string): void {
       h("div", null, h("h2", null, "Before you trust the answer"),
         h("p", null, "Use the score each lead had on the day it arrived. Many systems keep raising a score as the deal moves along, so today's score already knows who bought. A CSV exported today usually has that problem."),
         h("p", null, "On HubSpot, the command line tool can rebuild past scores from the property history:"),
-        h("div", { class: "scroll", tabindex: "0", role: "region", "aria-label": "Command" }, h("code", null, "beatsrandom pull hubspot --score-property hubspotscore --out leads.csv")))));
+        h("div", { class: "scroll", tabindex: "0", role: "region", "aria-label": "Command" }, h("code", null, "beatsrandom pull hubspot --score-property hubspotscore --lost-property hs_lead_status --lost unqualified --out leads.csv")))));
 }
 
 function busy(name: string): void {
@@ -153,13 +153,13 @@ function columnPicker(a: Ready, name: string, invented: boolean): HTMLElement {
   const go = h("button", { type: "button", class: "first", onclick: async () => {
     go.disabled = true; go.textContent = "Checking";
     const turn = ++shown;
-    const r = await ask({ do: "analyze", mapping: m });
+    const r = await ask({ do: "analyze", mapping: { ...m, rival: -1 } }); // a person has now chosen the outcome
     if (turn !== shown) return;
     if (r.ok) show(r, name, invented); else start(r.problem);
   } }, "Check these columns");
 
   const outcomeName = a.headers[m.outcome], scoreName = a.headers[m.score];
-  return h("section", { class: "wrap" }, h("details", { class: "columns", open: !a.report },
+  return h("section", { class: "wrap" }, h("details", { class: "columns", open: !a.report || a.report.verdict.kind === "unclear" },
     h("summary", null, a.report ? `Score from "${scoreName}", outcome from "${outcomeName}". Change columns` : "Choose the columns"),
     a.problem ? h("p", { class: "problem", role: "alert" }, a.problem) : null,
     h("div", { class: "picks" }, pick("Lead score", "score", true), pick("Outcome", "outcome", true), pick("Date created", "created", false), pick("Date won or lost", "outcomeDate", false), pick("Compare groups by", "segment", false)),

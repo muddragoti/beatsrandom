@@ -124,6 +124,21 @@ for (const width of [375, 768, 1366, 1920]) for (const theme of ["light", "dark"
   check("unknown columns ask for a choice", true);
   await page.screenshot({ path: `${out}choose.png` });
   await again();
+  // Two columns that could be the outcome and disagree: no verdict, and the choice is open.
+  await give("two.csv", "lead_score,converted,customer\n" + Array.from({ length: 600 }, (_, i) => `${i % 3 === 0 ? 40 + (i * 7) % 60 : (i * 7) % 70},${i % 3 === 0 ? "yes" : "no"},${i % 5 === 0 ? "yes" : "no"}`).join("\n"));
+  await page.waitForSelector(".verdict h1");
+  check("two possible outcomes give no verdict", (await page.textContent(".verdict h1")) === "Which column says who was won?" && !(await page.$(".score-line")) && !(await page.$("meter")) && !!(await page.$(".columns[open]")));
+  for (const width of [375, 1366]) { await page.setViewportSize({ width, height: 900 }); bad = await layout(page); check(`no verdict layout ${width}`, !bad.length, bad.join("; ")); await page.screenshot({ path: `${out}unclear-${width}.png`, fullPage: true }); }
+  await page.click("text=Check these columns"); await page.waitForSelector(".score-line");
+  check("choosing the outcome settles it", true);
+  await again();
+  // Wins take two months and most leads are newer than that.
+  const on = (d) => new Date(Date.UTC(2026, 0, 1) + d * 864e5).toISOString().slice(0, 10);
+  await give("new.csv", "created_date,score,won,won_date\n" + Array.from({ length: 1500 }, (_, i) => { const d = i / 10, s = (i * 37) % 101, w = (i * 53) % 101 < s * 0.6 && d + 60 <= 150; return `${on(d)},${s},${w ? "Yes" : "No"},${w ? on(d + 60) : ""}`; }).join("\n"));
+  await page.waitForSelector(".score-line");
+  check("newest leads are set aside, in plain sight", (await page.textContent(".verdict")).includes("Newest leads left out"));
+  for (const width of [375, 1366]) { await page.setViewportSize({ width, height: 900 }); bad = await layout(page); check(`set aside layout ${width}`, !bad.length, bad.join("; ")); await page.screenshot({ path: `${out}set-aside-${width}.png`, fullPage: true }); }
+  await again();
   const names = Array.from({ length: 100_000 }, (_, i) => `person${i}@example.invalid,${(i * 7919) % 101},${(i * 104729) % 10 < 2 ? "Won" : "Lost"},2025-${String(1 + (i % 12)).padStart(2, "0")}-01`);
   const t0 = Date.now();
   await give("big.csv", "email,lead_score,status,created_date\n" + names.join("\n"));
@@ -146,11 +161,20 @@ for (const width of [375, 768, 1366, 1920]) for (const theme of ["light", "dark"
     r.fetch = await fetch("/leak?x=1").then(() => "sent", () => "blocked");
     r.beacon = await new Promise((res) => { document.addEventListener("securitypolicyviolation", () => res("blocked"), { once: true }); navigator.sendBeacon("/leak?x=2", "x"); setTimeout(() => res("sent"), 500); });
     r.image = await new Promise((res) => { const i = new Image(); i.onload = () => res("sent"); i.onerror = () => res("blocked"); i.src = "https://example.invalid/leak.png"; });
+    r.ownImage = await new Promise((res) => { const i = new Image(); i.onload = () => res("sent"); i.onerror = () => res("blocked"); i.src = "/leak.png?x=3"; });
     r.form = await new Promise((res) => { document.addEventListener("securitypolicyviolation", () => res("blocked"), { once: true }); const f = document.createElement("form"); f.action = "/leak"; f.method = "post"; document.body.append(f); f.submit(); setTimeout(() => res("sent"), 500); });
     return r;
   });
   check("the browser blocks every way out", Object.values(tries).every((v) => v === "blocked"), JSON.stringify(tries));
   check("nothing reached the server", !site.hits.slice(n).some((p) => p.includes("leak")), site.hits.slice(n).join());
+  await ctx.close();
+}
+
+// The tab icon must survive the same policy. It is checked as a picture, because a headless browser does not draw tabs.
+{
+  const { ctx, page, noise } = await open(1366, "light");
+  const size = await page.evaluate(() => new Promise((res) => { const i = new Image(); i.onload = () => res(i.naturalWidth); i.onerror = () => res(0); i.src = document.querySelector("link[rel=icon]").href; }));
+  check("the icon loads", size > 0 && noise.length === 0, noise.join());
   await ctx.close();
 }
 

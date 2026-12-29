@@ -1,12 +1,13 @@
 import { defineConfig, type Plugin } from "vite";
 
 /**
- * The privacy promise, enforced by the browser: no request may leave the page once it has loaded.
+ * The second lock behind the privacy promise. The browser refuses every fetch, beacon and form, every image from a server,
+ * and any script, style or font from another site. A policy cannot stop the page from opening another address.
  * Left out of the dev server, which needs a socket for live reload.
  */
 export const CSP = [
   "default-src 'none'", "script-src 'self'", "worker-src 'self'", "style-src 'self'", "font-src 'self' data:",
-  "img-src 'self' data: blob:", "connect-src 'none'", "base-uri 'none'", "form-action 'none'",
+  "img-src data: blob:", "connect-src 'none'", "base-uri 'none'", "form-action 'none'",
 ].join("; ");
 
 const csp: Plugin = {

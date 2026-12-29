@@ -1,4 +1,4 @@
-import { capacityAt, picks, type AucResult, type Band, type CalibrationBin, type CapacityPoint } from "../src/core/index.js";
+import { between, capacityAt, picks, span, type AucResult, type Band, type CalibrationBin, type CapacityPoint } from "../src/core/index.js";
 import { h, hideTip, int, pct, plural, s, showTip, withTip } from "./dom.js";
 
 /** One hundred tries: a filled coin for each time the score picked the winner. */
@@ -21,10 +21,10 @@ export function ranges(rows: RangeRow[]): HTMLElement {
     rows.map((r) => {
       const label = h("div", { class: "row-label" }, r.label, r.note ? h("small", null, r.note) : null);
       if (!r.result) return h("div", { class: "range" }, label, h("div", { class: "track" }, h("em", null, r.empty ?? "Too few results")), h("span", { class: "value" }, ""));
-      const x = r.result, [a, lo, hi] = [picks(x.auc), picks(x.low), picks(x.high)];
+      const x = r.result, a = picks(x.auc);
       return withTip(h("div", { class: "range" }, label,
         h("div", { class: "track" }, h("s", { "--a": x.low * 100, "--b": x.high * 100 }), h("i", { class: r.tone ?? null, "--x": x.auc * 100 })),
-        h("span", { class: "value" }, a)), [r.label, `Picks the winner ${a} times in 100`, `Likely range ${lo} to ${hi}`, ...(r.tip ?? [])]);
+        h("span", { class: "value" }, a)), [r.label, `Picks the winner ${a} times in 100`, `Likely range ${span(x.low, x.high)}`, ...(r.tip ?? [])]);
     }));
 }
 
@@ -33,7 +33,7 @@ export function bandBars(bands: Band[], average: number): HTMLElement {
   return h("div", { class: "bars", "--avg": (average / top) * 100 },
     h("div", { class: "bars-head", "aria-hidden": "true" }, h("span", null), h("div", null, h("span", { class: "avg-label" }, `Average ${pct(average)}`)), h("span", null)),
     bands.map((b) => withTip(h("div", { class: "bar" }, h("div", { class: "row-label" }, b.label), h("div", { class: "bar-track" }, h("i", { "--w": (b.rate / top) * 100 })), h("span", { class: "value" }, pct(b.rate, b.rate < 0.1 ? 1 : 0))),
-      [b.label, `${int(b.wins)} won of ${plural(b.leads, "lead")}`, `Likely win rate ${pct(b.low)} to ${pct(b.high)}`])));
+      [b.label, `${int(b.wins)} won of ${plural(b.leads, "lead")}`, `Likely win rate ${between(b.low, b.high, pct)}`])));
 }
 
 const W = 640, H = 300, L = 58, R = 12, T = 12, B = 34;
@@ -52,7 +52,7 @@ export function capacityChart(curve: CapacityPoint[], wins: number, onPick: (sha
   const shareOf = (e: PointerEvent) => { const r = svg.getBoundingClientRect(); return Math.min(1, Math.max(0, (((e.clientX - r.left) / r.width) * W - L) / (W - L - R))); };
   svg.addEventListener("pointermove", (e) => {
     const p = capacityAt(curve, shareOf(e));
-    showTip([`${int(p.leads)} leads worked (${pct(p.share)})`, `Your score: ${int(p.found)} wins, likely ${int(p.low)} to ${int(p.high)}`, `Random order: ${int(p.random)} wins`], e.clientX, e.clientY);
+    showTip([`${int(p.leads)} leads worked (${pct(p.share)})`, `Your score: ${int(p.found)} wins, likely ${between(p.low, p.high, int)}`, `Random order: ${int(p.random)} wins`], e.clientX, e.clientY);
     if (e.buttons) onPick(p.share);
   });
   svg.addEventListener("pointerdown", (e) => { onPick(shareOf(e)); });
@@ -73,5 +73,5 @@ export function calibrationRows(bins: CalibrationBin[]): HTMLElement {
     h("div", { class: "axis", "aria-hidden": "true" }, h("span", null), h("div", null, [0, 25, 50, 75, 100].map((t) => h("span", { "--x": t }, `${t}%`))), h("span", null)),
     bins.map((b) => withTip(h("div", { class: "range" }, h("div", { class: "row-label" }, `Said ${pct(b.predicted)}`),
       h("div", { class: "track" }, h("s", { "--a": b.low * 100, "--b": b.high * 100 }), h("u", { "--x": b.predicted * 100 }), h("i", { "--x": b.observed * 100 })), h("span", { class: "value" }, pct(b.observed))),
-    [`The score said ${pct(b.predicted)}`, `${pct(b.observed)} were won`, `Likely range ${pct(b.low)} to ${pct(b.high)}, from ${plural(b.leads, "lead")}`])));
+    [`The score said ${pct(b.predicted)}`, `${pct(b.observed)} were won`, `Likely range ${between(b.low, b.high, pct)}, from ${plural(b.leads, "lead")}`])));
 }

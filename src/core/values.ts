@@ -14,6 +14,10 @@ const BLANKS = new Set([
   "#n/a",
 ]);
 export const isBlank = (s: string): boolean => BLANKS.has(s.trim().toLowerCase());
+const NOT_SCORED =
+  /^(not (yet )?(scored|rated|graded|ranked|available|set)|(un|no )(scored|rated|graded|score|rating|grade)|unknown|pending|tbd|tbc|n\.a\.|\?+)$/i;
+/** A cell in a score column that says there is no score. That is not the same as one that cannot be read. */
+export const noScore = (s: string): boolean => isBlank(s) || NOT_SCORED.test(s.trim());
 
 type Mark = "," | ".";
 interface Written {
@@ -27,6 +31,8 @@ interface Written {
 function written(raw: string): Written | null {
   const s = raw
     .trim()
+    .replace(/^\((.+)\)$/, "-$1") // accountants write -12 as (12)
+    .replace(/^\u2212/, "-") // the real minus sign, not the hyphen
     .replace(/^[$€£₹]\s?/, "")
     .replace(/\s?%$/, "")
     .replace(/\s/g, ""); // any space can mark thousands, narrow ones too
@@ -59,6 +65,15 @@ export function parseNumber(raw: string, decimalComma = false): number {
       ? whole.replace(/[.,]/g, "")
       : "x";
   return more.length === 0 && /^\d*$/.test(part) ? Number(`${w.sign}${plain}.${part || "0"}${w.power}`) : NaN;
+}
+
+/** "90+", ">90" and "<10" say which side of a number a score is on. They rank just beyond it. */
+function parseBound(raw: string, decimalComma: boolean): number {
+  const s = raw.trim(),
+    m = /^(>=?|≥|<=?|≤)\s*(.+)$/.exec(s) ?? (s.endsWith("+") ? ["", ">", s.slice(0, -1)] : null);
+  if (!m) return NaN;
+  const n = parseNumber(m[2]!, decimalComma);
+  return n + (/[>≥]/.test(m[1]!) ? 1 : -1) * Math.max(1, Math.abs(n)) * 1e-9;
 }
 
 export interface NumberFormat {
@@ -137,11 +152,30 @@ export interface ScoreColumn {
   other: Float64Array | null;
 }
 
+/** "85%" beside "0.42": the plain ones are shares, so 0.42 most likely means 42%. */
+function sharesBesidePercents(filled: string[], read: (s: string) => number): boolean {
+  let percents = 0,
+    shares = 0;
+  for (const v of filled) {
+    const n = read(v);
+    if (Number.isNaN(n)) continue;
+    if (!v.trim().endsWith("%")) {
+      if (n < 0 || n > 1) return false;
+      shares++;
+    } else if (n > 1) percents++;
+  }
+  return percents > 0 && shares > 0;
+}
+
 export function readScores(raw: string[], delimiter = ","): ScoreColumn {
-  const filled = raw.filter((v) => !isBlank(v));
+  const filled = raw.filter((v) => !noScore(v));
   const format = numberFormat(filled, delimiter);
+  const number = (s: string, comma = format.decimalComma) => {
+    const n = parseNumber(s, comma);
+    return Number.isNaN(n) ? parseBound(s, comma) : n;
+  };
   const readers: [ScoreKind, (s: string) => number][] = [
-    ["number", (s) => parseNumber(s, format.decimalComma)],
+    ["number", number],
     ["grade", parseGrade],
     ["word", (s) => WORDS[s.trim().toLowerCase()] ?? NaN],
   ];
@@ -157,9 +191,15 @@ export function readScores(raw: string[], delimiter = ","): ScoreColumn {
   }
   const readAll = (f: (s: string) => number) =>
     Float64Array.from(raw, (v) => {
-      const n = isBlank(v) ? NaN : f(v);
+      const n = noScore(v) ? NaN : f(v);
       return Number.isFinite(n) ? n : NaN;
     });
+  if (best[0] === "number" && sharesBesidePercents(filled, number))
+    return {
+      values: readAll((s) => number(s) * (s.trim().endsWith("%") ? 1 : 100)),
+      kind: "percent",
+      other: readAll(number),
+    };
   const percent =
     best[0] === "number" &&
     filled.length > 0 &&
@@ -167,8 +207,7 @@ export function readScores(raw: string[], delimiter = ","): ScoreColumn {
   return {
     values: readAll(best[1]),
     kind: percent ? "percent" : best[0],
-    other:
-      best[0] === "number" && format.unsure ? readAll((s) => parseNumber(s, !format.decimalComma)) : null,
+    other: best[0] === "number" && format.unsure ? readAll((s) => number(s, !format.decimalComma)) : null,
   };
 }
 
@@ -179,6 +218,19 @@ function utc(y: number, m: number, d: number, h = 0, mi = 0, s = 0): number {
   const t = Date.UTC(y, m - 1, d, h, mi, s);
   const back = new Date(t);
   return back.getUTCMonth() === m - 1 && back.getUTCDate() === d ? t : NaN;
+}
+
+/** "3:05 PM" or "15:05:30" after a date. */
+const TIME = "(?:,?\\s+(?:at\\s+)?(\\d{1,2}):(\\d{2})(?::\\d{2})?\\s*(am|pm)?)?$";
+const SLASHED = new RegExp(`^(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{4}|\\d{2})${TIME}`, "i"),
+  DAY_WORD = new RegExp(`^(\\d{1,2})[ -]([a-z]{3})[a-z]*[ -,]+(\\d{4})${TIME}`, "i"),
+  WORD_DAY = new RegExp(`^([a-z]{3})[a-z]* (\\d{1,2}),? (\\d{4})${TIME}`, "i");
+function clock(m: RegExpExecArray): [number, number] {
+  const half = m[6]?.toLowerCase();
+  let h = +(m[4] ?? 0);
+  if (half === "pm" && h < 12) h += 12;
+  if (half === "am" && h === 12) h = 0;
+  return [h, +(m[5] ?? 0)];
 }
 
 /** Parses one date. Returns milliseconds since 1970 in UTC, or NaN. */
@@ -196,19 +248,30 @@ export function parseDate(raw: string, dayFirst = false): number {
     const sign = z[0] === "-" ? 1 : -1;
     return base + sign * (Number(z.slice(1, 3)) * 60 + Number(z.slice(-2))) * 60_000;
   }
-  m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})(?:,?\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*(am|pm)?)?$/i.exec(s);
+  m = SLASHED.exec(s);
   if (m) {
     const y = m[3]!.length === 2 ? 2000 + +m[3]! : +m[3]!;
-    let h = +(m[4] ?? 0);
-    if (m[6]?.toLowerCase() === "pm" && h < 12) h += 12;
-    if (m[6]?.toLowerCase() === "am" && h === 12) h = 0;
-    return dayFirst ? utc(y, +m[2]!, +m[1]!, h, +(m[5] ?? 0)) : utc(y, +m[1]!, +m[2]!, h, +(m[5] ?? 0));
+    return dayFirst ? utc(y, +m[2]!, +m[1]!, ...clock(m)) : utc(y, +m[1]!, +m[2]!, ...clock(m));
   }
-  m = /^(\d{1,2})[ -]([a-z]{3})[a-z]*[ -,]+(\d{4})$/i.exec(s);
-  if (m) return utc(+m[3]!, MONTHS.indexOf(m[2]!.toLowerCase()) + 1, +m[1]!);
-  m = /^([a-z]{3})[a-z]* (\d{1,2}),? (\d{4})$/i.exec(s);
-  if (m) return utc(+m[3]!, MONTHS.indexOf(m[1]!.toLowerCase()) + 1, +m[2]!);
+  m = DAY_WORD.exec(s);
+  if (m) return utc(+m[3]!, MONTHS.indexOf(m[2]!.toLowerCase()) + 1, +m[1]!, ...clock(m));
+  m = WORD_DAY.exec(s);
+  if (m) return utc(+m[3]!, MONTHS.indexOf(m[1]!.toLowerCase()) + 1, +m[2]!, ...clock(m));
   return NaN;
+}
+
+/** Spreadsheets count days from 30 December 1899. These are 2000 to 2099. */
+const SERIAL = /^\d{5}(\.\d+)?$/,
+  SERIAL_FIRST = 36_526,
+  SERIAL_LAST = 73_050;
+/** A date column that was saved as day numbers, such as 45678, written as dates again. Null when it is not one. */
+export function fromSerials(raw: string[]): string[] | null {
+  const filled = raw.filter((v) => !isBlank(v));
+  const serial = (v: string) => SERIAL.test(v.trim()) && +v >= SERIAL_FIRST && +v <= SERIAL_LAST;
+  if (!filled.length || !filled.every(serial)) return null;
+  return raw.map((v) =>
+    isBlank(v) ? "" : new Date(Date.UTC(1899, 11, 30) + Math.floor(+v) * DAY).toISOString().slice(0, 10),
+  );
 }
 
 export interface DateColumn {

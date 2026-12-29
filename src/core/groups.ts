@@ -1,0 +1,135 @@
+import type { AucResult, Cohort, Report } from "./types.js";
+import { auc, compareIndependent } from "./auc.js";
+import { holm } from "./math.js";
+import { DAY, isBlank } from "./values.js";
+
+const SMALL = 10;
+/** Groups listed whatever their size, and the most that are ever compared. */
+const LISTED = 12,
+  COMPARED = 50;
+
+export function weeksIn(created: Float64Array | null): number | null {
+  if (!created) return null;
+  let a = Infinity,
+    b = -Infinity;
+  for (const t of created)
+    if (!Number.isNaN(t)) {
+      a = Math.min(a, t);
+      b = Math.max(b, t);
+    }
+  const weeks = (b - a) / DAY / 7;
+  return weeks >= 2 ? weeks : null;
+}
+
+const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function subset(
+  score: Float64Array,
+  won: Uint8Array,
+  rows: number[],
+  min = SMALL,
+): { wins: number; result: AucResult | null } {
+  const w = Uint8Array.from(rows, (r) => won[r]!);
+  const wins = w.reduce((a, b) => a + b, 0);
+  return {
+    wins,
+    result:
+      wins >= min && rows.length - wins >= min
+        ? auc(
+            Float64Array.from(rows, (r) => score[r]!),
+            w,
+          )
+        : null,
+  };
+}
+
+export function overTime(
+  score: Float64Array,
+  won: Uint8Array,
+  created: Float64Array | null,
+  cutoff: number,
+): { cohorts: Cohort[]; trend: Report["cohortTrend"] } {
+  if (!created) return { cohorts: [], trend: null };
+  const rows = Array.from({ length: score.length }, (_, i) => i)
+    .filter((i) => !Number.isNaN(created[i]!))
+    .sort((a, b) => created[a]! - created[b]!);
+  if (rows.length < 20) return { cohorts: [], trend: null };
+
+  const first = new Date(created[rows[0]!]!),
+    final = new Date(created[rows[rows.length - 1]!]!);
+  const months =
+    (final.getUTCFullYear() - first.getUTCFullYear()) * 12 + final.getUTCMonth() - first.getUTCMonth() + 1;
+  const step = months <= 14 ? 1 : months <= 42 ? 3 : 12;
+  const groups = new Map<number, number[]>();
+  for (const i of rows) {
+    const d = new Date(created[i]!);
+    const k = Math.floor((d.getUTCFullYear() * 12 + d.getUTCMonth()) / step);
+    const g = groups.get(k);
+    if (g) g.push(i);
+    else groups.set(k, [i]);
+  }
+  const cohorts =
+    groups.size < 2
+      ? []
+      : [...groups].map(([k, g]): Cohort => {
+          const y = Math.floor((k * step) / 12),
+            m = (k * step) % 12;
+          const label = step === 1 ? `${MONTH[m]} ${y}` : step === 3 ? `Q${m / 3 + 1} ${y}` : String(y);
+          return {
+            label,
+            leads: g.length,
+            ...subset(score, won, g),
+            immature: Date.UTC(y, m + step, 1) > cutoff,
+          };
+        });
+
+  const settled = rows.filter((i) => created[i]! <= cutoff);
+  const half = Math.floor(settled.length / 2);
+  const early = subset(score, won, settled.slice(0, half), 20).result,
+    late = subset(score, won, settled.slice(half), 20).result;
+  return { cohorts, trend: early && late ? { early, late, pValue: compareIndependent(early, late) } : null };
+}
+
+export function bySegment(
+  score: Float64Array,
+  won: Uint8Array,
+  raw: string[],
+): Pick<Report, "segments" | "segmentsLeftOut"> {
+  const groups = new Map<string, { name: string; rows: number[] }>();
+  raw.forEach((v, i) => {
+    const name = isBlank(v) ? "Blank" : v.trim(),
+      k = name.toLowerCase();
+    const g = groups.get(k);
+    if (g) g.rows.push(i);
+    else groups.set(k, { name, rows: [i] });
+  });
+  if (groups.size < 2) return { segments: [], segmentsLeftOut: 0 };
+  const top = [...groups.values()]
+    .sort((a, b) => b.rows.length - a.rows.length)
+    .slice(0, COMPARED)
+    .map((g) => ({ g, own: subset(score, won, g.rows) }))
+    .filter((x, i) => i < LISTED || x.own.result);
+  const tested = top.map(({ g, own }) => {
+    const inside = new Set(g.rows),
+      rest: number[] = [];
+    for (let i = 0; i < score.length; i++) if (!inside.has(i)) rest.push(i);
+    const other = subset(score, won, rest).result;
+    return { g, own, p: own.result && other ? compareIndependent(own.result, other) : null };
+  });
+  const have = tested.filter((t) => t.p !== null),
+    p = have.map((t) => t.p!);
+  // Two groups are compared with each other, so both rows are one test and need no adjusting.
+  const adjusted = new Map((groups.size === 2 ? p : holm(p)).map((p, i) => [have[i]!, p]));
+  const segments = tested.map((t) => {
+    const p = adjusted.get(t) ?? null;
+    return {
+      name: t.g.name,
+      leads: t.g.rows.length,
+      wins: t.own.wins,
+      result: t.own.result,
+      adjustedP: p,
+      flagged: p !== null && p < 0.05,
+    };
+  });
+  return { segments, segmentsLeftOut: groups.size - segments.length };
+}

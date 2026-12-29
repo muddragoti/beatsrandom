@@ -11,6 +11,10 @@ export interface ShareFacts {
   leads: number;
   wins: number;
   topFifth: number;
+  /** The best-scored fifth's share of the money won, in percent. */
+  money: number | null;
+  /** What the big number leaves out, in words that name no column and no value. */
+  but: string;
 }
 
 export function shareFacts(r: Report): ShareFacts | null {
@@ -23,11 +27,30 @@ export function shareFacts(r: Report): ShareFacts | null {
     leads: r.leads,
     wins: r.wins,
     topFifth: Math.round((100 * capacityAt(r.capacity, 0.2).found) / r.wins),
+    money: r.money ? Math.round(100 * r.money.share) : null,
+    but: r.exceptions.length
+      ? `Not for ${r.exceptions.length} of ${r.segments.length + r.segmentsLeftOut} groups of leads`
+      : r.verdict.kind === "buyers-untested"
+        ? "Measured against leads marked as a bad fit"
+        : r.verdict.kind === "fit-not-buyers"
+          ? "Measured among leads that were worked"
+          : "",
   };
 }
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const int = (n: number) => n.toLocaleString("en-US");
+
+/** The card has room for about 24 letters of title in one line. A longer one is broken where the halves are most alike. */
+function twoLines(title: string): string[] {
+  if (title.length <= 24) return [title];
+  const words = title.split(" ");
+  const cut = words
+    .slice(1)
+    .map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")])
+    .sort((a, b) => Math.max(...a.map((x) => x.length)) - Math.max(...b.map((x) => x.length)))[0];
+  return cut ?? [title];
+}
 
 /** A 1200 by 630 picture for posts and slides. `fontFace` may carry an embedded @font-face rule. */
 export function shareSvg(f: ShareFacts, options: { fontFace?: string; invented?: boolean } = {}): string {
@@ -42,15 +65,23 @@ export function shareSvg(f: ShareFacts, options: { fontFace?: string; invented?:
         : `<circle cx="${x}" cy="${y}" r="15.5" fill="none" stroke="#b9c0d4" stroke-width="3"/>`,
     );
   }
+  const lines = twoLines(f.title),
+    title = lines
+      .map((l, i) =>
+        lines.length === 1
+          ? `<text x="64" y="176" font-size="50" font-weight="700">${esc(l)}</text>`
+          : `<text x="64" y="${160 + 48 * i}" font-size="43" font-weight="700">${esc(l)}</text>`,
+      )
+      .join("\n");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" font-family="Gabarito, 'Segoe UI', system-ui, sans-serif" fill="#16203f" role="img" aria-label="${esc(f.title)}. The score picks the winner ${f.picks} times in 100. A coin gets 50.">
 ${fontFace ? `<style>${fontFace}</style>\n` : ""}<rect width="1200" height="630" fill="#fff"/><rect x="664" width="536" height="630" fill="#eef1fa"/>
 <text x="64" y="104" font-size="30" font-weight="500" fill="#55607f">Does our lead score beat a coin flip?</text>
-<text x="64" y="176" font-size="50" font-weight="700">${esc(f.title)}</text>
+${title}
 <text x="58" y="372" font-size="196" font-weight="700" fill="#2447d6">${f.picks}</text>
 <text x="64" y="426" font-size="30" font-weight="500">winners picked in 100 tries. A coin gets 50.</text>
 <text x="64" y="470" font-size="24" fill="#55607f">Likely range ${f.range}, from ${int(f.leads)} leads and ${int(f.wins)} wins</text>
-<text x="64" y="506" font-size="24" fill="#55607f">The best-scored 20% of leads hold ${f.topFifth}% of wins</text>
-<text x="64" y="574" font-size="26" font-weight="700">beatsrandom</text>${invented ? `\n<text x="232" y="574" font-size="24" fill="#8f4216" font-weight="500">Invented example data</text>` : ""}
+<text x="64" y="506" font-size="24" fill="#55607f">${f.money === null ? `The best-scored 20% of leads hold ${f.topFifth}% of wins` : `The best 20% of leads hold ${f.topFifth}% of wins, ${f.money}% of the money`}</text>${f.but ? `\n<text x="64" y="542" font-size="24" fill="#8f4216" font-weight="500">${esc(f.but)}</text>` : ""}
+<text x="64" y="590" font-size="26" font-weight="700">beatsrandom</text>${invented ? `\n<text x="232" y="590" font-size="24" fill="#8f4216" font-weight="500">Invented example data</text>` : ""}
 ${coins.join("")}
 <line x1="690" x2="1138" y1="295" y2="295" stroke="#b5561f" stroke-width="4" stroke-dasharray="10 7"/>
 <text x="716" y="566" font-size="24" fill="#8f4216" font-weight="500">Dashed line: where a coin would stop</text>
@@ -74,11 +105,12 @@ export function toMarkdown(r: Report): string {
     "",
     `**${r.verdict.title}.** ${r.verdict.detail}`,
     "",
+    ...r.caveats.flatMap((c) => [`> ${c}`, ""]),
   ];
   o.push(`${int(r.leads)} finished leads, ${int(r.wins)} won, ${int(r.losses)} lost.`);
   if (r.excluded.length)
     o.push(`Left out: ${r.excluded.map((e) => `${int(e.count)} (${e.reason})`).join("; ")}.`);
-  o.push("", columnsText(r));
+  o.push("", columnsText(r), "", countedText(r));
   const young = settledText(r);
   if (young) o.push("", young);
   if (r.result && answered(r)) {
@@ -89,7 +121,7 @@ export function toMarkdown(r: Report): string {
     const c = capacityAt(r.capacity, 0.2);
     o.push(
       "",
-      `Working the best-scored 20% of leads finds ${Math.round(c.found)} of ${int(r.wins)} wins (range ${between(c.low, c.high, (x) => String(Math.round(x)))}). Random order finds ${Math.round(c.random)}.`,
+      `Working the best-scored 20% of leads finds ${Math.round(c.found)} of ${int(r.wins)} wins (range ${between(c.low, c.high, (x) => String(Math.round(x)))}). Random order finds ${Math.round(c.random)}.${r.money ? ` ${moneyText(r)}` : ""}`,
     );
     o.push(
       "",
@@ -188,6 +220,27 @@ export function columnsText(r: Report): string {
     ? ' So "won" here means converted, which may come before a sale.'
     : "";
   return `Read ${listed([`"${score}" as the score`, `"${outcome}" as the outcome`, ...(lost ? [`"${lost}" for who was lost`] : []), ...(created ? [`"${created}" as the date created`] : []), ...(closed ? [`"${closed}" as the date won or lost`] : [])])}.${converted}`;
+}
+
+/** Which values counted as won and as lost. A word on the wrong side changes everything, so it is always shown. */
+export function countedText(r: Report): string {
+  const { won, lost } = r.counted,
+    from = r.columns.lost ? ` in "${r.columns.lost}"` : "";
+  const say = (x: { value: string; leads: number }[]) => {
+    const some = x.slice(0, 4).map((v) => {
+      const plain = ["any value", "blank", "everyone else"].includes(v.value);
+      return `${plain ? v.value : `"${v.value}"`} (${int(v.leads)})`;
+    });
+    return x.length ? listed(x.length > 4 ? [...some, `${x.length - 4} more`] : some) : "nothing";
+  };
+  return `Counted as won: ${say(won)} in "${r.columns.outcome}". Counted as lost: ${say(lost)}${from}.`;
+}
+
+/** Deals are not all the same size. A score can find many of them and still miss the big ones. */
+export function moneyText(r: Report): string {
+  const m = r.money;
+  if (!m) return "";
+  return `By "${m.column}", the best-scored 20% of leads hold ${pc(m.share)} of the money won (likely range ${between(m.low, m.high, (x) => pc(x))}).`;
 }
 
 /** Whether the score changed between older and newer leads. */

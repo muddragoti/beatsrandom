@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { HISTORY_LIMIT, pullHubSpot, valueAt, type PullOptions } from "../src/cli/hubspot.js";
 import { run } from "../src/cli/main.js";
+import type { Report } from "../src/core/index.js";
 
 async function cli(args: string[], env: Record<string, string> = {}) {
   let out = "",
@@ -190,10 +191,10 @@ describe("HubSpot pull, against a local stand-in server", () => {
     });
     expect(r.kept).toBe(227);
     expect(r.csv).not.toContain(",99,");
-    expect(r.csv.split("\n")[1]).toBe("1,2026-01-01,0,Yes,2026-01-21");
+    expect(r.csv.split("\n")[1]).toBe("1,2026-01-01,0,Won,2026-01-21");
     expect(log.every((l) => l.auth === "Bearer pat-secret-123")).toBe(true);
     expect(new Set(log.map((l) => `${l.method} ${l.path}`))).toEqual(
-      new Set(["GET /crm/v3/objects/contacts", "POST /crm/v3/objects/contacts/batch/read"]),
+      new Set(["GET /crm/objects/2026-09/contacts", "POST /crm/objects/2026-09/contacts/batch/read"]),
     );
   });
   it("waits as told on 429, backs off on 500, then succeeds", async () => {
@@ -350,7 +351,7 @@ describe("HubSpot pull, contacts it must not misjudge", () => {
       .trim()
       .split("\n")
       .slice(1)
-      .map((l) => l.split(",")[3]);
+      .map((l) => l.split(",")[3]!.split(" - ")[0]);
 
   it("marks a contact that is neither won nor lost as open, never as lost", async () => {
     const r = await pull([
@@ -372,9 +373,9 @@ describe("HubSpot pull, contacts it must not misjudge", () => {
         ["lead", 170],
       ]),
     ]);
-    expect(states(r.csv)).toEqual(["Open", "No", "Yes", "Open"]);
+    expect(states(r.csv)).toEqual(["Open", "Lost", "Won", "Open"]);
     expect(r.open).toBe(2);
-    expect(r.csv).toContain("2,2026-05-31,2,No,2026-06-10");
+    expect(r.csv).toContain("2,2026-05-31,2,Lost - disqualified,2026-06-10");
   });
   it("counts a win that lasted a day even if it was undone later, and not one undone at once", async () => {
     const sec = 1 / 86400;
@@ -411,8 +412,8 @@ describe("HubSpot pull, contacts it must not misjudge", () => {
         ["customer", 199.9],
       ]),
     ]);
-    expect(states(r.csv)).toEqual(["Open", "Yes", "Yes", "Yes", "No", "Yes"]);
-    expect(r.csv).toContain("3,2026-05-31,3,Yes,2026-06-20"); // dated from the win that lasted
+    expect(states(r.csv)).toEqual(["Open", "Won", "Won", "Won", "Lost", "Won"]);
+    expect(r.csv).toContain("3,2026-05-31,3,Won,2026-06-20"); // dated from the win that lasted
   });
   it("keeps HubSpot's order when two changes carry the same time", async () => {
     // HubSpot sends the newest first, so here the blank came before the win and the loss.
@@ -423,7 +424,7 @@ describe("HubSpot pull, contacts it must not misjudge", () => {
         stage: [v(last, 160), v("", 160), v("lead", 150)],
       },
     });
-    expect(states((await pull([at(1, "customer"), at(2, "disqualified")])).csv)).toEqual(["Yes", "No"]);
+    expect(states((await pull([at(1, "customer"), at(2, "disqualified")])).csv)).toEqual(["Won", "Lost"]);
   });
   it("stops at a property name HubSpot does not know, instead of calling every lead open", async () => {
     const all = Array.from({ length: 5 }, (_, i) =>
@@ -466,7 +467,8 @@ describe("HubSpot pull, contacts it must not misjudge", () => {
       [one(1, 10, [["lead", 10]], { history: { hs_lead_status: [v("UNQUALIFIED", 20), v("NEW", 10)] } })],
       { lost: ["unqualified"], lostProperty: "hs_lead_status" },
     );
-    expect(states(r.csv)).toEqual(["No"]);
+    expect(states(r.csv)).toEqual(["Lost"]);
+    expect(r.csv).toContain("Lost - unqualified"); // the report has to know that this lead never was a fit
   });
   it("will not start without knowing what lost looks like", async () => {
     const r = await cli(["pull", "hubspot", "--score-property", "s", "--base-url", "http://127.0.0.1:9"], {
@@ -484,7 +486,7 @@ describe("HubSpot pull, contacts it must not misjudge", () => {
     );
     const r = await pull(all, { days: 30 });
     const s = states(r.csv);
-    expect(s.filter((x) => x === "Yes").length).toBe(s.filter((x) => x === "No").length);
+    expect(s.filter((x) => x === "Won").length).toBe(s.filter((x) => x === "Lost").length);
     expect(r.dropped.decidedAlready).toBe(60);
   });
   it("leaves out an extra column whose past is often gone, and counts it", async () => {
@@ -584,7 +586,7 @@ describe("--lost-column", () => {
       Array.from(
         { length: 600 },
         (_, i) =>
-          `${((i * 37) % 60) + (i % 3 === 1 ? 0 : 30)},${i % 3 ? "" : "2026-02-03"},${i % 3 === 1 ? "UNQUALIFIED" : i % 2 ? "OPEN_DEAL" : "IN_PROGRESS"}`,
+          `${((i * 37) % 60) + (i % 3 === 1 ? 0 : 30)},${i % 3 ? "" : "2026-02-03"},${i % 3 === 1 ? "NO_SHOW" : i % 2 ? "OPEN_DEAL" : "IN_PROGRESS"}`,
       ).join("\n"),
   );
   const json = async (...args: string[]) =>
@@ -598,16 +600,26 @@ describe("--lost-column", () => {
     expect(r.code).toBe(3);
     expect(r.out).toContain("Which leads were lost?");
     expect(r.out).toContain("--lost-column");
-    expect(await json("--lost-column", "Lead Status")).toMatchObject({
+    expect(await json("--lost-column", "Lead Status", "--lost", "no_show")).toMatchObject({
       losses: 200,
       columns: { lost: "Lead Status" },
     });
-    expect(await json("--lost-column", "lead status", "--lost", "unqualified,in_progress")).toMatchObject({
+    expect(await json("--lost-column", "lead status", "--lost", "no_show,in_progress")).toMatchObject({
       losses: 300,
     });
     const none = await json("--lost-column", "none");
     expect(none).toMatchObject({ losses: 400, columns: { lost: null } });
     expect(none.verdict.kind).not.toBe("unclear");
+  });
+  it("takes any date in a column of lost dates as a loss", async () => {
+    const d = join(mkdtempSync(join(tmpdir(), "br-")), "dates.csv");
+    const rows = Array.from({ length: 600 }, (_, i) => {
+      const on = (yes: boolean) => (yes ? "2026-02-03" : "");
+      return `${(i * 37) % 60},${on(i % 3 === 0)},${on(i % 3 === 1)}`;
+    });
+    writeFileSync(d, `Lead Score,Date Won,Ended\n${rows.join("\n")}`);
+    const r = JSON.parse((await cli([d, "--json", "--lost-column", "Ended"])).out) as Report;
+    expect(r).toMatchObject({ wins: 200, losses: 200, columns: { lost: "Ended" } });
   });
   it("asks for the values when none of them clearly means lost", async () => {
     const r = await cli([f, "--lost-column", "Became a Customer Date"]);

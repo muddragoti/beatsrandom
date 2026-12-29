@@ -3,8 +3,10 @@ import {
   between,
   capacityAt,
   challengerText,
+  countedText,
   MIN_LOSSES,
   MIN_WINS,
+  moneyText,
   picks,
   segmentText,
   settledText,
@@ -58,6 +60,7 @@ function verdict(r: Report, enough: boolean): HTMLElement {
     { class: "verdict-text" },
     h("h1", null, r.verdict.title),
     h("p", { class: "lede" }, r.verdict.detail),
+    r.caveats.map((c) => h("p", { class: "caveat" }, c)),
   );
   if (enough && x) {
     left.append(
@@ -95,6 +98,8 @@ function verdict(r: Report, enough: boolean): HTMLElement {
   }
   if (r.maturity?.setAside)
     left.append(h("p", { class: "when" }, h("strong", null, "Newest leads left out. "), settledText(r)));
+  if (r.counted.won.length || r.counted.lost.length)
+    left.append(h("p", { class: "counted" }, countedText(r)));
   const notes = [...r.excluded.map((e) => `${plural(e.count, "row")} left out: ${e.reason}.`), ...r.warnings];
   if (notes.length)
     left.append(
@@ -199,6 +204,7 @@ function capacity(r: Report, c: Context): HTMLElement {
     "Move the slider to the number of leads your team has time for.",
     h("div", { class: "reach" }, h("label", { for: "reach" }, "Leads worked"), amount, slider),
     say,
+    r.money ? h("p", { class: "say money" }, moneyText(r)) : null,
     chart.el,
     asTable(
       ["Leads worked", "Wins by score", "Likely range", "Wins at random"],

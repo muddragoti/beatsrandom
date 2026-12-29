@@ -57,6 +57,8 @@ export const HISTORY_LIMIT = 45;
 /** An extra column is left out when its past value is gone for more than this share of contacts. A judgement call. */
 const MANY_UNKNOWN = 0.05;
 const DAY = 86_400_000;
+/** HubSpot supports each dated version of its API for 18 months. The numbered ones, such as v3, end in 2027. */
+const CONTACTS = "/crm/objects/2026-09/contacts";
 /** A win undone sooner than this was a slip of the hand. One that lasted counts, even if the customer left later. A judgement call. */
 const WIN_HOLDS = DAY;
 
@@ -163,7 +165,7 @@ export async function pullHubSpot(o: PullOptions): Promise<PullResult> {
     for (let i = 0; i < ids.length;) {
       const inputs = ids.slice(i, i + size).map((id) => ({ id }));
       try {
-        const page = (await request(o, "/crm/v3/objects/contacts/batch/read", {
+        const page = (await request(o, `${CONTACTS}/batch/read`, {
           inputs,
           properties: ["createdate", "hs_merged_object_ids"],
           propertiesWithHistory: history,
@@ -189,7 +191,7 @@ export async function pullHubSpot(o: PullOptions): Promise<PullResult> {
   let after: string | undefined;
   do {
     const q = new URLSearchParams({ limit: "100", properties: "createdate", ...(after ? { after } : {}) });
-    const page = (await request(o, `/crm/v3/objects/contacts?${q}`)) as {
+    const page = (await request(o, `${CONTACTS}?${q}`)) as {
       results: Contact[];
       paging?: { next?: { after?: string } };
     };
@@ -249,7 +251,9 @@ export async function pullHubSpot(o: PullOptions): Promise<PullResult> {
       const stages = past(lostProperty);
       let lostSince: number | null = null; // start of the latest unbroken run of lost values, if it is lost now
       for (const v of stages) lostSince = isLost(v.value) ? (lostSince ?? v.t) : null;
-      const state = firstWin ? "Yes" : lostSince !== null ? "No" : "Open";
+      // The word stays, because a lead marked "unqualified" is a different kind of loss from one that chose a competitor.
+      const word = stages.at(-1)?.value.trim().toLowerCase().replace(/_/g, " "),
+        state = firstWin ? "Won" : lostSince !== null ? `Lost - ${word}` : "Open";
       if (state === "Open") open++;
       const closed = firstWin?.t ?? lostSince;
       rows.push({
@@ -276,7 +280,7 @@ export async function pullHubSpot(o: PullOptions): Promise<PullResult> {
   });
   const columns = extra.map((_, k) => k).filter((k) => !unknown[k]!.leftOut);
   const lines = [
-    ["contact_id", "created_date", "score", "won", "closed_date", ...columns.map((k) => extra[k]!)],
+    ["contact_id", "created_date", "score", "outcome", "closed_date", ...columns.map((k) => extra[k]!)],
     ...rows.map((r) => [
       ...r.cells,
       ...columns.map((k) => {

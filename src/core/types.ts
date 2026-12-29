@@ -22,6 +22,8 @@ export interface Mapping {
   /** The column that marks lost leads, when the outcome only knows wins. `lost` then holds values of this column.
    * -1 when there is none, and EVERYONE_ELSE when a person said that all leads not won were lost. */
   lostColumn?: number;
+  /** Any value in `lostColumn` means lost, as in a column of lost dates. `lost` is not used then. */
+  lostFilled?: boolean;
   /** The outcome was picked by a name that can mean something else, such as "Booked". */
   weak?: boolean;
   /** A person has looked at the values that mean lost. A plain "no" stays in doubt until `lostColumn` says what it means. */
@@ -53,7 +55,11 @@ export type VerdictKind =
   | "barely"
   | "useful"
   | "strong"
-  | "too-good";
+  | "too-good"
+  /** It tells buyers from leads that were never a fit, but not from the ones that were worked and lost. */
+  | "fit-not-buyers"
+  /** Nearly every loss was a bad fit, so nothing shows whether it can tell who buys. */
+  | "buyers-untested";
 
 export interface Verdict {
   kind: VerdictKind;
@@ -154,15 +160,30 @@ export interface Maturity {
   everyone: AucResult | null;
 }
 
+/** What the best-scored fifth of leads holds of the money won. */
+export interface Money extends Interval {
+  column: string;
+  /** Between 0 and 1. */
+  share: number;
+}
+
 export interface Report {
   version: 1;
   rowsRead: number;
   leads: number;
   wins: number;
   losses: number;
+  /** The values that counted as won and as lost, most common first. */
+  counted: Record<"won" | "lost", { value: string; leads: number }[]>;
+  /** What the answer rests on and the file cannot confirm. Belongs right beside the verdict. */
+  caveats: string[];
+  /** Groups where the score does not beat a coin, although it does so overall. */
+  exceptions: string[];
+  /** Null when the file has no usable amounts. */
+  money: Money | null;
   excluded: { reason: string; count: number }[];
   /** The names of the columns that were used. Null when there was none. */
-  columns: Record<"score" | "outcome" | "lost" | "created" | "closed", string | null>;
+  columns: Record<"score" | "outcome" | "lost" | "created" | "closed" | "segment", string | null>;
   scoreKind: ScoreKind;
   distinctScores: number;
   /** Null when there is nothing to compare, or when the file could be read in two ways that disagree. */

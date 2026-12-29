@@ -1,9 +1,12 @@
 import type { Table } from "./types.js";
-import { NA, naIsBlank } from "./values.js";
+import { fromSerials, NA, naIsBlank } from "./values.js";
 
 export class InputError extends Error {}
 
 const DELIMITERS = [",", ";", "\t", "|"] as const;
+
+/** Only a name can tell the day number 45678 from any other number. */
+const DATE_NAME = /(^|[^a-z])(date|created|closed|converted)([^a-z]|$)/i;
 
 /** Picks the delimiter that splits the first lines into the most consistent number of cells. */
 export function detectDelimiter(text: string): string {
@@ -140,6 +143,10 @@ export function parseCsv(input: string): Table {
   headers.forEach((_, c) => {
     if (rows.some((r) => NA.test(r[c]!)) && naIsBlank(rows.map((r) => r[c]!)))
       for (const r of rows) if (NA.test(r[c]!)) r[c] = "";
+  });
+  headers.forEach((h, c) => {
+    if (!DATE_NAME.test(h.replace(/([a-z])([A-Z])/g, "$1 $2"))) return;
+    fromSerials(rows.map((r) => r[c]!))?.forEach((v, i) => (rows[i]![c] = v));
   });
   if (ragged > 0)
     warnings.push(

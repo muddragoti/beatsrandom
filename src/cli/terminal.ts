@@ -3,6 +3,8 @@ import {
   capacityAt,
   challengerText,
   columnsText,
+  countedText,
+  moneyText,
   picks,
   segmentText,
   settledText,
@@ -40,6 +42,7 @@ function fold(text: string, indent = 2, width = 78): string {
 
 export function render(r: Report, p: Paint): string {
   const o: string[] = ["", `  ${p.bold(r.verdict.title)}`, fold(r.verdict.detail), ""];
+  for (const c of r.caveats) o.push(p.coin(fold(c)), "");
   if (r.result && answered(r)) {
     const n = picks(r.result.auc);
     for (let row = 0; row < 10; row++) {
@@ -65,7 +68,7 @@ export function render(r: Report, p: Paint): string {
     o.push(
       "",
       fold(
-        `Call the best-scored ${int(c.leads)} leads (20%) and you reach ${int(c.found)} of ${int(r.wins)} wins. In random order you would reach ${int(c.random)}.`,
+        `Call the best-scored ${int(c.leads)} leads (20%) and you reach ${int(c.found)} of ${int(r.wins)} wins. In random order you would reach ${int(c.random)}.${r.money ? ` ${moneyText(r)}` : ""}`,
       ),
       "",
     );
@@ -121,7 +124,7 @@ export function render(r: Report, p: Paint): string {
         ),
       ),
     );
-  o.push("", p.dim(fold(columnsText(r))));
+  o.push("", p.dim(fold(`${columnsText(r)} ${countedText(r)}`)));
   o.push("");
   return o.join("\n");
 }

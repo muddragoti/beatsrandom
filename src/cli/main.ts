@@ -42,7 +42,7 @@ const HELP = `
 
   Rebuild past scores from HubSpot (read only)
     HUBSPOT_TOKEN=... beatsrandom pull hubspot --score-property <your_score_property>
-      --lost-property hs_lead_status --lost unqualified --out leads.csv
+      --lost-property hs_lead_status --lost unqualified,bad_timing --out leads.csv
     --score-property <name>              its internal name: Settings, Properties, your score, "</>"
     --days <n>                           score as it stood n days after creation (default 1)
     --outcome-property <name>            default lifecyclestage
@@ -99,7 +99,7 @@ function countAs(t: Table, now: Mapping, won?: string, lost?: string, lostColumn
   const holds = new Set(
     now.outcome < 0 ? [] : columnValues(t, now.outcome).map((x) => x.trim().toLowerCase()),
   );
-  // "--lost unqualified" means the status column when the outcome itself does not hold that value.
+  // "--lost no_budget" means the status column when the outcome itself does not hold that value.
   const elsewhere = lostColumn
     ? column(t, lostColumn)
     : lost && list(lost).some((x) => holds.has(x))
@@ -108,8 +108,11 @@ function countAs(t: Table, now: Mapping, won?: string, lost?: string, lostColumn
   if (elsewhere >= 0) {
     const g = guessOutcome(columnValues(t, elsewhere)),
       values = lost ? list(lost) : g.lost;
+    // A column of dates, such as "Lost time", marks a lead as lost by holding one.
+    if (!lost && g.byDate && elsewhere !== now.outcome)
+      return { ...said, lostColumn: elsewhere, lost: [], lostFilled: true };
     if (!values.length) throw ask(elsewhere, g.unknown);
-    return { ...said, lostColumn: elsewhere, lost: values };
+    return { ...said, lostColumn: elsewhere, lost: values, lostFilled: false };
   }
   const g = guessOutcome(now.outcome < 0 ? [] : columnValues(t, now.outcome));
   // Only values that clearly mean lost, or the single other value there is. An open stage is not a loss.
@@ -183,14 +186,16 @@ export async function run(argv: string[], io: Io): Promise<number> {
       if (pos[1] !== "hubspot") throw new UsageError("Only HubSpot is supported: beatsrandom pull hubspot");
       const token = io.env.HUBSPOT_TOKEN;
       if (!token)
-        throw new UsageError("Set HUBSPOT_TOKEN to a private app token with crm.objects.contacts.read.");
+        throw new UsageError(
+          "Set HUBSPOT_TOKEN to a HubSpot service key with the scope crm.objects.contacts.read.",
+        );
       if (!v["score-property"])
         throw new UsageError(
           "Say which property holds the score: --score-property <name>. Its internal name is in HubSpot under Settings, Properties.",
         );
       if (!v.lost)
         throw new UsageError(
-          "Say which values mean lost, for example: --lost-property hs_lead_status --lost unqualified. Contacts that are neither won nor lost are marked open, not lost.",
+          "Say which values mean lost, for example: --lost-property hs_lead_status --lost unqualified,bad_timing. Contacts that are neither won nor lost are marked open, not lost.",
         );
       const days = Number(v.days ?? 1);
       if (!(days >= 0)) throw new UsageError("--days must be zero or more.");

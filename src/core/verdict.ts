@@ -25,6 +25,10 @@ export function span(low: number, high: number): string {
 export const answered = (r: { result: AucResult | null; verdict: Verdict }): boolean =>
   r.result !== null && r.verdict.kind !== "not-enough-data" && r.verdict.kind !== "unclear";
 
+/** True for an answer that says the score helps. "Suspiciously good" does not. */
+export const beatsCoin = (v: Verdict): boolean =>
+  v.kind === "barely" || v.kind === "useful" || v.kind === "strong";
+
 export function verdict(r: AucResult | null, wins: number, losses: number): Verdict {
   if (!r || wins < MIN_WINS || losses < MIN_LOSSES) {
     const need: string[] = [];

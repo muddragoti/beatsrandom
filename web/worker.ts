@@ -22,6 +22,7 @@ export interface OutcomeValues {
   won: string[];
   lost: string[];
   filledMeansWon: boolean;
+  byDate: boolean;
 }
 export type Answer = { id: number } & (
   | {
@@ -40,7 +41,7 @@ export type Answer = { id: number } & (
 let table: Table | null = null;
 
 function outcomeOf(t: Table, column: number): OutcomeValues {
-  if (column < 0) return { counts: [], many: false, won: [], lost: [], filledMeansWon: false };
+  if (column < 0) return { counts: [], many: false, won: [], lost: [], filledMeansWon: false, byDate: false };
   const values = columnValues(t, column),
     d = distinct(values, 30),
     g = guessOutcome(values);
@@ -50,6 +51,7 @@ function outcomeOf(t: Table, column: number): OutcomeValues {
     won: g.won,
     lost: g.lost,
     filledMeansWon: g.filledMeansWon,
+    byDate: g.byDate,
   };
 }
 

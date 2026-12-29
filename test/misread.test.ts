@@ -154,7 +154,7 @@ describe("which column is the outcome", () => {
     const rows = (same: boolean) =>
       data.map((x, i): Row => [
         Math.round(50 + x.z * 15),
-        x.won ? "Customer" : "Unqualified",
+        x.won ? "Customer" : "Rejected",
         same ? (x.won ? "yes" : "no") : i % 3 ? "no" : "yes",
       ]);
     const differ = read([["lead_score", "status", "converted"], ...rows(false)]),
@@ -179,7 +179,7 @@ describe("which column is the outcome", () => {
       ["lead_score", "won"],
       ...data.map((x): Row => [Math.round(50 + x.z * 15), x.won ? "yes" : ""]),
     ]);
-    expect(r.warnings.join()).toMatch(/Blank .* counted as lost/);
+    expect(r.caveats.join()).toMatch(/Blank .* counted as lost/);
   });
 });
 
@@ -590,17 +590,17 @@ describe("open deals behind a plain no", () => {
   });
   it("names a status it does not know instead of quietly calling it open", () => {
     const r = make(["Lead Status", "Converted"], (d) => [
-      d.open ? "Working" : d.won ? "Converted" : d.s % 3 ? "Unqualified" : "Bad fit",
+      d.open ? "Working" : d.won ? "Converted" : d.s % 3 ? "Unqualified" : "Ghosted",
       d.won ? "Yes" : "No",
     ]);
     expect(r.columns.outcome).toBe("Lead Status");
-    expect(r.warnings.join()).toContain('"Bad fit"');
+    expect(r.warnings.join()).toContain('"Ghosted"');
     const y = make(["Lead Status", "Won"], (d) => [
-      d.open ? "Working" : d.won ? "Handed over" : d.s % 3 ? "Unqualified" : "Bad fit",
+      d.open ? "Working" : d.won ? "Handed over" : d.s % 3 ? "Unqualified" : "Ghosted",
       d.won ? "Yes" : "No",
     ]);
     expect(y.columns.outcome).toBe("Won");
-    expect(y.warnings.join()).toMatch(/Counted as neither won nor lost: .*"Bad fit"/);
+    expect(y.warnings.join()).toMatch(/Counted as neither won nor lost: .*"Ghosted"/);
   });
   // "Unqualified" is a word for lost, but this column says who was qualified, not how it ended.
   it.each([
@@ -610,7 +610,7 @@ describe("open deals behind a plain no", () => {
     const r = make(["Lead Status", "Won"], (d) => [status(d), d.won ? "Yes" : "No"]);
     expect(r.leads).toBe(1500);
     expect(r.excluded).toEqual([]);
-    expect(r.warnings.join()).toContain('Every "No" in "Won" was counted as lost');
+    expect(r.caveats.join()).toContain('Every "No" in "Won" was counted as lost');
   });
   it("goes on to the next status when the first does not say how deals end", () => {
     const text = file([
@@ -647,10 +647,13 @@ describe("open deals behind a plain no", () => {
     ).toBe(1500);
   });
   it("warns when nothing in the file can tell", () => {
-    expect(make(["Won"], (d) => [d.won ? "Yes" : "No"]).warnings.join()).toContain(
+    expect(make(["Won"], (d) => [d.won ? "Yes" : "No"]).caveats.join()).toContain(
       'Every "No" in "Won" was counted as lost. If some of those leads are still open',
     );
-    expect(make(["Won"], (d) => [d.open ? "Open" : d.won ? "Yes" : "No"]).warnings).toEqual([]);
+    expect(make(["Won"], (d) => [d.open ? "Open" : d.won ? "Yes" : "No"])).toMatchObject({
+      warnings: [],
+      caveats: [],
+    });
   });
 });
 
@@ -1069,14 +1072,14 @@ describe("losses under other words, or in another column", () => {
     ["Closed Won", "Closed Lost", "Closed Lost - No response", "Closed Lost - Competitor"],
     ["Won (new)", "Lost: price", "Lost to competitor", "lost_timing"],
     ["7 - Closed Won", "8 - Closed Lost", "8 - Closed Lost", "9. Lost, no budget"],
-    ["Won \u{1F389}", "Disqualified - size", "Unqualified (student)", "Lost"],
+    ["Won \u{1F389}", "Not converted - size", "Rejected (price)", "Lost"],
   ])("reads %s, %s, %s and %s", (...words) => {
     const r = make(["Deal Stage"], (x) => [status(...words)(x)]);
     expect(r.losses).toBe(all.losses);
     expect(r.result!.auc).toBe(all.result!.auc);
     expect(r.warnings).toEqual([]);
   });
-  const ghosts = status("Active customer", "Disqualified", "Ghosted", "Chose competitor");
+  const ghosts = status("Active customer", "Rejected", "Ghosted", "Chose competitor");
   it("asks what unknown words beside a plain no mean, when it matters", () => {
     const r = make(["Status", "Won"], (x) => [ghosts(x), x.end === "won" ? "Yes" : "No"]);
     expect(r.verdict).toMatchObject({ kind: "unclear", title: "Which leads were lost?" });
@@ -1097,7 +1100,7 @@ describe("losses under other words, or in another column", () => {
     const base = { outcome: 2, won: ["yes"], filledMeansWon: false, sure: true },
       cells = (x: (typeof rows)[number]): Row => [ghosts(x), x.end === "won" ? "Yes" : "No"];
     const named = make(["Status", "Won"], cells, {
-      mapping: { ...base, lostColumn: 1, lost: ["disqualified", "ghosted", "chose competitor"] },
+      mapping: { ...base, lostColumn: 1, lost: ["rejected", "ghosted", "chose competitor"] },
     });
     expect(named.result!.auc).toBe(all.result!.auc);
     expect(named.columns.lost).toBe("Status");
@@ -1106,12 +1109,12 @@ describe("losses under other words, or in another column", () => {
       mapping: { ...base, lostColumn: EVERYONE_ELSE, lost: [] },
     });
     expect(rest.verdict).toEqual(all.verdict);
-    expect(rest.warnings.join()).toContain("not won was counted as lost");
+    expect(rest.caveats.join()).toContain("not won was counted as lost");
     expect(make(["Status", "Won"], cells, { mapping: { ...base, lost: ["no"] } }).verdict.title).toBe(
       "Which leads were lost?",
     ); // pressing the button changes nothing
     const some = make(["Status", "Won"], cells, {
-      mapping: { ...base, lostColumn: 1, lost: ["disqualified"] },
+      mapping: { ...base, lostColumn: 1, lost: ["rejected"] },
     });
     expect(some.losses).toBe(rows.filter((x) => x.end === "poor").length);
     expect(some.excluded).toEqual([
@@ -1145,7 +1148,7 @@ describe("losses under other words, or in another column", () => {
           end = u < 0.15 ? "won" : u < 0.5 ? "lost" : "open";
         return [
           Math.round(50 + h() * 15 + (end === "lost" ? -14 : 0)),
-          end === "lost" ? "UNQUALIFIED" : ["NEW", "CONNECTED", "IN_PROGRESS"][Math.floor(k() * 3)]!,
+          end === "lost" ? "" : ["NEW", "CONNECTED", "IN_PROGRESS"][Math.floor(k() * 3)]!,
           end === "won" ? "2026-03-04" : "",
         ];
       }),

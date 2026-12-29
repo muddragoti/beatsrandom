@@ -21,6 +21,8 @@ export {
   toMarkdown,
   challengerText,
   columnsText,
+  countedText,
+  moneyText,
   segmentText,
   settledText,
   splitText,

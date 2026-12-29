@@ -204,13 +204,13 @@ function start(problem?: string): void {
           h(
             "code",
             null,
-            "beatsrandom pull hubspot --score-property your_score_property --lost-property hs_lead_status --lost unqualified --out leads.csv",
+            "beatsrandom pull hubspot --score-property your_score_property --lost-property hs_lead_status --lost unqualified,bad_timing --out leads.csv",
           ),
         ),
         h(
           "p",
           null,
-          "Replace your_score_property with the internal name of your score. HubSpot shows it under Settings, Properties.",
+          "Replace your_score_property with the internal name of your score. HubSpot shows it under Settings, Properties. After --lost, name every status your team uses for a lead that is lost, above all the ones for good prospects who said no.",
         ),
       ),
     ),
@@ -362,11 +362,16 @@ function columnPicker(a: Ready, name: string, invented: boolean): HTMLElement {
                 lost: r.mapping.lost,
                 filledMeansWon: r.mapping.filledMeansWon,
                 lostColumn: r.mapping.lostColumn,
+                lostFilled: r.mapping.lostFilled,
               });
               document.querySelector<HTMLSelectElement>("[data-role=lostColumn]")!.value = String(
                 m.lostColumn,
               );
-            } else m.lost = m.lostColumn! >= 0 ? lostIn.lost : values.lost;
+            } else {
+              m.lost = m.lostColumn! >= 0 ? lostIn.lost : values.lost;
+              // A column of dates, such as "Lost time", marks a lead as lost by holding one.
+              m.lostFilled = m.lostColumn! >= 0 && !lostIn.lost.length && lostIn.byDate;
+            }
             drawValues();
           },
         },
@@ -450,8 +455,25 @@ function columnPicker(a: Ready, name: string, invented: boolean): HTMLElement {
         : [each(values, elsewhere || others ? ["out", "won"] : ["out", "won", "lost"])]),
       ...(elsewhere
         ? [
-            h("p", null, `Which values of "${a.headers[m.lostColumn!]}" mean lost?`),
-            each(lostIn, ["out", "lost"]),
+            h(
+              "label",
+              { class: "tick" },
+              h("input", {
+                type: "checkbox",
+                checked: m.lostFilled === true,
+                onchange: (e: Event) => {
+                  m.lostFilled = (e.target as HTMLInputElement).checked;
+                  drawValues();
+                },
+              }),
+              `Any value in "${a.headers[m.lostColumn!]}" means lost`,
+            ),
+            ...(m.lostFilled
+              ? []
+              : [
+                  h("p", null, `Which values of "${a.headers[m.lostColumn!]}" mean lost?`),
+                  each(lostIn, ["out", "lost"]),
+                ]),
           ]
         : []),
     );

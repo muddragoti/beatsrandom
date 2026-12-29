@@ -1,10 +1,10 @@
 import type { Mapping, Table } from "./types.js";
-import { dateShare, isBlank, readScores } from "./values.js";
+import { dateShare, isBlank, noScore, readScores } from "./values.js";
 
 /** For `Mapping.lostColumn`: nothing marks lost leads, everyone who was not won counts as lost. */
 export const EVERYONE_ELSE = -2;
 
-const YES = ["1", "yes", "y", "true", "t"];
+const YES = ["1", "yes", "y", "true", "t", "x", "✓", "✔"];
 const NO = ["0", "no", "n", "false", "f"];
 const WON = [
   ...YES,
@@ -34,10 +34,22 @@ const LOST = [
   "rejected",
   "dead",
   "no sale",
+  "junk",
+  "junk lead",
+  "spam",
+  "bad fit",
+  "not a fit",
+  "invalid",
 ];
+/** A win only when nothing else in the column is one. Beside "Won" or "Signed", a booked lead is waiting for its meeting. */
+const MAYBE_WON = "booked";
 /** These also stand at the front of longer values, as in "Closed Lost - No budget" or "Won (renewal)". */
-const WON_FIRST = /^won([^a-z]|$)/,
-  LOST_FIRST = /^(lost|not converted|unqualified|disqualified|rejected)([^a-z]|$)/;
+const LOST_FIRST =
+    /^(lost|not (converted|qualified|interested)|unqualified|disqualified|rejected|won['’]?t|won by (a |an |the )?(competit[a-z]*|rival|other|another|someone else))([^a-z]|$)/,
+  WON_FIRST = new RegExp(`^(?!${LOST_FIRST.source.slice(1)})won([^a-z]|$)`);
+/** Lost before anyone tried to sell to them. Telling these from buyers is easier than telling who buys. */
+const BAD_FIT =
+  /^(?:lost )?(unqualified|not qualified|disqualified|junk|spam|(bad|poor|not a|no) fit|invalid|fake|bot|duplicate|test|wrong (number|person|contact)|student)([^a-z]|$)/;
 /** Stages that come before an ending. The longer ones are the standard stages of HubSpot and Salesforce. */
 const OPEN = [
   "in progress",
@@ -85,6 +97,7 @@ const OTHER_SUBJECT =
 const OTHER_SCORE = /(^|[^a-z])(nps|csat|ces|promoter|satisfaction)([^a-z]|$)/;
 /** "Rank 1" and "tier 1" are usually the best. */
 const RANK_NAMES = /(^|[^a-z])(rank|ranking|tier|priority)([^a-z]|$)/;
+const SCALE_NAMES = /(^|[^a-z])(grade|rating|class|level|band)([^a-z]|$)/;
 const TIME_ZONE = /\((utc|gmt|[ecmp][sd]t|cet|cest|bst|ist|aest)[^)]*\)/g;
 /** "Existing customer" says what a lead was before, not how it ended. */
 const BEFORE = /(^|[^a-z])(existing|previous|former|current|past|prior)([^a-z]|$)/;
@@ -105,6 +118,10 @@ const WON_DATE_NAMES =
   /(^|[^a-z])(won|win|convert(ed)?|conversion|customer|purchased?|subscribed|signed|sold|paid)([^a-z]|$)/;
 const SEGMENT_NAMES =
   /segment|region|source|channel|industry|country|tier|size|owner|rep(resentative)?$|team/;
+/** A column that is only filled for lost leads: when they were lost, or why. */
+const LOST_DATE_NAME = /(^| )(lost|loss)( |$)/,
+  LOST_WHY_NAME =
+    /(^| )(lost|loss|disqualif[a-z]*|rejection)( |$).*(reason|why|notes?|cause)|(reason|why).*( |^)(lost|loss)( |$)/;
 /** Columns that tell an open deal from a lost one: a yes or no called "Closed" or "Lost", or the stage. */
 const CLOSED_FLAG = /^((is|deal|opportunity|lead) )*(closed|lost|closed lost)( numeric)?$/;
 const STAGE_NAME = /^((lead|deal|opportunity|contact|sales|pipeline|lifecycle|current) )*(stage|status)$/;
@@ -129,6 +146,9 @@ export const isOpen = (value: string): boolean => {
   const v = plain(value);
   return OPEN.includes(v) || OPEN_FIRST.test(v);
 };
+
+/** True for a loss that says the lead should never have been called, such as "Unqualified" or "Junk". */
+export const isBadFit = (value: string): boolean => BAD_FIT.test(plain(value));
 
 export function columnValues(t: Table, i: number): string[] {
   return t.rows.map((r) => r[i] ?? "");
@@ -166,7 +186,9 @@ export function guessOutcome(values: string[]): OutcomeGuess {
       v = plain(shared(e) ? k.slice(0, -e.length) : k);
     return list.includes(v) || first.test(v);
   };
-  const won = keys.filter((k) => says(k, WON, WON_FIRST));
+  let won = keys.filter((k) => says(k, WON, WON_FIRST));
+  if (won.some((k) => !YES.includes(k) && plain(k) !== MAYBE_WON))
+    won = won.filter((k) => plain(k) !== MAYBE_WON);
   const lost = keys.filter((k) => says(k, LOST, LOST_FIRST));
   const unknown = keys.filter((k) => !won.includes(k) && !lost.includes(k));
   const dates = keys.length > 0 && dateShare(keys) === 1;
@@ -190,21 +212,66 @@ const cleaned = (header: string) =>
     .trim();
 const isWord = (v: string) => !YES.includes(v) && !NO.includes(v);
 
-/** What a column says as the outcome. When it only knows wins, as HubSpot's lifecycle stage does, losses may be marked in a status column. */
-export function readOutcome(
-  t: Table,
-  column: number,
-): Pick<Mapping, "outcome" | "won" | "lost" | "filledMeansWon"> & { lostColumn: number } {
-  const g = guessOutcome(columnValues(t, column)),
-    out = { outcome: column, won: g.won, lost: g.lost, filledMeansWon: g.filledMeansWon, lostColumn: -1 };
-  if (g.filledMeansWon || g.lost.length || !g.won.length) return out;
+type ReadOutcome = Required<
+  Pick<Mapping, "outcome" | "won" | "lost" | "filledMeansWon" | "lostColumn" | "lostFilled">
+>;
+/** A row or two filed wrongly does not change what a column is about. */
+const HARDLY_ANY = 0.1,
+  PLENTY = 30;
+
+/**
+ * What a column says as the outcome. When it only knows wins, as HubSpot's lifecycle stage and a "Date won" do, losses may be
+ * marked in another one: a "Date lost", or a status.
+ */
+export function readOutcome(t: Table, column: number): ReadOutcome {
+  const values = columnValues(t, column),
+    g = guessOutcome(values),
+    out = {
+      outcome: column,
+      won: g.won,
+      lost: g.lost,
+      filledMeansWon: g.filledMeansWon,
+      lostColumn: -1,
+      lostFilled: false,
+    };
+  if (g.lost.some(isWord) || !(g.won.length || g.filledMeansWon)) return out;
+  const wins = values.map((v) => (g.filledMeansWon ? !isBlank(v) : g.won.includes(v.trim().toLowerCase())));
+  /** A column that marks losses marks some of the others, and hardly any win. */
+  const marks = (v: string[], says: (cell: string) => boolean) => {
+    let won = 0,
+      wonMarked = 0,
+      marked = 0;
+    v.forEach((cell, i) => {
+      if (wins[i]) won++;
+      if (!says(cell)) return;
+      if (wins[i]) wonMarked++;
+      else marked++;
+    });
+    return (
+      marked > 0 && marked >= Math.min(PLENTY, HARDLY_ANY * (v.length - won)) && wonMarked <= HARDLY_ANY * won
+    );
+  };
+  for (const [i, h] of t.headers.entries()) {
+    if (i === column || !LOST_DATE_NAME.test(cleaned(h))) continue;
+    const v = columnValues(t, i);
+    if (dateShare(firstFilled(v)) > 0.8 && marks(v, (cell) => !isBlank(cell)))
+      return { ...out, lost: [], lostColumn: i, lostFilled: true };
+  }
+  // A plain "no" is a loss of a kind. Whether it means "not yet" is asked later, see openColumn and doubts.ts.
+  if (g.lost.length) return out;
   for (const [i, h] of t.headers.entries()) {
     if (i === column || !STAGE_NAME.test(cleaned(h))) continue;
-    const lost = guessOutcome(columnValues(t, i)).lost.filter(isWord);
-    if (lost.length) return { ...out, lost, lostColumn: i };
+    const v = columnValues(t, i),
+      lost = guessOutcome(v).lost.filter(isWord);
+    if (lost.length && marks(v, (cell) => lost.includes(cell.trim().toLowerCase())))
+      return { ...out, lost, lostColumn: i };
   }
   return out;
 }
+
+/** The column that says why leads were lost. It is blank for a lead that is still open. */
+export const lostReason = (t: Table, not: number[]): number =>
+  t.headers.findIndex((h, i) => !not.includes(i) && LOST_WHY_NAME.test(cleaned(h)));
 
 /** The lead's status, when it shows some leads as still being worked. */
 export function statusWithOpen(t: Table, not: number[]): number {
@@ -214,6 +281,26 @@ export function statusWithOpen(t: Table, not: number[]): number {
       STAGE_NAME.test(cleaned(h)) &&
       [...distinct(columnValues(t, i)).keys()].some(isOpen),
   );
+}
+
+/** A status in words this tool does not know at all, with the values that leads which were not won have there. */
+export function strangeStatus(
+  t: Table,
+  not: number[],
+  won: (row: number) => boolean,
+): { column: number; values: string[] } | null {
+  for (const [i, h] of t.headers.entries()) {
+    if (not.includes(i) || !STAGE_NAME.test(cleaned(h))) continue;
+    const cells = columnValues(t, i),
+      g = guessOutcome(cells),
+      wins = new Set<string>(),
+      rest = new Set<string>();
+    if (g.lost.length || g.unknown.some(isOpen) || g.unknown.length > 30) continue;
+    cells.forEach((v, row) => (won(row) ? wins : rest).add(v.trim().toLowerCase()));
+    const values = [...rest].filter((v) => !isBlank(v) && !wins.has(v));
+    if (values.length > 1) return { column: i, values };
+  }
+  return null;
 }
 
 /** True when two columns name mostly the same leads as won. */
@@ -330,8 +417,9 @@ export function openColumn(
 }
 /** True for a header such as "Lead Score" or "HubSpot lead score". Nothing else has to be asked then. */
 export const isLeadScore = (header: string): boolean => /(^|[^a-z])lead score([^a-z]|$)/.test(norm(header));
-/** True for a rank or a tier, where 1 is often the best. */
-export const isRank = (header: string): boolean => RANK_NAMES.test(norm(header));
+/** True for a rank, a tier, or a short scale of grades in numbers, where 1 is often the best. */
+export const isRank = (header: string, distinctNumbers = Infinity): boolean =>
+  RANK_NAMES.test(norm(header)) || (distinctNumbers <= 10 && SCALE_NAMES.test(norm(header)));
 /** True for any column that sounds like a score, so that one score is not built from another. */
 export const isScoreName = (header: string): boolean => SCORE_NAMES.test(norm(header));
 /** True for a column that also says how leads ended. */
@@ -350,6 +438,15 @@ function firstFilled(values: string[], max = 2000): string[] {
     if (out.length === max) break;
   }
   return out;
+}
+/** A column that is called a date but holds none that can be read, with an example. */
+export function unreadDates(t: Table): { column: string; example: string } | null {
+  for (const [i, h] of t.headers.entries()) {
+    if (!/(^|[^a-z])(date|created)([^a-z]|$)/.test(norm(h))) continue;
+    const v = firstFilled(columnValues(t, i), 200);
+    if (v.length && dateShare(v) <= 0.5) return { column: h, example: v[0]!.trim() };
+  }
+  return null;
 }
 /** True when the file holds dates at all, whatever they are called. */
 export const hasDates = (t: Table): boolean =>
@@ -400,17 +497,21 @@ export function detectMapping(t: Table): Mapping {
   const scores = find(
     (n) =>
       SCORE_NAMES.test(n) && !OTHER_SCORE.test(n) ? 1 + Number(/score/.test(n)) + Number(/lead/.test(n)) : 0,
-    (v) =>
-      v.length > 0 &&
-      dateShare(v) <= 0.5 &&
-      readScores(v, t.delimiter).values.filter((x) => !Number.isNaN(x)).length / v.length > 0.8,
+    (filled) => {
+      const v = filled.filter((x) => !noScore(x));
+      return (
+        v.length > 0 &&
+        dateShare(v) <= 0.5 &&
+        readScores(v, t.delimiter).values.filter((x) => !Number.isNaN(x)).length / v.length > 0.8
+      );
+    },
   );
   const score = best(scores),
     scoreRivals = scores.slice(1).map((c) => c.i);
   const read =
     outcome >= 0
       ? readOutcome(t, outcome)
-      : { outcome, won: [], lost: [], filledMeansWon: false, lostColumn: -1 };
+      : { outcome, won: [], lost: [], filledMeansWon: false, lostColumn: -1, lostFilled: false };
   const byDate = outcome >= 0 && guessOutcome(columnValues(t, outcome)).byDate;
   const closes = best(
     find(

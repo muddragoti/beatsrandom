@@ -4,14 +4,25 @@ import { answered, picks, span } from "./verdict.js";
 
 /** Everything the card is allowed to know: a few totals and a verdict. No column names, no cell values. */
 export interface ShareFacts {
-  kind: VerdictKind; title: string; picks: number; range: string; leads: number; wins: number; topFifth: number;
+  kind: VerdictKind;
+  title: string;
+  picks: number;
+  range: string;
+  leads: number;
+  wins: number;
+  topFifth: number;
 }
 
 export function shareFacts(r: Report): ShareFacts | null {
   if (!r.result || !answered(r)) return null;
   return {
-    kind: r.verdict.kind, title: r.verdict.title, picks: picks(r.result.auc), range: span(r.result.low, r.result.high),
-    leads: r.leads, wins: r.wins, topFifth: Math.round((100 * capacityAt(r.capacity, 0.2).found) / r.wins),
+    kind: r.verdict.kind,
+    title: r.verdict.title,
+    picks: picks(r.result.auc),
+    range: span(r.result.low, r.result.high),
+    leads: r.leads,
+    wins: r.wins,
+    topFifth: Math.round((100 * capacityAt(r.capacity, 0.2).found) / r.wins),
   };
 }
 
@@ -23,10 +34,13 @@ export function shareSvg(f: ShareFacts, options: { fontFace?: string; invented?:
   const { fontFace = "", invented = false } = options;
   const coins: string[] = [];
   for (let i = 0; i < 100; i++) {
-    const x = 716 + (i % 10) * 44, y = 97 + Math.floor(i / 10) * 44;
-    coins.push(i < f.picks
-      ? `<circle cx="${x}" cy="${y}" r="17" fill="#2447d6"/>`
-      : `<circle cx="${x}" cy="${y}" r="15.5" fill="none" stroke="#b9c0d4" stroke-width="3"/>`);
+    const x = 716 + (i % 10) * 44,
+      y = 97 + Math.floor(i / 10) * 44;
+    coins.push(
+      i < f.picks
+        ? `<circle cx="${x}" cy="${y}" r="17" fill="#2447d6"/>`
+        : `<circle cx="${x}" cy="${y}" r="15.5" fill="none" stroke="#b9c0d4" stroke-width="3"/>`,
+    );
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" font-family="Gabarito, 'Segoe UI', system-ui, sans-serif" fill="#16203f" role="img" aria-label="${esc(f.title)}. The score picks the winner ${f.picks} times in 100. A coin gets 50.">
 ${fontFace ? `<style>${fontFace}</style>\n` : ""}<rect width="1200" height="630" fill="#fff"/><rect x="664" width="536" height="630" fill="#eef1fa"/>
@@ -44,49 +58,106 @@ ${coins.join("")}
 }
 
 /** "a, b and c". */
-export const listed = (x: string[]): string => (x.length < 3 ? x.join(" and ") : `${x.slice(0, -1).join(", ")} and ${x.at(-1)}`);
+export const listed = (x: string[]): string =>
+  x.length < 3 ? x.join(" and ") : `${x.slice(0, -1).join(", ")} and ${x.at(-1)}`;
 
 /** "a to b", or one value when both ends print the same. */
-export const between = (low: number, high: number, show: (x: number) => string): string => (show(low) === show(high) ? show(low) : `${show(low)} to ${show(high)}`);
+export const between = (low: number, high: number, show: (x: number) => string): string =>
+  show(low) === show(high) ? show(low) : `${show(low)} to ${show(high)}`;
 
 const pc = (x: number, d = 0) => `${(x * 100).toFixed(d)}%`;
 const cell = (s: string) => s.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
 
 export function toMarkdown(r: Report): string {
-  const o: string[] = ["# Does our lead score beat a coin flip?", "", `**${r.verdict.title}.** ${r.verdict.detail}`, ""];
+  const o: string[] = [
+    "# Does our lead score beat a coin flip?",
+    "",
+    `**${r.verdict.title}.** ${r.verdict.detail}`,
+    "",
+  ];
   o.push(`${int(r.leads)} finished leads, ${int(r.wins)} won, ${int(r.losses)} lost.`);
-  if (r.excluded.length) o.push(`Left out: ${r.excluded.map((e) => `${int(e.count)} (${e.reason})`).join("; ")}.`);
+  if (r.excluded.length)
+    o.push(`Left out: ${r.excluded.map((e) => `${int(e.count)} (${e.reason})`).join("; ")}.`);
   o.push("", columnsText(r));
   const young = settledText(r);
   if (young) o.push("", young);
   if (r.result && answered(r)) {
-    o.push("", `Picks the winner **${picks(r.result.auc)} times in 100** (likely range ${span(r.result.low, r.result.high)}). AUC ${r.result.auc.toFixed(3)}, 95% interval ${between(r.result.low, r.result.high, (x) => x.toFixed(3))}.`);
+    o.push(
+      "",
+      `Picks the winner **${picks(r.result.auc)} times in 100** (likely range ${span(r.result.low, r.result.high)}). AUC ${r.result.auc.toFixed(3)}, 95% interval ${between(r.result.low, r.result.high, (x) => x.toFixed(3))}.`,
+    );
     const c = capacityAt(r.capacity, 0.2);
-    o.push("", `Working the best-scored 20% of leads finds ${Math.round(c.found)} of ${int(r.wins)} wins (range ${between(c.low, c.high, (x) => String(Math.round(x)))}). Random order finds ${Math.round(c.random)}.`);
-    o.push("", "## Win rate by score", "", "| Score | Leads | Wins | Win rate | Against average |", "|---|---:|---:|---:|---:|");
-    for (const b of r.bands) o.push(`| ${cell(b.label)} | ${int(Math.round(b.leads))} | ${int(Math.round(b.wins))} | ${pc(b.rate, 1)} | ${b.lift.toFixed(2)}x |`);
+    o.push(
+      "",
+      `Working the best-scored 20% of leads finds ${Math.round(c.found)} of ${int(r.wins)} wins (range ${between(c.low, c.high, (x) => String(Math.round(x)))}). Random order finds ${Math.round(c.random)}.`,
+    );
+    o.push(
+      "",
+      "## Win rate by score",
+      "",
+      "| Score | Leads | Wins | Win rate | Against average |",
+      "|---|---:|---:|---:|---:|",
+    );
+    for (const b of r.bands)
+      o.push(
+        `| ${cell(b.label)} | ${int(Math.round(b.leads))} | ${int(Math.round(b.wins))} | ${pc(b.rate, 1)} | ${b.lift.toFixed(2)}x |`,
+      );
   }
   if (!answered(r)) return finish(o, r);
   if (r.leaks.length) {
     o.push("", "## Columns that may know the answer already", "");
-    for (const l of r.leaks) o.push(`- **${cell(l.column)}** (${{ leak: "very likely", check: "check", same: "the outcome again" }[l.level]}): ${l.reason}`);
+    for (const l of r.leaks)
+      o.push(
+        `- **${cell(l.column)}** (${{ leak: "very likely", check: "check", same: "the outcome again" }[l.level]}): ${l.reason}`,
+      );
   }
   if (r.challenger) {
     const c = r.challenger;
-    o.push("", "## A simple points table, tested on leads it never saw", "",
-      `Your score: ${picks(c.score.auc)} in 100. Points table: ${picks(c.challenger.auc)} in 100. ${challengerText(r)}`, "",
+    o.push(
+      "",
+      "## A simple points table, tested on leads it never saw",
+      "",
+      `Your score: ${picks(c.score.auc)} in 100. Points table: ${picks(c.challenger.auc)} in 100. ${challengerText(r)}`,
+      "",
       `${splitText(c)} Difference ${(c.difference * 100).toFixed(1)}, range ${between(c.differenceLow, c.differenceHigh, (x) => (x * 100).toFixed(1))}, p = ${c.pValue < 0.001 ? "under 0.001" : c.pValue.toFixed(3)}.`,
-      "", "| Column | Value | Points |", "|---|---|---:|");
-    for (const x of c.rules) for (const b of x.bands) o.push(`| ${cell(x.column)} | ${cell(b.label)} | ${b.points > 0 ? "+" : ""}${b.points} |`);
+      "",
+      "| Column | Value | Points |",
+      "|---|---|---:|",
+    );
+    for (const x of c.rules)
+      for (const b of x.bands)
+        o.push(`| ${cell(x.column)} | ${cell(b.label)} | ${b.points > 0 ? "+" : ""}${b.points} |`);
   }
   if (r.cohorts.length) {
-    o.push("", "## Over time", "", trendText(r), "", "| Created | Leads | Wins | Picks in 100 | Range |", "|---|---:|---:|---:|---|");
-    for (const c of r.cohorts) o.push(`| ${c.label}${c.immature ? ", too recent" : ""} | ${int(c.leads)} | ${int(c.wins)} | ${c.result ? picks(c.result.auc) : ""} | ${c.result ? span(c.result.low, c.result.high) : "too few results"} |`);
+    o.push(
+      "",
+      "## Over time",
+      "",
+      trendText(r),
+      "",
+      "| Created | Leads | Wins | Picks in 100 | Range |",
+      "|---|---:|---:|---:|---|",
+    );
+    for (const c of r.cohorts)
+      o.push(
+        `| ${c.label}${c.immature ? ", too recent" : ""} | ${int(c.leads)} | ${int(c.wins)} | ${c.result ? picks(c.result.auc) : ""} | ${c.result ? span(c.result.low, c.result.high) : "too few results"} |`,
+      );
   }
   const seg = r.segments.filter((s) => s.result);
   if (seg.length) {
-    o.push("", "## By group", "", segmentText(r), "", "| Group | Leads | Wins | Picks in 100 | Range | Clearly different |", "|---|---:|---:|---:|---|---|");
-    for (const s of seg) o.push(`| ${cell(s.name)} | ${int(s.leads)} | ${int(s.wins)} | ${picks(s.result!.auc)} | ${span(s.result!.low, s.result!.high)} | ${s.flagged ? "yes" : s.adjustedP === null ? "too few to compare" : "not shown"} |`);
+    o.push(
+      "",
+      "## By group",
+      "",
+      segmentText(r),
+      "",
+      "| Group | Leads | Wins | Picks in 100 | Range | Clearly different |",
+      "|---|---:|---:|---:|---|---|",
+    );
+    for (const s of seg)
+      o.push(
+        `| ${cell(s.name)} | ${int(s.leads)} | ${int(s.wins)} | ${picks(s.result!.auc)} | ${span(s.result!.low, s.result!.high)} | ${s.flagged ? "yes" : s.adjustedP === null ? "too few to compare" : "not shown"} |`,
+      );
   }
   return finish(o, r);
 }
@@ -99,9 +170,13 @@ function finish(o: string[], r: Report): string {
 export function challengerText(r: Report): string {
   const c = r.challenger;
   if (!c) return "";
-  if (r.verdict.kind === "too-good" || r.verdict.kind === "too-bad") return "Your score seems to have changed after deals were decided, so comparing the two is not fair. The points table shows what is realistic from information known earlier.";
+  if (r.verdict.kind === "too-good" || r.verdict.kind === "too-bad")
+    return "Your score seems to have changed after deals were decided, so comparing the two is not fair. The points table shows what is realistic from information known earlier.";
   if (c.verdict === "no-clear-difference") return "There is no clear difference between them.";
-  if (c.verdict === "challenger-wins") return c.challenger.low > 0.5 ? "The points table is clearly better, and anyone can read it." : "The points table did better, but neither is clearly ahead of a coin.";
+  if (c.verdict === "challenger-wins")
+    return c.challenger.low > 0.5
+      ? "The points table is clearly better, and anyone can read it."
+      : "The points table did better, but neither is clearly ahead of a coin.";
   if (c.score.low > 0.5 && r.result && r.result.low > 0.5) return "Your score is clearly better. Keep it.";
   return "The points table did worse. That does not make your score good, because it is not clearly ahead of a coin.";
 }
@@ -109,7 +184,9 @@ export function challengerText(r: Report): string {
 /** Which columns were read, dates included: a wrong date column changes which leads are too new to judge. */
 export function columnsText(r: Report): string {
   const { score, outcome, lost, created, closed } = r.columns;
-  const converted = /convert/i.test(outcome ?? "") ? " So \"won\" here means converted, which may come before a sale." : "";
+  const converted = /convert/i.test(outcome ?? "")
+    ? ' So "won" here means converted, which may come before a sale.'
+    : "";
   return `Read ${listed([`"${score}" as the score`, `"${outcome}" as the outcome`, ...(lost ? [`"${lost}" for who was lost`] : []), ...(created ? [`"${created}" as the date created`] : []), ...(closed ? [`"${closed}" as the date won or lost`] : [])])}.${converted}`;
 }
 
@@ -122,18 +199,30 @@ export function trendText(r: Report): string {
 
 /** How the leads were divided for that test, and who was left out. */
 export function splitText(c: Challenger): string {
-  if (c.split === "random") return `There were too few created dates to divide leads by age, so they were split at random: ${int(c.trainLeads)} to learn from and ${int(c.testLeads)} to test on. A split by date is a harder and fairer test.`;
-  const out = [c.undated ? `${int(c.undated)} without a created date` : "", c.tooNew ? `${int(c.tooNew)} too new to judge` : ""].filter(Boolean).join(" and ");
+  if (c.split === "random")
+    return `There were too few created dates to divide leads by age, so they were split at random: ${int(c.trainLeads)} to learn from and ${int(c.testLeads)} to test on. A split by date is a harder and fairer test.`;
+  const out = [
+    c.undated ? `${int(c.undated)} without a created date` : "",
+    c.tooNew ? `${int(c.tooNew)} too new to judge` : "",
+  ]
+    .filter(Boolean)
+    .join(" and ");
   return `The table learned from the ${int(c.trainLeads)} oldest leads. Both were then tested on the ${int(c.testLeads)} newest, which the table never saw.${out ? ` Left out: ${out}.` : ""}`;
 }
 
 /** What may be said about groups. "Not shown to differ" is not the same as "the same". */
 export function segmentText(r: Report): string {
-  const tested = r.segments.filter((s) => s.adjustedP !== null), odd = tested.filter((s) => s.flagged);
-  const more = r.segmentsLeftOut ? ` ${int(r.segmentsLeftOut)} more ${r.segmentsLeftOut === 1 ? "group is" : "groups are"} neither compared nor listed.` : "";
-  if (tested.length === 0) return `Every group has too few results to compare. Each needs at least 10 wins and 10 losses.${more}`;
-  const few = (tested.length < r.segments.length ? " Groups with too few results were not compared." : "") + more;
-  if (odd.length === 0) return `No group is clearly different from the rest. Small groups can hide real differences, so this does not prove they are the same.${few}`;
+  const tested = r.segments.filter((s) => s.adjustedP !== null),
+    odd = tested.filter((s) => s.flagged);
+  const more = r.segmentsLeftOut
+    ? ` ${int(r.segmentsLeftOut)} more ${r.segmentsLeftOut === 1 ? "group is" : "groups are"} neither compared nor listed.`
+    : "";
+  if (tested.length === 0)
+    return `Every group has too few results to compare. Each needs at least 10 wins and 10 losses.${more}`;
+  const few =
+    (tested.length < r.segments.length ? " Groups with too few results were not compared." : "") + more;
+  if (odd.length === 0)
+    return `No group is clearly different from the rest. Small groups can hide real differences, so this does not prove they are the same.${few}`;
   return `The score behaves differently for ${listed(odd.map((s) => `${s.name} (${picks(s.result!.auc)})`))}. ${odd.length < tested.length ? "The other groups are not clearly different from the rest." : ""}${few}`.trim();
 }
 
@@ -142,6 +231,7 @@ export function settledText(r: Report): string {
   const m = r.maturity;
   if (!m || m.immatureLeads === 0) return "";
   const who = `${int(m.immatureLeads)} ${m.immatureLeads === 1 ? "lead is" : "leads are"} younger than the ${int(Math.round(m.p90Days))} days that nine in ten wins take, so some of their wins have not happened yet.`;
-  if (m.setAside) return `${who} They are left out of this report.${m.everyone && answered(r) ? ` With them it would have been ${picks(m.everyone.auc)} in 100.` : ""}`;
+  if (m.setAside)
+    return `${who} They are left out of this report.${m.everyone && answered(r) ? ` With them it would have been ${picks(m.everyone.auc)} in 100.` : ""}`;
   return `${who}${m.matured ? ` Without them the score picks ${picks(m.matured.auc)} in 100.` : ""}`;
 }

@@ -15,7 +15,10 @@ export function detectDelimiter(text: string): string {
     if (first < 2) continue;
     const same = counts.filter((c) => c === first).length / counts.length;
     const score = same * 1000 + first;
-    if (score > bestScore) { bestScore = score; best = d; }
+    if (score > bestScore) {
+      bestScore = score;
+      best = d;
+    }
   }
   return best;
 }
@@ -36,7 +39,9 @@ export function parseRows(text: string, delimiter: string, limit = Infinity, str
   let i = 0;
   const stray = () => {
     const line = text.slice(0, opened).split(/\r\n|\n|\r/).length;
-    return new InputError(`A quote mark (") on line ${line} is not closed where it should be, so the rows after it cannot be read. Remove that mark and try again.`);
+    return new InputError(
+      `A quote mark (") on line ${line} is not closed where it should be, so the rows after it cannot be read. Remove that mark and try again.`,
+    );
   };
   const end = () => {
     row.push(cell);
@@ -48,13 +53,23 @@ export function parseRows(text: string, delimiter: string, limit = Infinity, str
     const c = text[i]!;
     if (quoted) {
       if (c === '"') {
-        if (text[i + 1] === '"') { cell += '"'; i += 2; continue; }
-        quoted = false; i++;
+        if (text[i + 1] === '"') {
+          cell += '"';
+          i += 2;
+          continue;
+        }
+        quoted = false;
+        i++;
         if (strict && /[\r\n]/.test(cell)) {
           let next = i;
           while (text[next] === " ") next++;
-          const inside = cell.split(/\r\n|\n|\r/).slice(1, -1), width = rows[0]?.length;
-          if (![undefined, delimiter, "\r", "\n"].includes(text[next]) || (inside.length >= SWALLOWED && inside.every((l) => l.split(delimiter).length === width))) throw stray();
+          const inside = cell.split(/\r\n|\n|\r/).slice(1, -1),
+            width = rows[0]?.length;
+          if (
+            ![undefined, delimiter, "\r", "\n"].includes(text[next]) ||
+            (inside.length >= SWALLOWED && inside.every((l) => l.split(delimiter).length === width))
+          )
+            throw stray();
         }
         continue;
       }
@@ -64,9 +79,23 @@ export function parseRows(text: string, delimiter: string, limit = Infinity, str
       i = stop;
       continue;
     }
-    if (c === '"' && cell.trim() === "") { cell = ""; quoted = true; opened = i++; continue; }
-    if (c === delimiter) { row.push(cell); cell = ""; i++; continue; }
-    if (c === "\n" || c === "\r") { end(); i += c === "\r" && text[i + 1] === "\n" ? 2 : 1; continue; }
+    if (c === '"' && cell.trim() === "") {
+      cell = "";
+      quoted = true;
+      opened = i++;
+      continue;
+    }
+    if (c === delimiter) {
+      row.push(cell);
+      cell = "";
+      i++;
+      continue;
+    }
+    if (c === "\n" || c === "\r") {
+      end();
+      i += c === "\r" && text[i + 1] === "\n" ? 2 : 1;
+      continue;
+    }
     cell += c;
     i++;
   }
@@ -77,16 +106,22 @@ export function parseRows(text: string, delimiter: string, limit = Infinity, str
 
 export function parseCsv(input: string): Table {
   let text = input.charCodeAt(0) === 0xfeff ? input.slice(1) : input;
-  if (text.trim() === "") throw new InputError("This file is empty. Export your leads as a CSV and try again.");
-  if (text.startsWith("PK\u0003\u0004")) throw new InputError("This is an Excel workbook. Open it and save it as CSV, then try again.");
-  if (text.slice(0, 2000).includes("\u0000")) throw new InputError("This file is not plain text. Export it as a CSV in UTF-8 and try again.");
+  if (text.trim() === "")
+    throw new InputError("This file is empty. Export your leads as a CSV and try again.");
+  if (text.startsWith("PK\u0003\u0004"))
+    throw new InputError("This is an Excel workbook. Open it and save it as CSV, then try again.");
+  if (text.slice(0, 2000).includes("\u0000"))
+    throw new InputError("This file is not plain text. Export it as a CSV in UTF-8 and try again.");
   // Excel sometimes writes the delimiter on the first line.
   const sep = /^sep=(.)\r?\n/i.exec(text);
   if (sep) text = text.slice(sep[0].length);
   const delimiter = sep?.[1] ?? detectDelimiter(text);
   const all = parseRows(text, delimiter, Infinity, true);
   const head = all[0];
-  if (!head || head.length < 2) throw new InputError("Only one column was found. The file needs at least a score column and an outcome column.");
+  if (!head || head.length < 2)
+    throw new InputError(
+      "Only one column was found. The file needs at least a score column and an outcome column.",
+    );
   if (all.length < 2) throw new InputError("The file has column names but no rows under them.");
   const warnings: string[] = [];
   const seen = new Map<string, number>();
@@ -103,8 +138,12 @@ export function parseCsv(input: string): Table {
     return headers.map((_, i) => r[i] ?? "");
   });
   headers.forEach((_, c) => {
-    if (rows.some((r) => NA.test(r[c]!)) && naIsBlank(rows.map((r) => r[c]!))) for (const r of rows) if (NA.test(r[c]!)) r[c] = "";
+    if (rows.some((r) => NA.test(r[c]!)) && naIsBlank(rows.map((r) => r[c]!)))
+      for (const r of rows) if (NA.test(r[c]!)) r[c] = "";
   });
-  if (ragged > 0) warnings.push(`${ragged} ${ragged === 1 ? "row has" : "rows have"} a different number of cells from the header. Missing cells were treated as blank.`);
+  if (ragged > 0)
+    warnings.push(
+      `${ragged} ${ragged === 1 ? "row has" : "rows have"} a different number of cells from the header. Missing cells were treated as blank.`,
+    );
   return { headers, rows, delimiter, warnings };
 }

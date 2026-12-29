@@ -17,21 +17,32 @@ export function midranks(x: ArrayLike<number>): Float64Array {
   return out;
 }
 
-export interface Placements { auc: number; win: Float64Array; loss: Float64Array }
+export interface Placements {
+  auc: number;
+  win: Float64Array;
+  loss: Float64Array;
+}
 
 /**
  * DeLong structural components by the midrank method of Sun and Xu (2014), O(n log n).
  * `win[i]` is the share of losses that win i outranks (ties count half); `loss[j]` the share of wins that outrank loss j.
  */
 export function placements(score: ArrayLike<number>, won: ArrayLike<number>): Placements {
-  const pos: number[] = [], neg: number[] = [];
+  const pos: number[] = [],
+    neg: number[] = [];
   for (let i = 0; i < score.length; i++) (won[i] ? pos : neg).push(score[i]!);
-  const m = pos.length, n = neg.length;
+  const m = pos.length,
+    n = neg.length;
   const all = midranks(pos.concat(neg));
-  const rp = midranks(pos), rn = midranks(neg);
-  const win = new Float64Array(m), loss = new Float64Array(n);
+  const rp = midranks(pos),
+    rn = midranks(neg);
+  const win = new Float64Array(m),
+    loss = new Float64Array(n);
   let sum = 0;
-  for (let i = 0; i < m; i++) { win[i] = (all[i]! - rp[i]!) / n; sum += win[i]!; }
+  for (let i = 0; i < m; i++) {
+    win[i] = (all[i]! - rp[i]!) / n;
+    sum += win[i]!;
+  }
   for (let j = 0; j < n; j++) loss[j] = 1 - (all[m + j]! - rn[j]!) / m;
   return { auc: m && n ? sum / m : NaN, win, loss };
 }
@@ -39,9 +50,14 @@ export function placements(score: ArrayLike<number>, won: ArrayLike<number>): Pl
 function covariance(a: Float64Array, b: Float64Array): number {
   const n = a.length;
   if (n < 2) return 0;
-  let ma = 0, mb = 0;
-  for (let i = 0; i < n; i++) { ma += a[i]!; mb += b[i]!; }
-  ma /= n; mb /= n;
+  let ma = 0,
+    mb = 0;
+  for (let i = 0; i < n; i++) {
+    ma += a[i]!;
+    mb += b[i]!;
+  }
+  ma /= n;
+  mb /= n;
   let s = 0;
   for (let i = 0; i < n; i++) s += (a[i]! - ma) * (b[i]! - mb);
   return s / (n - 1);
@@ -54,8 +70,10 @@ function covariance(a: Float64Array, b: Float64Array): number {
  */
 export function auc(score: ArrayLike<number>, won: ArrayLike<number>): AucResult {
   const p = placements(score, won);
-  const wins = p.win.length, losses = p.loss.length;
-  const variance = covariance(p.win, p.win) / Math.max(1, wins) + covariance(p.loss, p.loss) / Math.max(1, losses);
+  const wins = p.win.length,
+    losses = p.loss.length;
+  const variance =
+    covariance(p.win, p.win) / Math.max(1, wins) + covariance(p.loss, p.loss) / Math.max(1, losses);
   const se = Math.sqrt(variance);
   const a = p.auc;
   const base = { auc: a, se, wins, losses };
@@ -69,14 +87,26 @@ export function auc(score: ArrayLike<number>, won: ArrayLike<number>): AucResult
   return { ...base, low: inv(logit - half), high: inv(logit + half) };
 }
 
-export interface PairedResult { difference: number; low: number; high: number; pValue: number }
+export interface PairedResult {
+  difference: number;
+  low: number;
+  high: number;
+  pValue: number;
+}
 
 /** DeLong's test for two scores measured on the same leads. Difference is `b` minus `a`. */
-export function comparePaired(a: ArrayLike<number>, b: ArrayLike<number>, won: ArrayLike<number>): PairedResult {
-  const x = placements(a, won), y = placements(b, won);
-  const m = x.win.length, n = x.loss.length;
-  const v = (covariance(x.win, x.win) + covariance(y.win, y.win) - 2 * covariance(x.win, y.win)) / m
-    + (covariance(x.loss, x.loss) + covariance(y.loss, y.loss) - 2 * covariance(x.loss, y.loss)) / n;
+export function comparePaired(
+  a: ArrayLike<number>,
+  b: ArrayLike<number>,
+  won: ArrayLike<number>,
+): PairedResult {
+  const x = placements(a, won),
+    y = placements(b, won);
+  const m = x.win.length,
+    n = x.loss.length;
+  const v =
+    (covariance(x.win, x.win) + covariance(y.win, y.win) - 2 * covariance(x.win, y.win)) / m +
+    (covariance(x.loss, x.loss) + covariance(y.loss, y.loss) - 2 * covariance(x.loss, y.loss)) / n;
   const difference = y.auc - x.auc;
   const se = Math.sqrt(Math.max(0, v));
   const pValue = se < 1e-12 ? (Math.abs(difference) < 1e-12 ? 1 : 0) : twoSidedP(difference / se);
@@ -88,11 +118,16 @@ export function comparePaired(a: ArrayLike<number>, b: ArrayLike<number>, won: A
  * A flawless small group has a DeLong error of zero, so it gets half a wrong pair and the Hanley-McNeil error instead.
  */
 function onLogit(r: AucResult): { x: number; se: number } {
-  let a = r.auc, se = r.se;
+  let a = r.auc,
+    se = r.se;
   if (!(a > 0 && a < 1)) {
-    const pairs = r.wins * r.losses, top = Math.max(a, 1 - a) - 0.5 / pairs;
-    const q1 = top / (2 - top), q2 = (2 * top * top) / (1 + top);
-    se = Math.sqrt((top * (1 - top) + (r.wins - 1) * (q1 - top * top) + (r.losses - 1) * (q2 - top * top)) / pairs);
+    const pairs = r.wins * r.losses,
+      top = Math.max(a, 1 - a) - 0.5 / pairs;
+    const q1 = top / (2 - top),
+      q2 = (2 * top * top) / (1 + top);
+    se = Math.sqrt(
+      (top * (1 - top) + (r.wins - 1) * (q1 - top * top) + (r.losses - 1) * (q2 - top * top)) / pairs,
+    );
     a = a >= 1 ? top : 1 - top;
   }
   return { x: Math.log(a / (1 - a)), se: se / (a * (1 - a)) };
@@ -100,6 +135,8 @@ function onLogit(r: AucResult): { x: number; se: number } {
 
 /** Two AUCs from separate groups of leads, compared on the logit scale. */
 export function compareIndependent(a: AucResult, b: AucResult): number {
-  const x = onLogit(a), y = onLogit(b), se = Math.hypot(x.se, y.se);
+  const x = onLogit(a),
+    y = onLogit(b),
+    se = Math.hypot(x.se, y.se);
   return se < 1e-12 ? (a.auc === b.auc ? 1 : 0) : twoSidedP((x.x - y.x) / se);
 }

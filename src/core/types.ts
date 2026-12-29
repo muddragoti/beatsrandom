@@ -31,7 +31,10 @@ export interface Mapping {
   scoreRivals?: number[];
 }
 
-export interface Interval { low: number; high: number }
+export interface Interval {
+  low: number;
+  high: number;
+}
 
 export interface AucResult extends Interval {
   auc: number;
@@ -41,9 +44,22 @@ export interface AucResult extends Interval {
 }
 
 export type VerdictKind =
-  | "not-enough-data" | "unclear" | "too-bad" | "backwards" | "no-better" | "cannot-tell" | "barely" | "useful" | "strong" | "too-good";
+  | "not-enough-data"
+  | "unclear"
+  | "too-bad"
+  | "backwards"
+  | "no-better"
+  | "cannot-tell"
+  | "barely"
+  | "useful"
+  | "strong"
+  | "too-good";
 
-export interface Verdict { kind: VerdictKind; title: string; detail: string }
+export interface Verdict {
+  kind: VerdictKind;
+  title: string;
+  detail: string;
+}
 
 export interface Band {
   label: string;
@@ -76,7 +92,10 @@ export interface Leak {
   power: number;
 }
 
-export interface Rule { column: string; bands: { label: string; points: number }[] }
+export interface Rule {
+  column: string;
+  bands: { label: string; points: number }[];
+}
 
 export interface Challenger {
   rules: Rule[];
@@ -97,12 +116,31 @@ export interface Challenger {
   verdict: "challenger-wins" | "score-wins" | "no-clear-difference";
 }
 
-export interface Cohort { label: string; leads: number; wins: number; result: AucResult | null; immature: boolean }
+export interface Cohort {
+  label: string;
+  leads: number;
+  wins: number;
+  result: AucResult | null;
+  immature: boolean;
+}
 
 /** `adjustedP` is null when the group, or everyone else, had too few results to compare. */
-export interface Segment { name: string; leads: number; wins: number; result: AucResult | null; adjustedP: number | null; flagged: boolean }
+export interface Segment {
+  name: string;
+  leads: number;
+  wins: number;
+  result: AucResult | null;
+  adjustedP: number | null;
+  flagged: boolean;
+}
 
-export interface CalibrationBin { predicted: number; observed: number; leads: number; low: number; high: number }
+export interface CalibrationBin {
+  predicted: number;
+  observed: number;
+  leads: number;
+  low: number;
+  high: number;
+}
 
 export interface Maturity {
   medianDays: number;

@@ -9,55 +9,98 @@ const out = fileURLToPath(new URL("./out/", import.meta.url));
 mkdirSync(out, { recursive: true });
 const site = await serve();
 const browser = await chromium.launch(launchOptions);
-let failed = 0, passed = 0;
-const check = (name, ok, more = "") => { if (ok) passed++; else { failed++; console.log(`FAIL ${name} ${more}`); } };
+let failed = 0,
+  passed = 0;
+const check = (name, ok, more = "") => {
+  if (ok) passed++;
+  else {
+    failed++;
+    console.log(`FAIL ${name} ${more}`);
+  }
+};
 
 async function open(width, theme, extra = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height: width < 500 ? 812 : 900 }, colorScheme: theme, acceptDownloads: true, ...extra });
+  const ctx = await browser.newContext({
+    viewport: { width, height: width < 500 ? 812 : 900 },
+    colorScheme: theme,
+    acceptDownloads: true,
+    ...extra,
+  });
   const page = await ctx.newPage();
   const noise = [];
-  page.on("console", (m) => { if (["error", "warning"].includes(m.type())) noise.push(m.text()); });
+  page.on("console", (m) => {
+    if (["error", "warning"].includes(m.type())) noise.push(m.text());
+  });
   page.on("pageerror", (e) => noise.push(String(e)));
   await page.goto(site.url);
   await page.waitForSelector("h1");
   return { ctx, page, noise };
 }
 /** Anything wider than the window, any clipped or squeezed text, any control too small to tap. */
-const layout = (page) => page.evaluate(() => {
-  const bad = [], w = document.documentElement.clientWidth;
-  if (document.documentElement.scrollWidth > w) bad.push(`page is ${document.documentElement.scrollWidth} wide in ${w}`);
-  for (const e of document.querySelectorAll("main *, header *")) {
-    if (e.closest(".scroll, .sr, svg, details:not([open]) > :not(summary)")) continue;
-    const r = e.getBoundingClientRect();
-    if (r.width && (r.right > w + 1 || r.left < -1)) bad.push(`${e.tagName}.${e.className} runs from ${Math.round(r.left)} to ${Math.round(r.right)}`);
-    if (e.children.length === 0 && e.textContent && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== "visible") bad.push(`clipped: ${e.textContent.slice(0, 40)}`);
-    if (e.matches("p, li") && r.width && r.width < 180 && r.height > 6 * parseFloat(getComputedStyle(e).lineHeight)) bad.push(`squeezed to ${Math.round(r.width)}: ${e.textContent.slice(0, 40)}`);
-    if (e.matches("button, select, summary, input[type=range]") && r.height && r.height < 22) bad.push(`small target: ${e.textContent.slice(0, 40)}`);
-  }
-  return [...new Set(bad)].slice(0, 5);
-});
+const layout = (page) =>
+  page.evaluate(() => {
+    const bad = [],
+      w = document.documentElement.clientWidth;
+    if (document.documentElement.scrollWidth > w)
+      bad.push(`page is ${document.documentElement.scrollWidth} wide in ${w}`);
+    for (const e of document.querySelectorAll("main *, header *")) {
+      if (e.closest(".scroll, .sr, svg, details:not([open]) > :not(summary)")) continue;
+      const r = e.getBoundingClientRect();
+      if (r.width && (r.right > w + 1 || r.left < -1))
+        bad.push(`${e.tagName}.${e.className} runs from ${Math.round(r.left)} to ${Math.round(r.right)}`);
+      if (
+        e.children.length === 0 &&
+        e.textContent &&
+        e.scrollWidth > e.clientWidth + 1 &&
+        getComputedStyle(e).overflow !== "visible"
+      )
+        bad.push(`clipped: ${e.textContent.slice(0, 40)}`);
+      if (
+        e.matches("p, li") &&
+        r.width &&
+        r.width < 180 &&
+        r.height > 6 * parseFloat(getComputedStyle(e).lineHeight)
+      )
+        bad.push(`squeezed to ${Math.round(r.width)}: ${e.textContent.slice(0, 40)}`);
+      if (e.matches("button, select, summary, input[type=range]") && r.height && r.height < 22)
+        bad.push(`small target: ${e.textContent.slice(0, 40)}`);
+    }
+    return [...new Set(bad)].slice(0, 5);
+  });
 
-const EXPECT = { "working-score": "Yes, it beats a coin", "coin-flip-score": "No better than a coin flip", "backwards-score": "Your score is backwards", "leaky-score": "Suspiciously good" };
-for (const width of [375, 768, 1366, 1920]) for (const theme of ["light", "dark"]) {
-  const at = `${width} ${theme}`;
-  const { ctx, page, noise } = await open(width, theme);
-  await page.waitForTimeout(1200);
-  await page.screenshot({ path: `${out}start-${width}-${theme}.png`, fullPage: true });
-  let bad = await layout(page); check(`${at} start layout`, !bad.length, bad.join("; "));
-  for (const [key, title] of Object.entries(EXPECT)) {
-    await page.click(`[data-example="${key}"]`);
-    await page.waitForSelector(".verdict h1");
-    check(`${at} ${key}`, (await page.textContent(".verdict h1")) === title, await page.textContent(".verdict h1"));
-    for (const d of await page.$$("details > summary")) await d.click();
+const EXPECT = {
+  "working-score": "Yes, it beats a coin",
+  "coin-flip-score": "No better than a coin flip",
+  "backwards-score": "Your score is backwards",
+  "leaky-score": "Suspiciously good",
+};
+for (const width of [375, 768, 1366, 1920])
+  for (const theme of ["light", "dark"]) {
+    const at = `${width} ${theme}`;
+    const { ctx, page, noise } = await open(width, theme);
     await page.waitForTimeout(1200);
-    bad = await layout(page); check(`${at} ${key} layout`, !bad.length, bad.join("; "));
-    for (const d of await page.$$("details[open] > summary")) await d.click();
-    await page.screenshot({ path: `${out}${key}-${width}-${theme}.png`, fullPage: true });
-    await page.click("text=Check another file");
+    await page.screenshot({ path: `${out}start-${width}-${theme}.png`, fullPage: true });
+    let bad = await layout(page);
+    check(`${at} start layout`, !bad.length, bad.join("; "));
+    for (const [key, title] of Object.entries(EXPECT)) {
+      await page.click(`[data-example="${key}"]`);
+      await page.waitForSelector(".verdict h1");
+      check(
+        `${at} ${key}`,
+        (await page.textContent(".verdict h1")) === title,
+        await page.textContent(".verdict h1"),
+      );
+      for (const d of await page.$$("details > summary")) await d.click();
+      await page.waitForTimeout(1200);
+      bad = await layout(page);
+      check(`${at} ${key} layout`, !bad.length, bad.join("; "));
+      for (const d of await page.$$("details[open] > summary")) await d.click();
+      await page.screenshot({ path: `${out}${key}-${width}-${theme}.png`, fullPage: true });
+      await page.click("text=Check another file");
+    }
+    check(`${at} console`, noise.length === 0, noise.slice(0, 3).join(" | "));
+    await ctx.close();
   }
-  check(`${at} console`, noise.length === 0, noise.slice(0, 3).join(" | "));
-  await ctx.close();
-}
 
 // Every action, once, at desktop width.
 {
@@ -66,42 +109,66 @@ for (const width of [375, 768, 1366, 1920]) for (const theme of ["light", "dark"
   await page.waitForSelector(".verdict h1");
   const say = () => page.textContent(".say");
   const before = await say();
-  await page.focus("#reach"); for (let i = 0; i < 10; i++) await page.keyboard.press("ArrowRight");
-  check("slider by keyboard changes the answer", (await say()) !== before && (await page.inputValue("#reach")) === "30");
+  await page.focus("#reach");
+  for (let i = 0; i < 10; i++) await page.keyboard.press("ArrowRight");
+  check(
+    "slider by keyboard changes the answer",
+    (await say()) !== before && (await page.inputValue("#reach")) === "30",
+  );
   await page.locator(".capacity").scrollIntoViewIfNeeded();
   const box = await page.locator(".capacity").boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + 80);
   check("chart tooltip", (await page.textContent("#tip")).includes("leads worked"));
   await page.mouse.click(box.x + box.width / 2, box.y + 80);
-  check("clicking the chart moves the slider", Math.abs(Number(await page.inputValue("#reach")) - 47) < 6, await page.inputValue("#reach"));
-  await page.hover(".bar >> nth=0"); check("bar tooltip", (await page.textContent("#tip")).includes("Likely win rate"));
+  check(
+    "clicking the chart moves the slider",
+    Math.abs(Number(await page.inputValue("#reach")) - 47) < 6,
+    await page.inputValue("#reach"),
+  );
+  await page.hover(".bar >> nth=0");
+  check("bar tooltip", (await page.textContent("#tip")).includes("Likely win rate"));
 
   for (const [button, file, test] of [
     ["Download card", "lead-score-check.png", (b) => b.readUInt32BE(16) === 2400 && b.length > 60_000],
-    ["Card as SVG", "lead-score-check.svg", (b) => b.toString().includes("Does our lead score") && !b.toString().includes("lead_score")],
+    [
+      "Card as SVG",
+      "lead-score-check.svg",
+      (b) => b.toString().includes("Does our lead score") && !b.toString().includes("lead_score"),
+    ],
     ["Full report", "lead-score-check.md", (b) => b.toString().startsWith("# Does our lead score")],
-    ["Data as JSON", "lead-score-check.json", (b) => JSON.parse(b.toString()).version === 1]]) {
+    ["Data as JSON", "lead-score-check.json", (b) => JSON.parse(b.toString()).version === 1],
+  ]) {
     const [d] = await Promise.all([page.waitForEvent("download"), page.click(`button:text-is("${button}")`)]);
-    const path = `${out}${file}`; await d.saveAs(path);
+    const path = `${out}${file}`;
+    await d.saveAs(path);
     check(button, d.suggestedFilename() === file && test(readFileSync(path)));
   }
 
   await page.click(".columns > summary");
   await page.selectOption('[data-role="score"]', { label: "employees" });
   await page.click("text=Check these columns");
-  await page.waitForFunction(() => document.querySelector(".columns summary")?.textContent.includes('"employees"'));
+  await page.waitForFunction(() =>
+    document.querySelector(".columns summary")?.textContent.includes('"employees"'),
+  );
   check("another score column gives another answer", (await page.textContent(".score-line strong")) !== "74");
   await page.click(".columns > summary");
   await page.selectOption('[data-role="outcome"]', { label: "demo_request" });
   await page.waitForFunction(() => document.querySelector(".each")?.textContent.includes("yes"));
   await page.click("text=Check these columns");
-  await page.waitForFunction(() => document.querySelector(".columns summary")?.textContent.includes('"demo_request"'));
+  await page.waitForFunction(() =>
+    document.querySelector(".columns summary")?.textContent.includes('"demo_request"'),
+  );
   check("another outcome column works", true);
 
   const was = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  await page.click("#theme"); const now = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  await page.reload(); await page.waitForSelector("h1");
-  check("theme button works and is remembered", was !== now && now === await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
+  await page.click("#theme");
+  const now = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.reload();
+  await page.waitForSelector("h1");
+  check(
+    "theme button works and is remembered",
+    was !== now && now === (await page.evaluate(() => getComputedStyle(document.body).backgroundColor)),
+  );
   check("actions console", noise.length === 0, noise.slice(0, 3).join(" | "));
   await ctx.close();
 }
@@ -109,97 +176,248 @@ for (const width of [375, 768, 1366, 1920]) for (const theme of ["light", "dark"
 // Files: a real upload, a small file, a wrong file, unknown columns, and a large file.
 {
   const { ctx, page, noise } = await open(1366, "light");
-  const give = (name, text) => page.setInputFiles("#file", { name, mimeType: "text/csv", buffer: Buffer.from(text) });
+  const give = (name, text) =>
+    page.setInputFiles("#file", { name, mimeType: "text/csv", buffer: Buffer.from(text) });
   const again = () => page.click("text=Check another file");
-  await give("small.csv", "score,won\n" + Array.from({ length: 40 }, (_, i) => `${i},${i % 4 ? "no" : "yes"}`).join("\n"));
+  await give(
+    "small.csv",
+    "score,won\n" + Array.from({ length: 40 }, (_, i) => `${i},${i % 4 ? "no" : "yes"}`).join("\n"),
+  );
   await page.waitForSelector(".verdict h1");
-  check("small file is refused a verdict", (await page.textContent(".verdict h1")) === "Not enough results yet" && !(await page.$(".score-line")));
+  check(
+    "small file is refused a verdict",
+    (await page.textContent(".verdict h1")) === "Not enough results yet" && !(await page.$(".score-line")),
+  );
   await page.screenshot({ path: `${out}not-enough.png`, fullPage: true });
-  let bad = await layout(page); check("not enough layout", !bad.length, bad.join("; "));
+  let bad = await layout(page);
+  check("not enough layout", !bad.length, bad.join("; "));
   await again();
-  await give("book.xlsx", "PK\u0003\u0004zzzz"); await page.waitForSelector(".problem");
+  await give("book.xlsx", "PK\u0003\u0004zzzz");
+  await page.waitForSelector(".problem");
   check("Excel file is explained", (await page.textContent(".problem")).includes("Excel"));
   await page.screenshot({ path: `${out}error.png` });
-  await give("odd.csv", "colour,shape\n" + Array.from({ length: 50 }, (_, i) => `${"red blue".split(" ")[i % 2]},round`).join("\n"));
+  await give(
+    "odd.csv",
+    "colour,shape\n" +
+      Array.from({ length: 50 }, (_, i) => `${"red blue".split(" ")[i % 2]},round`).join("\n"),
+  );
   await page.waitForSelector(".columns[open] .problem");
   check("unknown columns ask for a choice", true);
   await page.screenshot({ path: `${out}choose.png` });
   await again();
   // Two columns that could be the outcome and disagree: no verdict, and the choice is open.
-  await give("two.csv", "lead_score,converted,customer\n" + Array.from({ length: 600 }, (_, i) => `${i % 3 === 0 ? 40 + (i * 7) % 60 : (i * 7) % 70},${i % 3 === 0 ? "yes" : "no"},${i % 5 === 0 ? "yes" : "no"}`).join("\n"));
+  await give(
+    "two.csv",
+    "lead_score,converted,customer\n" +
+      Array.from(
+        { length: 600 },
+        (_, i) =>
+          `${i % 3 === 0 ? 40 + ((i * 7) % 60) : (i * 7) % 70},${i % 3 === 0 ? "yes" : "no"},${i % 5 === 0 ? "yes" : "no"}`,
+      ).join("\n"),
+  );
   await page.waitForSelector(".verdict h1");
-  check("two possible outcomes give no verdict", (await page.textContent(".verdict h1")) === "Which column says who was won?" && !(await page.$(".score-line")) && !(await page.$("meter")) && !!(await page.$(".columns[open]")));
-  for (const width of [375, 1366]) { await page.setViewportSize({ width, height: 900 }); bad = await layout(page); check(`no verdict layout ${width}`, !bad.length, bad.join("; ")); await page.screenshot({ path: `${out}unclear-${width}.png`, fullPage: true }); }
-  await page.click("text=Check these columns"); await page.waitForSelector(".score-line");
+  check(
+    "two possible outcomes give no verdict",
+    (await page.textContent(".verdict h1")) === "Which column says who was won?" &&
+      !(await page.$(".score-line")) &&
+      !(await page.$("meter")) &&
+      !!(await page.$(".columns[open]")),
+  );
+  for (const width of [375, 1366]) {
+    await page.setViewportSize({ width, height: 900 });
+    bad = await layout(page);
+    check(`no verdict layout ${width}`, !bad.length, bad.join("; "));
+    await page.screenshot({ path: `${out}unclear-${width}.png`, fullPage: true });
+  }
+  await page.click("text=Check these columns");
+  await page.waitForSelector(".score-line");
   check("choosing the outcome settles it", true);
   await again();
   // A HubSpot export: customers have a date, and only the status says who was lost.
   const status = (i) => (i % 3 === 1 ? "UNQUALIFIED" : i % 2 ? "OPEN_DEAL" : "IN_PROGRESS");
-  await give("hubspot.csv", "HubSpot Score,Became a Customer Date,Lead Status\n" + Array.from({ length: 600 }, (_, i) => `${(i * 37) % 60 + (i % 3 === 1 ? 0 : 30)},${i % 3 ? "" : "2026-02-03"},${status(i)}`).join("\n"));
+  await give(
+    "hubspot.csv",
+    "HubSpot Score,Became a Customer Date,Lead Status\n" +
+      Array.from(
+        { length: 600 },
+        (_, i) => `${((i * 37) % 60) + (i % 3 === 1 ? 0 : 30)},${i % 3 ? "" : "2026-02-03"},${status(i)}`,
+      ).join("\n"),
+  );
   await page.waitForSelector(".verdict h1");
-  check("an unclear loss is asked about", (await page.textContent(".verdict h1")) === "Which leads were lost?" && !(await page.$(".score-line")));
+  check(
+    "an unclear loss is asked about",
+    (await page.textContent(".verdict h1")) === "Which leads were lost?" && !(await page.$(".score-line")),
+  );
   await page.selectOption('[data-role="lostColumn"]', { label: "Lead Status" });
   await page.waitForFunction(() => document.querySelectorAll(".each select").length === 3);
-  check("the status that means lost is preselected", (await page.$$eval(".each label", (x) => x.map((l) => `${l.querySelector("span").firstChild.textContent}:${l.querySelector("select").value}`))).sort().join() === "IN_PROGRESS:out,OPEN_DEAL:out,UNQUALIFIED:lost".toLowerCase());
-  for (const theme of ["light", "dark"]) for (const width of [375, 1366]) {
-    await page.emulateMedia({ colorScheme: theme }); await page.setViewportSize({ width, height: 900 });
-    bad = await layout(page); check(`lost column layout ${width} ${theme}`, !bad.length, bad.join("; ")); await page.screenshot({ path: `${out}lost-${width}-${theme}.png`, fullPage: true });
-  }
+  check(
+    "the status that means lost is preselected",
+    (
+      await page.$$eval(".each label", (x) =>
+        x.map((l) => `${l.querySelector("span").firstChild.textContent}:${l.querySelector("select").value}`),
+      )
+    )
+      .sort()
+      .join() === "IN_PROGRESS:out,OPEN_DEAL:out,UNQUALIFIED:lost".toLowerCase(),
+  );
+  for (const theme of ["light", "dark"])
+    for (const width of [375, 1366]) {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width, height: 900 });
+      bad = await layout(page);
+      check(`lost column layout ${width} ${theme}`, !bad.length, bad.join("; "));
+      await page.screenshot({ path: `${out}lost-${width}-${theme}.png`, fullPage: true });
+    }
   await page.emulateMedia({ colorScheme: "light" });
-  await page.click("text=Check these columns"); await page.waitForSelector(".score-line");
-  check("naming the column settles it", (await page.textContent(".columns summary")).includes('"Lead Status" for who was lost') && (await page.textContent(".file-bar")).includes("400 of 600"), await page.textContent(".file-bar"));
-  await page.click(".columns > summary"); await page.selectOption('[data-role="lostColumn"]', { value: "-2" });
+  await page.click("text=Check these columns");
+  await page.waitForSelector(".score-line");
+  check(
+    "naming the column settles it",
+    (await page.textContent(".columns summary")).includes('"Lead Status" for who was lost') &&
+      (await page.textContent(".file-bar")).includes("400 of 600"),
+    await page.textContent(".file-bar"),
+  );
+  await page.click(".columns > summary");
+  await page.selectOption('[data-role="lostColumn"]', { value: "-2" });
   await page.waitForFunction(() => document.querySelectorAll(".each select").length === 0);
-  await page.click("text=Check these columns"); await page.waitForFunction(() => document.querySelector(".file-bar").textContent.includes("600 rows used") && !document.querySelector(".file-bar").textContent.includes("of"));
+  await page.click("text=Check these columns");
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".file-bar").textContent.includes("600 rows used") &&
+      !document.querySelector(".file-bar").textContent.includes("of"),
+  );
   check("so does counting everyone else as lost", !!(await page.$(".score-line")));
   await again();
   // Two score columns that disagree: the same, and choosing one gives its answer.
-  const twoScores = (name) => `${name},Credit Rating,Outcome\n` + Array.from({ length: 600 }, (_, i) => `${(i * 7) % 70 + (i % 3 ? 0 : 30)},${300 + (i * 37) % 501},${i % 3 ? "Lost" : "Won"}`).join("\n");
+  const twoScores = (name) =>
+    `${name},Credit Rating,Outcome\n` +
+    Array.from(
+      { length: 600 },
+      (_, i) => `${((i * 7) % 70) + (i % 3 ? 0 : 30)},${300 + ((i * 37) % 501)},${i % 3 ? "Lost" : "Won"}`,
+    ).join("\n");
   await give("scores.csv", twoScores("Score"));
   await page.waitForSelector(".verdict h1");
-  check("two possible scores give no verdict", (await page.textContent(".verdict h1")) === "Which column is your lead score?" && !(await page.$(".score-line")) && !!(await page.$(".columns[open]")));
-  for (const theme of ["light", "dark"]) for (const width of [375, 1366]) {
-    await page.emulateMedia({ colorScheme: theme }); await page.setViewportSize({ width, height: 900 });
-    bad = await layout(page); check(`two scores layout ${width} ${theme}`, !bad.length, bad.join("; ")); await page.screenshot({ path: `${out}two-scores-${width}-${theme}.png`, fullPage: true });
-  }
+  check(
+    "two possible scores give no verdict",
+    (await page.textContent(".verdict h1")) === "Which column is your lead score?" &&
+      !(await page.$(".score-line")) &&
+      !!(await page.$(".columns[open]")),
+  );
+  for (const theme of ["light", "dark"])
+    for (const width of [375, 1366]) {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width, height: 900 });
+      bad = await layout(page);
+      check(`two scores layout ${width} ${theme}`, !bad.length, bad.join("; "));
+      await page.screenshot({ path: `${out}two-scores-${width}-${theme}.png`, fullPage: true });
+    }
   await page.emulateMedia({ colorScheme: "light" });
   await page.selectOption('[data-role="score"]', { label: "Credit Rating" });
-  await page.click("text=Check these columns"); await page.waitForSelector(".score-line");
-  check("choosing the score settles it", (await page.textContent(".columns summary")).includes('"Credit Rating" as the score'), await page.textContent(".columns summary"));
+  await page.click("text=Check these columns");
+  await page.waitForSelector(".score-line");
+  check(
+    "choosing the score settles it",
+    (await page.textContent(".columns summary")).includes('"Credit Rating" as the score'),
+    await page.textContent(".columns summary"),
+  );
   await again();
   await give("named.csv", twoScores("Lead Score"));
   await page.waitForSelector(".score-line");
-  check("a column called lead score is used, and the other is named", (await page.textContent(".notes")).includes('"Credit Rating" would give a different answer'), await page.textContent(".notes"));
-  await page.setViewportSize({ width: 375, height: 900 }); await page.click(".notes summary"); bad = await layout(page); check("the note fits a phone", !bad.length, bad.join("; ")); await page.screenshot({ path: `${out}named-375.png`, fullPage: true });
+  check(
+    "a column called lead score is used, and the other is named",
+    (await page.textContent(".notes")).includes('"Credit Rating" would give a different answer'),
+    await page.textContent(".notes"),
+  );
+  await page.setViewportSize({ width: 375, height: 900 });
+  await page.click(".notes summary");
+  bad = await layout(page);
+  check("the note fits a phone", !bad.length, bad.join("; "));
+  await page.screenshot({ path: `${out}named-375.png`, fullPage: true });
   await page.setViewportSize({ width: 1366, height: 900 });
   await again();
-  let seed = 1; const dice = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  let seed = 1;
+  const dice = (n) => {
+    seed = (seed * 48271) % 2147483647;
+    return seed % n;
+  };
   // Open deals beside a plain "no", sixteen groups, and dates: each must be said on the page.
-  await give("deals.csv", "Lead Score,Closed,Won,Create Date,Last Activity Date,Lead Source\n" + Array.from({ length: 4000 }, (_, i) => `${dice(70) + (i % 5 ? 0 : 25)},${i % 5 && i % 2 ? 0 : 1},${i % 5 ? 0 : 1},2025-0${1 + dice(9)}-01,2026-01-0${1 + dice(9)},Source ${1 + dice(16)}`).join("\n"));
+  await give(
+    "deals.csv",
+    "Lead Score,Closed,Won,Create Date,Last Activity Date,Lead Source\n" +
+      Array.from(
+        { length: 4000 },
+        (_, i) =>
+          `${dice(70) + (i % 5 ? 0 : 25)},${i % 5 && i % 2 ? 0 : 1},${i % 5 ? 0 : 1},2025-0${1 + dice(9)}-01,2026-01-0${1 + dice(9)},Source ${1 + dice(16)}`,
+      ).join("\n"),
+  );
   await page.waitForSelector(".score-line");
-  check("open deals are left out by the closed column", (await page.textContent(".notes")).includes('1,600 rows left out: still open, going by "Closed"'), await page.textContent(".notes"));
-  check("the date used is named", (await page.textContent(".columns summary")).includes('"Create Date" as the date created'));
-  check("every group is listed", (await page.locator(".block", { hasText: "Does it work for every group?" }).locator(".range").count()) === 16);
-  for (const theme of ["light", "dark"]) for (const width of [375, 1366]) {
-    await page.emulateMedia({ colorScheme: theme }); await page.setViewportSize({ width, height: 900 });
-    bad = await layout(page); check(`deals layout ${width} ${theme}`, !bad.length, bad.join("; ")); await page.screenshot({ path: `${out}deals-${width}-${theme}.png`, fullPage: true });
-  }
+  check(
+    "open deals are left out by the closed column",
+    (await page.textContent(".notes")).includes('1,600 rows left out: still open, going by "Closed"'),
+    await page.textContent(".notes"),
+  );
+  check(
+    "the date used is named",
+    (await page.textContent(".columns summary")).includes('"Create Date" as the date created'),
+  );
+  check(
+    "every group is listed",
+    (await page.locator(".block", { hasText: "Does it work for every group?" }).locator(".range").count()) ===
+      16,
+  );
+  for (const theme of ["light", "dark"])
+    for (const width of [375, 1366]) {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width, height: 900 });
+      bad = await layout(page);
+      check(`deals layout ${width} ${theme}`, !bad.length, bad.join("; "));
+      await page.screenshot({ path: `${out}deals-${width}-${theme}.png`, fullPage: true });
+    }
   await page.emulateMedia({ colorScheme: "light" });
   await again();
   // Wins take two months and most leads are newer than that.
   const on = (d) => new Date(Date.UTC(2026, 0, 1) + d * 864e5).toISOString().slice(0, 10);
-  await give("new.csv", "created_date,score,won,won_date\n" + Array.from({ length: 1500 }, (_, i) => { const d = i / 10, s = (i * 37) % 101, w = (i * 53) % 101 < s * 0.6 && d + 60 <= 150; return `${on(d)},${s},${w ? "Yes" : "No"},${w ? on(d + 60) : ""}`; }).join("\n"));
+  await give(
+    "new.csv",
+    "created_date,score,won,won_date\n" +
+      Array.from({ length: 1500 }, (_, i) => {
+        const d = i / 10,
+          s = (i * 37) % 101,
+          w = (i * 53) % 101 < s * 0.6 && d + 60 <= 150;
+        return `${on(d)},${s},${w ? "Yes" : "No"},${w ? on(d + 60) : ""}`;
+      }).join("\n"),
+  );
   await page.waitForSelector(".score-line");
-  check("newest leads are set aside, in plain sight", (await page.textContent(".verdict")).includes("Newest leads left out"));
-  for (const width of [375, 1366]) { await page.setViewportSize({ width, height: 900 }); bad = await layout(page); check(`set aside layout ${width}`, !bad.length, bad.join("; ")); await page.screenshot({ path: `${out}set-aside-${width}.png`, fullPage: true }); }
+  check(
+    "newest leads are set aside, in plain sight",
+    (await page.textContent(".verdict")).includes("Newest leads left out"),
+  );
+  for (const width of [375, 1366]) {
+    await page.setViewportSize({ width, height: 900 });
+    bad = await layout(page);
+    check(`set aside layout ${width}`, !bad.length, bad.join("; "));
+    await page.screenshot({ path: `${out}set-aside-${width}.png`, fullPage: true });
+  }
   await again();
-  const names = Array.from({ length: 100_000 }, (_, i) => `person${i}@example.invalid,${(i * 7919) % 101},${(i * 104729) % 10 < 2 ? "Won" : "Lost"},2025-${String(1 + (i % 12)).padStart(2, "0")}-01`);
+  const names = Array.from(
+    { length: 100_000 },
+    (_, i) =>
+      `person${i}@example.invalid,${(i * 7919) % 101},${(i * 104729) % 10 < 2 ? "Won" : "Lost"},2025-${String(1 + (i % 12)).padStart(2, "0")}-01`,
+  );
   const t0 = Date.now();
   await give("big.csv", "email,lead_score,status,created_date\n" + names.join("\n"));
   await page.waitForSelector(".busy", { timeout: 5000 });
-  const alive = await page.evaluate(() => new Promise((r) => { const t = performance.now(); requestAnimationFrame(() => requestAnimationFrame(() => r(performance.now() - t))); }));
+  const alive = await page.evaluate(
+    () =>
+      new Promise((r) => {
+        const t = performance.now();
+        requestAnimationFrame(() => requestAnimationFrame(() => r(performance.now() - t)));
+      }),
+  );
   await page.waitForSelector(".verdict h1", { timeout: 60_000 });
-  console.log(`100,000 rows: ${((Date.now() - t0) / 1000).toFixed(1)} s, page answered in ${Math.round(alive)} ms while working`);
+  console.log(
+    `100,000 rows: ${((Date.now() - t0) / 1000).toFixed(1)} s, page answered in ${Math.round(alive)} ms while working`,
+  );
   check("page stays responsive on a large file", alive < 200, `${alive} ms`);
   check("files console", noise.length === 0, noise.slice(0, 3).join(" | "));
   await ctx.close();
@@ -208,25 +426,54 @@ for (const width of [375, 768, 1366, 1920]) for (const theme of ["light", "dark"
 // The privacy promise.
 {
   const { ctx, page } = await open(1366, "light");
-  await page.click('[data-example="leaky-score"]'); await page.waitForSelector(".verdict h1");
+  await page.click('[data-example="leaky-score"]');
+  await page.waitForSelector(".verdict h1");
   const n = site.hits.length;
   const tries = await page.evaluate(async () => {
     // Only the browser saying "refused by policy" counts. A request that fails for another reason proves nothing.
-    const refused = (directive, act) => new Promise((res) => {
-      const heard = (e) => { if (e.effectiveDirective === directive) { document.removeEventListener("securitypolicyviolation", heard); res("blocked"); } };
-      document.addEventListener("securitypolicyviolation", heard); act(); setTimeout(() => res("not refused"), 1000);
-    });
-    const image = (src) => () => { new Image().src = src; };
+    const refused = (directive, act) =>
+      new Promise((res) => {
+        const heard = (e) => {
+          if (e.effectiveDirective === directive) {
+            document.removeEventListener("securitypolicyviolation", heard);
+            res("blocked");
+          }
+        };
+        document.addEventListener("securitypolicyviolation", heard);
+        act();
+        setTimeout(() => res("not refused"), 1000);
+      });
+    const image = (src) => () => {
+      new Image().src = src;
+    };
     return {
-      fetch: await refused("connect-src", () => { fetch("/leak?x=1").catch(() => {}); }),
-      beacon: await refused("connect-src", () => { navigator.sendBeacon("/leak?x=2", "x"); }),
+      fetch: await refused("connect-src", () => {
+        fetch("/leak?x=1").catch(() => {});
+      }),
+      beacon: await refused("connect-src", () => {
+        navigator.sendBeacon("/leak?x=2", "x");
+      }),
       image: await refused("img-src", image("https://example.invalid/leak.png")),
       ownImage: await refused("img-src", image("/leak.png?x=3")),
-      form: await refused("form-action", () => { const f = document.createElement("form"); f.action = "/leak"; f.method = "post"; document.body.append(f); f.submit(); }),
+      form: await refused("form-action", () => {
+        const f = document.createElement("form");
+        f.action = "/leak";
+        f.method = "post";
+        document.body.append(f);
+        f.submit();
+      }),
     };
   });
-  check("the browser blocks every way out", Object.values(tries).every((v) => v === "blocked"), JSON.stringify(tries));
-  check("nothing reached the server", !site.hits.slice(n).some((p) => p.includes("leak")), site.hits.slice(n).join());
+  check(
+    "the browser blocks every way out",
+    Object.values(tries).every((v) => v === "blocked"),
+    JSON.stringify(tries),
+  );
+  check(
+    "nothing reached the server",
+    !site.hits.slice(n).some((p) => p.includes("leak")),
+    site.hits.slice(n).join(),
+  );
   await ctx.close();
 }
 
@@ -237,22 +484,50 @@ for (const width of [375, 768, 1366, 1920]) for (const theme of ["light", "dark"
   await ctx.setOffline(true);
   const n = site.hits.length;
   check("the browser is really offline", await page.evaluate(() => !navigator.onLine));
-  await page.click('[data-example="backwards-score"]'); await page.waitForSelector(".verdict h1", { timeout: 10_000 }).catch(() => {});
-  check("an example opens offline", (await page.textContent("h1")) === EXPECT["backwards-score"], await page.textContent("h1"));
-  await page.click("text=Check another file");
-  await page.setInputFiles("#file", { name: "mine.csv", mimeType: "text/csv", buffer: readFileSync(new URL("../../demo/working-score.csv", import.meta.url)) });
+  await page.click('[data-example="backwards-score"]');
   await page.waitForSelector(".verdict h1", { timeout: 10_000 }).catch(() => {});
-  check("a file gets a verdict offline", (await page.textContent("h1")) === EXPECT["working-score"], await page.textContent("h1"));
-  const [d] = await Promise.all([page.waitForEvent("download", { timeout: 10_000 }), page.click('button:text-is("Download card")')]).catch(() => [null]);
+  check(
+    "an example opens offline",
+    (await page.textContent("h1")) === EXPECT["backwards-score"],
+    await page.textContent("h1"),
+  );
+  await page.click("text=Check another file");
+  await page.setInputFiles("#file", {
+    name: "mine.csv",
+    mimeType: "text/csv",
+    buffer: readFileSync(new URL("../../demo/working-score.csv", import.meta.url)),
+  });
+  await page.waitForSelector(".verdict h1", { timeout: 10_000 }).catch(() => {});
+  check(
+    "a file gets a verdict offline",
+    (await page.textContent("h1")) === EXPECT["working-score"],
+    await page.textContent("h1"),
+  );
+  const [d] = await Promise.all([
+    page.waitForEvent("download", { timeout: 10_000 }),
+    page.click('button:text-is("Download card")'),
+  ]).catch(() => [null]);
   check("the card is made offline", d?.suggestedFilename() === "lead-score-check.png");
-  check("nothing was asked of the server offline", site.hits.length === n && noise.length === 0, [...site.hits.slice(n), ...noise].join(" | "));
+  check(
+    "nothing was asked of the server offline",
+    site.hits.length === n && noise.length === 0,
+    [...site.hits.slice(n), ...noise].join(" | "),
+  );
   await ctx.close();
 }
 
 // The tab icon must survive the same policy. It is checked as a picture, because a headless browser does not draw tabs.
 {
   const { ctx, page, noise } = await open(1366, "light");
-  const size = await page.evaluate(() => new Promise((res) => { const i = new Image(); i.onload = () => res(i.naturalWidth); i.onerror = () => res(0); i.src = document.querySelector("link[rel=icon]").href; }));
+  const size = await page.evaluate(
+    () =>
+      new Promise((res) => {
+        const i = new Image();
+        i.onload = () => res(i.naturalWidth);
+        i.onerror = () => res(0);
+        i.src = document.querySelector("link[rel=icon]").href;
+      }),
+  );
   check("the icon loads", size > 0 && noise.length === 0, noise.join());
   await ctx.close();
 }
@@ -260,15 +535,25 @@ for (const width of [375, 768, 1366, 1920]) for (const theme of ["light", "dark"
 // Keyboard only, and reduced motion.
 {
   const { ctx, page } = await open(1366, "light", { reducedMotion: "reduce" });
-  check("no animation when reduced motion is asked for", await page.evaluate(() => document.getAnimations().length === 0));
-  await page.keyboard.press("Tab"); check("skip link comes first", (await page.evaluate(() => document.activeElement.className)) === "skip");
-  for (let i = 0; i < 12 && !(await page.evaluate(() => document.activeElement?.dataset?.example)); i++) await page.keyboard.press("Tab");
-  await page.keyboard.press("Enter"); await page.waitForSelector(".verdict h1");
-  check("an example opens by keyboard, and focus moves to the result", (await page.evaluate(() => document.activeElement.id)) === "main");
+  check(
+    "no animation when reduced motion is asked for",
+    await page.evaluate(() => document.getAnimations().length === 0),
+  );
+  await page.keyboard.press("Tab");
+  check("skip link comes first", (await page.evaluate(() => document.activeElement.className)) === "skip");
+  for (let i = 0; i < 12 && !(await page.evaluate(() => document.activeElement?.dataset?.example)); i++)
+    await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector(".verdict h1");
+  check(
+    "an example opens by keyboard, and focus moves to the result",
+    (await page.evaluate(() => document.activeElement.id)) === "main",
+  );
   await ctx.close();
 }
 
-await browser.close(); site.close();
+await browser.close();
+site.close();
 writeFileSync(`${out}result.txt`, `${passed} passed, ${failed} failed\n`);
 console.log(`${passed} passed, ${failed} failed`);
 process.exitCode = failed ? 1 : 0;

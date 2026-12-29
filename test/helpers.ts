@@ -7,4 +7,5 @@ export function normals(seed: number): () => number {
 }
 export type Row = (string | number)[];
 /** Joins rows into a file, quoting any cell that holds the delimiter. */
-export const file = (rows: Row[], delimiter = ","): string => rows.map((r) => r.map((c) => (String(c).includes(delimiter) ? `"${c}"` : c)).join(delimiter)).join("\n");
+export const file = (rows: Row[], delimiter = ","): string =>
+  rows.map((r) => r.map((c) => (String(c).includes(delimiter) ? `"${c}"` : c)).join(delimiter)).join("\n");

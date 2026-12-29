@@ -2,7 +2,23 @@
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { analyze, answered, columnValues, detectMapping, EVERYONE_ELSE, guessOutcome, InputError, isOpen, parseCsv, readOutcome, shareFacts, shareSvg, toMarkdown, type Mapping, type Table } from "../core/index.js";
+import {
+  analyze,
+  answered,
+  columnValues,
+  detectMapping,
+  EVERYONE_ELSE,
+  guessOutcome,
+  InputError,
+  isOpen,
+  parseCsv,
+  readOutcome,
+  shareFacts,
+  shareSvg,
+  toMarkdown,
+  type Mapping,
+  type Table,
+} from "../core/index.js";
 import { PullError, pullHubSpot } from "./hubspot.js";
 import { COLOR, PLAIN, render } from "./terminal.js";
 
@@ -39,88 +55,200 @@ const HELP = `
   Exit codes: 0 fine, 1 problem with the input, 2 below --fail-under, 3 no verdict possible.
 `;
 
-const list = (s: string) => s.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+const list = (s: string) =>
+  s
+    .split(",")
+    .map((x) => x.trim().toLowerCase())
+    .filter(Boolean);
 class UsageError extends Error {}
 
 function column(t: Table, name: string): number {
   const i = t.headers.findIndex((h) => h.toLowerCase() === name.trim().toLowerCase());
-  if (i < 0) throw new UsageError(`There is no column called "${name}". Columns in this file: ${t.headers.join(", ")}.`);
+  if (i < 0)
+    throw new UsageError(
+      `There is no column called "${name}". Columns in this file: ${t.headers.join(", ")}.`,
+    );
   return i;
 }
 
 /** The core asks for a choice in words that suit the web page too. This says how to make it here. */
 function flagFor(message: string): string {
   const m = /^No (score|outcome) column|marked as a (win|loss)/.exec(message);
-  return !m ? "" : m[1] ? ` Name it with --${m[1]} "column name".` : ` Name them with ${m[2] === "win" ? '--won "first value,second value".' : '--lost "first value,second value", and add --lost-column "column name" if they are in another column.'}`;
+  return !m
+    ? ""
+    : m[1]
+      ? ` Name it with --${m[1]} "column name".`
+      : ` Name them with ${m[2] === "win" ? '--won "first value,second value".' : '--lost "first value,second value", and add --lost-column "column name" if they are in another column.'}`;
 }
 
 /** What --won, --lost and --lost-column say about who was won and who was lost. */
 function countAs(t: Table, now: Mapping, won?: string, lost?: string, lostColumn?: string): Partial<Mapping> {
   if (!won && !lost && !lostColumn) return {};
-  const said = { won: won ? list(won) : now.won, rivals: [], weak: false, sure: Boolean(lost ?? lostColumn), ...(won ? { filledMeansWon: false } : {}) };
-  const ask = (c: number, values: string[], more = "") => new UsageError(`Say which values in "${t.headers[c]}" mean lost, with --lost. Values it holds: ${values.slice(0, 12).join(", ")}.${more}`);
+  const said = {
+    won: won ? list(won) : now.won,
+    rivals: [],
+    weak: false,
+    sure: Boolean(lost ?? lostColumn),
+    ...(won ? { filledMeansWon: false } : {}),
+  };
+  const ask = (c: number, values: string[], more = "") =>
+    new UsageError(
+      `Say which values in "${t.headers[c]}" mean lost, with --lost. Values it holds: ${values.slice(0, 12).join(", ")}.${more}`,
+    );
   if (lostColumn === "none") return { ...said, lostColumn: EVERYONE_ELSE };
-  const holds = new Set(now.outcome < 0 ? [] : columnValues(t, now.outcome).map((x) => x.trim().toLowerCase()));
+  const holds = new Set(
+    now.outcome < 0 ? [] : columnValues(t, now.outcome).map((x) => x.trim().toLowerCase()),
+  );
   // "--lost unqualified" means the status column when the outcome itself does not hold that value.
-  const elsewhere = lostColumn ? column(t, lostColumn) : lost && list(lost).some((x) => holds.has(x)) ? -1 : now.lostColumn ?? -1;
+  const elsewhere = lostColumn
+    ? column(t, lostColumn)
+    : lost && list(lost).some((x) => holds.has(x))
+      ? -1
+      : (now.lostColumn ?? -1);
   if (elsewhere >= 0) {
-    const g = guessOutcome(columnValues(t, elsewhere)), values = lost ? list(lost) : g.lost;
+    const g = guessOutcome(columnValues(t, elsewhere)),
+      values = lost ? list(lost) : g.lost;
     if (!values.length) throw ask(elsewhere, g.unknown);
     return { ...said, lostColumn: elsewhere, lost: values };
   }
   const g = guessOutcome(now.outcome < 0 ? [] : columnValues(t, now.outcome));
   // Only values that clearly mean lost, or the single other value there is. An open stage is not a loss.
-  const rest = g.unknown.filter((x) => !said.won.includes(x)), clear = g.lost.length ? g.lost : rest.length === 1 && !isOpen(rest[0]!) ? rest : [];
+  const rest = g.unknown.filter((x) => !said.won.includes(x)),
+    clear = g.lost.length ? g.lost : rest.length === 1 && !isOpen(rest[0]!) ? rest : [];
   const values = lost ? list(lost) : clear.filter((x) => !said.won.includes(x));
-  if (now.outcome >= 0 && !values.length) throw ask(now.outcome, [...g.won, ...rest], " If lost leads are marked in another column, name it with --lost-column.");
+  if (now.outcome >= 0 && !values.length)
+    throw ask(
+      now.outcome,
+      [...g.won, ...rest],
+      " If lost leads are marked in another column, name it with --lost-column.",
+    );
   return { ...said, filledMeansWon: false, lostColumn: -1, lost: values };
 }
 
-export interface Io { out(s: string): void; err(s: string): void; env: Record<string, string | undefined>; color: boolean; fetch?: typeof fetch }
+export interface Io {
+  out(s: string): void;
+  err(s: string): void;
+  env: Record<string, string | undefined>;
+  color: boolean;
+  fetch?: typeof fetch;
+}
 
 export async function run(argv: string[], io: Io): Promise<number> {
   try {
     const { values: v, positionals: pos } = parseArgs({
-      args: argv, allowPositionals: true, options: {
-        help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" }, json: { type: "boolean" },
-        score: { type: "string" }, outcome: { type: "string" }, won: { type: "string" }, lost: { type: "string" }, "lost-column": { type: "string" }, created: { type: "string" }, closed: { type: "string" }, segment: { type: "string" },
-        md: { type: "string" }, card: { type: "string" }, "fail-under": { type: "string" }, seed: { type: "string" },
-        "score-property": { type: "string" }, "outcome-property": { type: "string" }, "lost-property": { type: "string" }, days: { type: "string" }, include: { type: "string" }, "created-after": { type: "string" }, out: { type: "string" }, "base-url": { type: "string" },
+      args: argv,
+      allowPositionals: true,
+      options: {
+        help: { type: "boolean", short: "h" },
+        version: { type: "boolean", short: "v" },
+        json: { type: "boolean" },
+        score: { type: "string" },
+        outcome: { type: "string" },
+        won: { type: "string" },
+        lost: { type: "string" },
+        "lost-column": { type: "string" },
+        created: { type: "string" },
+        closed: { type: "string" },
+        segment: { type: "string" },
+        md: { type: "string" },
+        card: { type: "string" },
+        "fail-under": { type: "string" },
+        seed: { type: "string" },
+        "score-property": { type: "string" },
+        "outcome-property": { type: "string" },
+        "lost-property": { type: "string" },
+        days: { type: "string" },
+        include: { type: "string" },
+        "created-after": { type: "string" },
+        out: { type: "string" },
+        "base-url": { type: "string" },
       },
     });
-    if (v.version) { io.out((JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string }).version); return 0; }
-    if (v.help || pos.length === 0) { io.out(HELP); return v.help ? 0 : 1; }
+    if (v.version) {
+      io.out(
+        (
+          JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as {
+            version: string;
+          }
+        ).version,
+      );
+      return 0;
+    }
+    if (v.help || pos.length === 0) {
+      io.out(HELP);
+      return v.help ? 0 : 1;
+    }
 
     if (pos[0] === "pull") {
       if (pos[1] !== "hubspot") throw new UsageError("Only HubSpot is supported: beatsrandom pull hubspot");
       const token = io.env.HUBSPOT_TOKEN;
-      if (!token) throw new UsageError("Set HUBSPOT_TOKEN to a private app token with crm.objects.contacts.read.");
-      if (!v["score-property"]) throw new UsageError("Say which property holds the score: --score-property <name>. Its internal name is in HubSpot under Settings, Properties.");
-      if (!v.lost) throw new UsageError("Say which values mean lost, for example: --lost-property hs_lead_status --lost unqualified. Contacts that are neither won nor lost are marked open, not lost.");
+      if (!token)
+        throw new UsageError("Set HUBSPOT_TOKEN to a private app token with crm.objects.contacts.read.");
+      if (!v["score-property"])
+        throw new UsageError(
+          "Say which property holds the score: --score-property <name>. Its internal name is in HubSpot under Settings, Properties.",
+        );
+      if (!v.lost)
+        throw new UsageError(
+          "Say which values mean lost, for example: --lost-property hs_lead_status --lost unqualified. Contacts that are neither won nor lost are marked open, not lost.",
+        );
       const days = Number(v.days ?? 1);
       if (!(days >= 0)) throw new UsageError("--days must be zero or more.");
       const createdAfter = v["created-after"] ? Date.parse(v["created-after"]) : undefined;
-      if (Number.isNaN(createdAfter)) throw new UsageError("--created-after must be a date such as 2026-01-31.");
+      if (Number.isNaN(createdAfter))
+        throw new UsageError("--created-after must be a date such as 2026-01-31.");
       const r = await pullHubSpot({
-        token, scoreProperty: v["score-property"], outcomeProperty: v["outcome-property"] ?? "lifecyclestage", won: v.won ? list(v.won) : ["customer"], lost: list(v.lost), days,
+        token,
+        scoreProperty: v["score-property"],
+        outcomeProperty: v["outcome-property"] ?? "lifecyclestage",
+        won: v.won ? list(v.won) : ["customer"],
+        lost: list(v.lost),
+        days,
         ...(v["lost-property"] ? { lostProperty: v["lost-property"] } : {}),
-        ...(v.include ? { include: v.include.split(",").map((x) => x.trim()).filter(Boolean) } : {}), ...(createdAfter !== undefined ? { createdAfter } : {}),
-        ...(v["base-url"] ? { baseUrl: v["base-url"] } : {}), ...(io.fetch ? { fetch: io.fetch } : {}),
-        onProgress: (n) => { if (n % 1000 === 0) io.err(`  ${n.toLocaleString("en-US")} contacts read`); },
+        ...(v.include
+          ? {
+              include: v.include
+                .split(",")
+                .map((x) => x.trim())
+                .filter(Boolean),
+            }
+          : {}),
+        ...(createdAfter !== undefined ? { createdAfter } : {}),
+        ...(v["base-url"] ? { baseUrl: v["base-url"] } : {}),
+        ...(io.fetch ? { fetch: io.fetch } : {}),
+        onProgress: (n) => {
+          if (n % 1000 === 0) io.err(`  ${n.toLocaleString("en-US")} contacts read`);
+        },
       });
       const d = r.dropped;
-      io.err(`  ${r.kept.toLocaleString("en-US")} contacts kept, ${r.open.toLocaleString("en-US")} of them still open. Left out: ${d.tooNew} created less than ${days} days ago, ${d.decidedAlready} won or lost before that day, ${d.historyCut} whose history no longer reaches back that far, ${d.merged} made by merging contacts, ${d.noCreateDate} with no creation date, ${d.notReturned} that HubSpot listed but did not send.`);
-      for (const u of r.unknown) io.err(`  ${u.property}: the value on that day is gone for ${u.contacts.toLocaleString("en-US")} contacts, so ${u.leftOut ? "the column was left out" : "those cells are blank"}.`);
-      if (v.out) { writeFileSync(v.out, r.csv); io.err(`  Saved to ${v.out}. Next: beatsrandom ${v.out}`); } else io.out(r.csv.trimEnd());
+      io.err(
+        `  ${r.kept.toLocaleString("en-US")} contacts kept, ${r.open.toLocaleString("en-US")} of them still open. Left out: ${d.tooNew} created less than ${days} days ago, ${d.decidedAlready} won or lost before that day, ${d.historyCut} whose history no longer reaches back that far, ${d.merged} made by merging contacts, ${d.noCreateDate} with no creation date, ${d.notReturned} that HubSpot listed but did not send.`,
+      );
+      for (const u of r.unknown)
+        io.err(
+          `  ${u.property}: the value on that day is gone for ${u.contacts.toLocaleString("en-US")} contacts, so ${u.leftOut ? "the column was left out" : "those cells are blank"}.`,
+        );
+      if (v.out) {
+        writeFileSync(v.out, r.csv);
+        io.err(`  Saved to ${v.out}. Next: beatsrandom ${v.out}`);
+      } else io.out(r.csv.trimEnd());
       return 0;
     }
 
     const isDemo = pos[0] === "demo";
     const names = ["working", "coin-flip", "backwards", "leaky"];
     if (isDemo && pos[1] && !names.includes(pos[1])) throw new UsageError(`Demos: ${names.join(", ")}.`);
-    const file = isDemo ? new URL(`../../demo/${pos[1] ?? "coin-flip"}-score.csv`, import.meta.url) : pos[0] === "-" ? 0 : pos[0]!;
+    const file = isDemo
+      ? new URL(`../../demo/${pos[1] ?? "coin-flip"}-score.csv`, import.meta.url)
+      : pos[0] === "-"
+        ? 0
+        : pos[0]!;
     let text: string;
-    try { text = readFileSync(file, "utf8"); } catch { throw new UsageError(`Could not read ${String(file)}. Check the path.`); }
+    try {
+      text = readFileSync(file, "utf8");
+    } catch {
+      throw new UsageError(`Could not read ${String(file)}. Check the path.`);
+    }
     const table = parseCsv(text);
     const found = detectMapping(table);
     const m: Partial<Mapping> = {};
@@ -150,19 +278,35 @@ export async function run(argv: string[], io: Io): Promise<number> {
     if (v.md) writeFileSync(v.md, toMarkdown(report));
     if (v.card) {
       const f = shareFacts(report);
-      if (f) writeFileSync(v.card, shareSvg(f, { invented: isDemo })); else io.err("  No card was saved, because there is no verdict to share.");
+      if (f) writeFileSync(v.card, shareSvg(f, { invented: isDemo }));
+      else io.err("  No card was saved, because there is no verdict to share.");
     }
     if (v.json) io.out(JSON.stringify(report, null, 2));
     else {
       if (isDemo) io.out("\n  Invented leads, for demonstration only.");
       io.out(render(report, io.color ? COLOR : PLAIN));
-      io.out(report.verdict.title === "Which leads were lost?" ? '  Name the values with --lost "a,b", and their column with --lost-column if it is not the outcome.\n  "--lost-column none" counts everyone else as lost.\n' : report.verdict.title.startsWith("Which column") ? "  Name the right columns with --score and --outcome, even if they are the ones above.\n" : "  Change these with --score, --outcome, --created and --closed.\n");
+      io.out(
+        report.verdict.title === "Which leads were lost?"
+          ? '  Name the values with --lost "a,b", and their column with --lost-column if it is not the outcome.\n  "--lost-column none" counts everyone else as lost.\n'
+          : report.verdict.title.startsWith("Which column")
+            ? "  Name the right columns with --score and --outcome, even if they are the ones above.\n"
+            : "  Change these with --score, --outcome, --created and --closed.\n",
+      );
     }
     if (!answered(report)) return 3;
-    if (floor !== null && report.result!.auc * 100 < floor) { io.err(`  Below the limit: ${(report.result!.auc * 100).toFixed(1)} in 100, and --fail-under is ${floor}.`); return 2; }
+    if (floor !== null && report.result!.auc * 100 < floor) {
+      io.err(
+        `  Below the limit: ${(report.result!.auc * 100).toFixed(1)} in 100, and --fail-under is ${floor}.`,
+      );
+      return 2;
+    }
     return 0;
   } catch (e) {
-    const known = e instanceof InputError || e instanceof UsageError || e instanceof PullError || (e as { code?: string }).code?.startsWith("ERR_PARSE_ARGS");
+    const known =
+      e instanceof InputError ||
+      e instanceof UsageError ||
+      e instanceof PullError ||
+      (e as { code?: string }).code?.startsWith("ERR_PARSE_ARGS");
     if (!known) throw e;
     io.err(`\n  ${(e as Error).message}${e instanceof InputError ? flagFor(e.message) : ""}\n`);
     return 1;
@@ -172,7 +316,13 @@ export async function run(argv: string[], io: Io): Promise<number> {
 const entry = process.argv[1];
 if (entry && realpathSync(entry) === fileURLToPath(import.meta.url)) {
   process.exitCode = await run(process.argv.slice(2), {
-    out: (s) => { process.stdout.write(s + "\n"); }, err: (s) => { process.stderr.write(s + "\n"); }, env: process.env,
+    out: (s) => {
+      process.stdout.write(s + "\n");
+    },
+    err: (s) => {
+      process.stderr.write(s + "\n");
+    },
+    env: process.env,
     color: Boolean(process.stdout.isTTY) && !process.env.NO_COLOR,
   });
 }

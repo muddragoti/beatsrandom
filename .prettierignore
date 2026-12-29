@@ -1,0 +1,8 @@
+dist
+dist-web
+node_modules
+demo/*.csv
+*.md
+*.html
+test/fixtures
+package-lock.json

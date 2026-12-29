@@ -1,14 +1,14 @@
 import { readFileSync } from "node:fs";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { auc, comparePaired, midranks } from "../src/core/auc.js";
+import { auc, compareIndependent, comparePaired, midranks } from "../src/core/auc.js";
 import { bands, calibration, capacityAt, capacityCurve } from "../src/core/lift.js";
 import { holm, twoSidedP, wilson } from "../src/core/math.js";
 import { MIN_WINS } from "../src/core/verdict.js";
 import { normals } from "./helpers.js";
 
 interface Case { name: string; score: number[]; other: number[]; won: number[]; auc_sklearn: number; se: number; low: number; high: number; difference: number; difference_se: number; p: number }
-const ref = JSON.parse(readFileSync(new URL("./fixtures/reference.json", import.meta.url), "utf8")) as { cases: Case[]; normal: [number, number][]; wilson: [number, number, number, number][] };
+const ref = JSON.parse(readFileSync(new URL("./fixtures/reference.json", import.meta.url), "utf8")) as { cases: Case[]; normal: [number, number][]; wilson: [number, number, number, number][]; independent: { neighbours: number[]; flawless: number } };
 
 describe("against scikit-learn and scipy", () => {
   it.each(ref.cases)("$name: AUC, interval and paired test", (c) => {
@@ -21,6 +21,11 @@ describe("against scikit-learn and scipy", () => {
     expect(p.difference).toBeCloseTo(c.difference, 12);
     expect((p.high - p.low) / 2 / 1.959963984540054).toBeCloseTo(c.difference_se, 12);
     expect(p.pValue).toBeCloseTo(c.p, 10);
+  });
+  it("two separate groups, compared on the logit scale", () => {
+    const r = ref.cases.map((c) => auc(c.score, c.won)), flawless = auc(Array.from({ length: 30 }, (_, i) => i), Array.from({ length: 30 }, (_, i) => (i >= 18 ? 1 : 0)));
+    ref.independent.neighbours.forEach((p, i) => { expect(compareIndependent(r[i]!, r[i + 1]!)).toBeCloseTo(p, 10); expect(compareIndependent(r[i + 1]!, r[i]!)).toBeCloseTo(p, 10); });
+    expect(flawless.auc).toBe(1); expect(compareIndependent(flawless, r[0]!)).toBeCloseTo(ref.independent.flawless, 10);
   });
   it("normal tail", () => { for (const [z, p] of ref.normal) expect(twoSidedP(z) / p).toBeCloseTo(1, 7); });
   it("Wilson interval", () => {

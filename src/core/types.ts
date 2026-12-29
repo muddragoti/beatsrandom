@@ -19,6 +19,8 @@ export interface Mapping {
   lost: string[];
   /** Treat every filled outcome cell as a win and every blank one as a loss. */
   filledMeansWon: boolean;
+  /** Another column that could be the outcome too. Leave it out, or use -1, once a person has chosen. */
+  rival?: number;
 }
 
 export interface Interval { low: number; high: number }
@@ -31,7 +33,7 @@ export interface AucResult extends Interval {
 }
 
 export type VerdictKind =
-  | "not-enough-data" | "backwards" | "no-better" | "cannot-tell" | "barely" | "useful" | "strong" | "too-good";
+  | "not-enough-data" | "unclear" | "too-bad" | "backwards" | "no-better" | "cannot-tell" | "barely" | "useful" | "strong" | "too-good";
 
 export interface Verdict { kind: VerdictKind; title: string; detail: string }
 
@@ -70,6 +72,9 @@ export interface Rule { column: string; bands: { label: string; points: number }
 export interface Challenger {
   rules: Rule[];
   split: "time" | "random";
+  /** Leads kept out of this test: no created date, or too new to judge. */
+  undated: number;
+  tooNew: number;
   trainLeads: number;
   testLeads: number;
   testWins: number;
@@ -85,6 +90,7 @@ export interface Challenger {
 
 export interface Cohort { label: string; leads: number; wins: number; result: AucResult | null; immature: boolean }
 
+/** `adjustedP` is null when the group, or everyone else, had too few results to compare. */
 export interface Segment { name: string; leads: number; wins: number; result: AucResult | null; adjustedP: number | null; flagged: boolean }
 
 export interface CalibrationBin { predicted: number; observed: number; leads: number; low: number; high: number }
@@ -92,8 +98,13 @@ export interface CalibrationBin { predicted: number; observed: number; leads: nu
 export interface Maturity {
   medianDays: number;
   p90Days: number;
+  /** Leads younger than `p90Days`. Many of the wins among them have not happened yet. */
   immatureLeads: number;
+  /** True when there were so many of them that the whole report leaves them out. */
+  setAside: boolean;
+  /** The result without them, and with them. */
   matured: AucResult | null;
+  everyone: AucResult | null;
 }
 
 export interface Report {
@@ -105,6 +116,7 @@ export interface Report {
   excluded: { reason: string; count: number }[];
   scoreKind: ScoreKind;
   distinctScores: number;
+  /** Null when there is nothing to compare, or when the file could be read in two ways that disagree. */
   result: AucResult | null;
   verdict: Verdict;
   bands: Band[];

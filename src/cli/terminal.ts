@@ -1,4 +1,4 @@
-import { capacityAt, challengerText, picks, type Report } from "../core/index.js";
+import { answered, capacityAt, challengerText, picks, segmentText, settledText, span, splitText, type Report } from "../core/index.js";
 
 export interface Paint { score(s: string): string; coin(s: string): string; bold(s: string): string; dim(s: string): string }
 const wrap = (code: string) => (s: string) => `\u001b[${code}m${s}\u001b[0m`;
@@ -19,11 +19,11 @@ function fold(text: string, indent = 2, width = 78): string {
 
 export function render(r: Report, p: Paint): string {
   const o: string[] = ["", `  ${p.bold(r.verdict.title)}`, fold(r.verdict.detail), ""];
-  if (r.result && r.verdict.kind !== "not-enough-data") {
+  if (r.result && answered(r)) {
     const n = picks(r.result.auc);
     for (let row = 0; row < 10; row++) {
       const cells = Array.from({ length: 10 }, (_, i) => (row * 10 + i < n ? p.score("●") : p.dim("○"))).join(" ");
-      const note = ["", `Your score   ${p.bold(p.score(String(n)))} in 100`, `A coin       ${p.coin("50")} in 100`, `Likely range ${picks(r.result.low)} to ${picks(r.result.high)}`, "", "", "", "", "", ""][row]!;
+      const note = ["", `Your score   ${p.bold(p.score(String(n)))} in 100`, `A coin       ${p.coin("50")} in 100`, `Likely range ${span(r.result.low, r.result.high)}`, "", "", "", "", "", ""][row]!;
       o.push(`  ${cells}   ${note}`.trimEnd());
       if (row === 4) o.push(`  ${p.coin("- - - - - - - - - -")}   ${p.dim("a coin stops here")}`);
     }
@@ -42,10 +42,13 @@ export function render(r: Report, p: Paint): string {
   if (r.challenger) {
     const c = r.challenger;
     o.push("", `  ${p.bold("A simple points table, tested on leads it never saw")}`,
-      fold(`Your score ${picks(c.score.auc)}, points table ${picks(c.challenger.auc)}. ${challengerText(r)} It uses ${c.rules.map((x) => x.column).join(", ")}.`));
+      fold(`Your score ${picks(c.score.auc)}, points table ${picks(c.challenger.auc)}. ${challengerText(r)} It uses ${c.rules.map((x) => x.column).join(", ")}.`), p.dim(fold(splitText(c))));
   }
-  if (r.maturity && r.maturity.immatureLeads > 0) o.push("", fold(`${int(r.maturity.immatureLeads)} leads are younger than the ${int(r.maturity.p90Days)} days most wins need. Their results are not settled yet.`));
+  if (r.segments.some((s) => s.flagged)) o.push("", fold(segmentText(r)));
+  const young = settledText(r);
+  if (young) o.push("", fold(young));
   for (const w of r.warnings) o.push("", fold(`Note: ${w}`));
-  o.push("", p.dim(fold("Was this score read on the day each lead arrived, or today? A score that keeps rising after a sale always looks good.")), "");
+  if (answered(r)) o.push("", p.dim(fold("Was this score read on the day each lead arrived, or today? A score that keeps rising after a sale always looks good.")));
+  o.push("");
   return o.join("\n");
 }

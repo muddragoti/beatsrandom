@@ -3,24 +3,59 @@ import type { ScoreKind } from "./types.js";
 const BLANKS = new Set(["", "-", "--", "n/a", "na", "null", "none", "nan", "undefined", "(blank)", "(no value)", "#n/a"]);
 export const isBlank = (s: string): boolean => BLANKS.has(s.trim().toLowerCase());
 
-/** Reads "1,234.5", "1.234,5", "45%", "$1,200" and plain numbers. NaN when it is not a number. */
-export function parseNumber(raw: string, decimalComma = false): number {
-  let s = raw.trim().replace(/^[$€£₹]\s?/, "").replace(/\s?%$/, "").replace(/[\u00a0 ]/g, "");
-  if (s === "") return NaN;
-  if (decimalComma) {
-    if (!/^[-+]?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/.test(s) && !/^[-+]?\d*\.?\d+(e[-+]?\d+)?$/i.test(s)) return NaN;
-    if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
-  } else {
-    if (!/^[-+]?((\d{1,3}(,\d{3})+|\d+)(\.\d*)?|\.\d+)(e[-+]?\d+)?$/i.test(s)) return NaN;
-    s = s.replace(/,/g, "");
-  }
-  return Number(s);
+type Mark = "," | ".";
+interface Written { sign: string; body: string; power: string; /** The mark before the decimals, if the value itself settles it. */ decimal: Mark | null; /** "1,234" or "1.234": thousands or decimals? */ unclear: Mark | null }
+
+function written(raw: string): Written | null {
+  const s = raw.trim().replace(/^[$€£₹]\s?/, "").replace(/\s?%$/, "").replace(/[\u00a0 ]/g, "");
+  const m = /^([-+]?)([\d.,]*\d[\d.,]*)(e[-+]?\d+)?$/i.exec(s);
+  if (!m) return null;
+  const body = m[2]!, out = { sign: m[1]!, body, power: m[3] ?? "", decimal: null, unclear: null };
+  const commas = body.split(",").length - 1, dots = body.split(".").length - 1;
+  if (commas && dots) return { ...out, decimal: body.lastIndexOf(",") > body.lastIndexOf(".") ? "," : "." };
+  if (commas + dots === 0) return out;
+  const mark: Mark = commas ? "," : ".";
+  if (commas + dots > 1) return { ...out, decimal: mark === "," ? "." : "," };
+  if (/^[1-9]\d{0,2}[.,]\d{3}$/.test(body) && !raw.trim().endsWith("%")) return { ...out, unclear: mark };
+  return { ...out, decimal: mark };
 }
 
-/** True when a column uses a comma as its decimal mark. */
-export function usesDecimalComma(values: string[], delimiter: string): boolean {
-  if (delimiter === ",") return values.some((v) => /^\s*[-+]?\d+,(\d{1,2}|\d{4,})\s*%?\s*$/.test(v));
-  return values.some((v) => /^\s*[-+]?[\d.]*\d,\d+\s*%?\s*$/.test(v));
+/**
+ * Reads "1,234.5", "1.234,5", "45%", "$1,200" and plain numbers. `decimalComma` settles "1,234" and "1.234", which could be
+ * either. NaN when it is not a number.
+ */
+export function parseNumber(raw: string, decimalComma = false): number {
+  const w = written(raw);
+  if (!w) return NaN;
+  const decimal = w.decimal ?? (decimalComma ? "," : "."), [whole = "", part = "", ...more] = w.body.split(decimal);
+  const plain = /^\d*$/.test(whole) ? whole : /^\d{1,3}([.,]\d{3})+$/.test(whole) ? whole.replace(/[.,]/g, "") : "x";
+  return more.length === 0 && /^\d*$/.test(part) ? Number(`${w.sign}${plain}.${part || "0"}${w.power}`) : NaN;
+}
+
+export interface NumberFormat { decimalComma: boolean; /** The other reading is possible too. */ unsure: boolean }
+
+/**
+ * Decides how to read values such as "1,234" from the rest of the column. A clear "12,5" or "1.234,5" beside it settles it.
+ * So do whole numbers from 100 to 999 with none of 1,000 or more left unmarked: then the mark is for thousands.
+ */
+export function numberFormat(values: string[], delimiter = ","): NumberFormat {
+  let comma = 0, dot = 0, commaUnclear = 0, dotUnclear = 0, plain = -1;
+  for (const v of values) {
+    const w = written(v);
+    if (!w) continue;
+    if (w.decimal === ",") comma++; else if (w.decimal === ".") dot++;
+    else if (w.unclear === ",") commaUnclear++; else if (w.unclear === ".") dotUnclear++;
+    else plain = Math.max(plain, Number(w.body));
+  }
+  const thousands = plain >= 100 && plain < 1000;
+  if (commaUnclear + dotUnclear === 0) return { decimalComma: comma > dot, unsure: false };
+  if (comma && dot) return { decimalComma: comma > dot, unsure: true };
+  // One "12,5" among hundreds of "1,234" is more likely a slip than the rule.
+  if (comma) return commaUnclear > 19 * comma ? { decimalComma: false, unsure: true } : { decimalComma: true, unsure: false };
+  if (dot) return dotUnclear > 19 * dot ? { decimalComma: true, unsure: true } : { decimalComma: false, unsure: false };
+  if (commaUnclear && dotUnclear) return { decimalComma: false, unsure: true };
+  if (commaUnclear) return { decimalComma: false, unsure: plain >= 0 && !thousands };
+  return { decimalComma: thousands, unsure: plain >= 0 && !(thousands && delimiter !== ",") };
 }
 
 const WORDS: Record<string, number> = {
@@ -39,13 +74,17 @@ export function parseGrade(raw: string): number {
   return letter * 10 + (3 - Number(mod));
 }
 
-export interface ScoreColumn { values: Float64Array; kind: ScoreKind; unreadable: number; blank: number }
+export interface ScoreColumn {
+  values: Float64Array; kind: ScoreKind;
+  /** The second way to read the same numbers, when the column does not settle which is right. */
+  other: Float64Array | null;
+}
 
 export function readScores(raw: string[], delimiter = ","): ScoreColumn {
   const filled = raw.filter((v) => !isBlank(v));
-  const comma = usesDecimalComma(filled, delimiter);
+  const format = numberFormat(filled, delimiter);
   const readers: [ScoreKind, (s: string) => number][] = [
-    ["number", (s) => parseNumber(s, comma)],
+    ["number", (s) => parseNumber(s, format.decimalComma)],
     ["grade", parseGrade],
     ["word", (s) => WORDS[s.trim().toLowerCase()] ?? NaN],
   ];
@@ -56,16 +95,12 @@ export function readScores(raw: string[], delimiter = ","): ScoreColumn {
     for (const v of filled) if (!Number.isNaN(r[1](v))) hits++;
     if (hits > bestHits) { bestHits = hits; best = r; }
   }
-  const values = new Float64Array(raw.length).fill(NaN);
-  let blank = 0;
-  let unreadable = 0;
-  raw.forEach((v, i) => {
-    if (isBlank(v)) { blank++; return; }
-    const n = best[1](v);
-    if (Number.isFinite(n)) values[i] = n; else unreadable++;
-  });
+  const readAll = (f: (s: string) => number) => Float64Array.from(raw, (v) => { const n = isBlank(v) ? NaN : f(v); return Number.isFinite(n) ? n : NaN; });
   const percent = best[0] === "number" && filled.length > 0 && filled.filter((v) => v.trim().endsWith("%")).length > filled.length / 2;
-  return { values, kind: percent ? "percent" : best[0], unreadable, blank };
+  return {
+    values: readAll(best[1]), kind: percent ? "percent" : best[0],
+    other: best[0] === "number" && format.unsure ? readAll((s) => parseNumber(s, !format.decimalComma)) : null,
+  };
 }
 
 const DAY = 86_400_000;
@@ -106,8 +141,8 @@ export function parseDate(raw: string, dayFirst = false): number {
 
 export interface DateColumn { values: Float64Array; ambiguous: boolean; dayFirst: boolean; readable: number }
 
-/** Reads a date column, deciding day-first or month-first from the values themselves. */
-export function readDates(raw: string[]): DateColumn {
+/** Reads a date column, deciding day-first or month-first from the values themselves, or from `hint` when they do not say. */
+export function readDates(raw: string[], hint = false): DateColumn {
   let dayFirst = false;
   let monthFirst = false;
   let slashed = false;
@@ -118,14 +153,21 @@ export function readDates(raw: string[]): DateColumn {
     if (+m[1]! > 12) dayFirst = true;
     if (+m[2]! > 12) monthFirst = true;
   }
+  const ambiguous = slashed && dayFirst === monthFirst, first = ambiguous ? hint : dayFirst;
   const values = new Float64Array(raw.length).fill(NaN);
   let readable = 0;
   raw.forEach((v, i) => {
     if (isBlank(v)) return;
-    const t = parseDate(v, dayFirst && !monthFirst);
+    const t = parseDate(v, first);
     if (!Number.isNaN(t)) { values[i] = t; readable++; }
   });
-  return { values, ambiguous: slashed && dayFirst === monthFirst, dayFirst: dayFirst && !monthFirst, readable };
+  return { values, ambiguous, dayFirst: first, readable };
+}
+
+/** Share of the filled cells that are dates. */
+export function dateShare(raw: string[]): number {
+  const filled = raw.filter((v) => !isBlank(v));
+  return filled.length === 0 ? 0 : readDates(filled).readable / filled.length;
 }
 
 export { DAY };

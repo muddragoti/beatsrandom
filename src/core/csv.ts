@@ -19,13 +19,21 @@ export function detectDelimiter(text: string): string {
   return best;
 }
 
-/** RFC 4180 parser: quotes, doubled quotes, line breaks inside quotes, LF, CRLF and CR. */
-export function parseRows(text: string, delimiter: string, limit = Infinity): string[][] {
+/**
+ * RFC 4180 parser: quotes, doubled quotes, line breaks inside quotes, LF, CRLF and CR.
+ * With `strict` it stops at a quote that was opened by mistake, which would otherwise swallow the rows after it.
+ */
+export function parseRows(text: string, delimiter: string, limit = Infinity, strict = false): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
   let quoted = false;
+  let opened = 0;
   let i = 0;
+  const stray = () => {
+    const line = text.slice(0, opened).split(/\r\n|\n|\r/).length;
+    return new InputError(`A quote mark (") on line ${line} is never closed, so the rows after it cannot be read. Remove that mark and try again.`);
+  };
   const end = () => {
     row.push(cell);
     cell = "";
@@ -37,7 +45,10 @@ export function parseRows(text: string, delimiter: string, limit = Infinity): st
     if (quoted) {
       if (c === '"') {
         if (text[i + 1] === '"') { cell += '"'; i += 2; continue; }
-        quoted = false; i++; continue;
+        quoted = false; i++;
+        const after = text[i];
+        if (strict && after !== undefined && after !== delimiter && !/\s/.test(after) && /[\r\n]/.test(cell)) throw stray();
+        continue;
       }
       const next = text.indexOf('"', i);
       const stop = next === -1 ? text.length : next;
@@ -45,12 +56,13 @@ export function parseRows(text: string, delimiter: string, limit = Infinity): st
       i = stop;
       continue;
     }
-    if (c === '"' && cell.trim() === "") { cell = ""; quoted = true; i++; continue; }
+    if (c === '"' && cell.trim() === "") { cell = ""; quoted = true; opened = i++; continue; }
     if (c === delimiter) { row.push(cell); cell = ""; i++; continue; }
     if (c === "\n" || c === "\r") { end(); i += c === "\r" && text[i + 1] === "\n" ? 2 : 1; continue; }
     cell += c;
     i++;
   }
+  if (strict && quoted) throw stray();
   if (rows.length < limit && (cell !== "" || row.length > 0)) end();
   return rows;
 }
@@ -64,7 +76,7 @@ export function parseCsv(input: string): Table {
   const sep = /^sep=(.)\r?\n/i.exec(text);
   if (sep) text = text.slice(sep[0].length);
   const delimiter = sep?.[1] ?? detectDelimiter(text);
-  const all = parseRows(text, delimiter);
+  const all = parseRows(text, delimiter, Infinity, true);
   const head = all[0];
   if (!head || head.length < 2) throw new InputError("Only one column was found. The file needs at least a score column and an outcome column.");
   if (all.length < 2) throw new InputError("The file has column names but no rows under them.");

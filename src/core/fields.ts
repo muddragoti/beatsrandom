@@ -1,22 +1,23 @@
-import { isBlank, parseDate, parseNumber } from "./values.js";
+import { dateShare, isBlank, numberFormat, parseNumber } from "./values.js";
 import { quantile } from "./math.js";
 
 export interface Field { name: string; raw: string[]; kind: "number" | "category" | "date" | "identifier"; numbers: Float64Array | null }
 
-const ID_NAME = /(^|[ _])(id|uuid|guid|email|e-mail|phone|mobile|url|website|domain|name|first name|last name|company|address|notes?|description)$/i;
+export const ID_NAME = /(^|[ _])(id|uuid|guid|email|e-mail|phone|mobile|url|website|domain|name|first name|last name|company|address|notes?|description)$/i;
 
-export function readField(name: string, raw: string[]): Field {
+export function readField(name: string, raw: string[], delimiter = ","): Field {
   const filled: string[] = [];
   for (const v of raw) if (!isBlank(v)) filled.push(v);
   const sample = filled.length > 3000 ? filled.filter((_, i) => i % Math.ceil(filled.length / 3000) === 0) : filled;
   const label = name.replace(/([a-z])([A-Z])/g, "$1 $2");
   if (sample.length === 0) return { name, raw, kind: "category", numbers: null };
   const ok = (f: (v: string) => boolean) => sample.filter(f).length / sample.length;
-  if (ok((v) => !Number.isNaN(parseDate(v))) > 0.9) return { name, raw, kind: "date", numbers: null };
+  if (dateShare(sample) > 0.9) return { name, raw, kind: "date", numbers: null };
   const unique = new Set(sample.map((v) => v.trim().toLowerCase())).size;
-  if (ok((v) => !Number.isNaN(parseNumber(v))) > 0.9) {
+  const { decimalComma } = numberFormat(sample, delimiter);
+  if (ok((v) => !Number.isNaN(parseNumber(v, decimalComma))) > 0.9) {
     if (ID_NAME.test(label)) return { name, raw, kind: "identifier", numbers: null };
-    if (unique > 6) return { name, raw, kind: "number", numbers: Float64Array.from(raw, (v) => (isBlank(v) ? NaN : parseNumber(v))) };
+    if (unique > 6) return { name, raw, kind: "number", numbers: Float64Array.from(raw, (v) => (isBlank(v) ? NaN : parseNumber(v, decimalComma))) };
     return { name, raw, kind: "category", numbers: null };
   }
   if (unique > 100 || (unique > 20 && unique / sample.length > 0.5) || (ID_NAME.test(label) && unique > 30)) return { name, raw, kind: "identifier", numbers: null };
@@ -63,7 +64,8 @@ export function fitBins(f: Field, train: ArrayLike<number>, parts = 5): Binner {
     const c = counts.get(k);
     if (c) c.n++; else counts.set(k, { n: 1, label: f.raw[train[i]!]!.trim() });
   }
-  const min = Math.max(20, train.length * 0.01);
+  // A level needs enough leads behind it: 20, fewer in a small file, 1% in a large one.
+  const min = Math.max(Math.min(20, Math.max(5, train.length * 0.1)), train.length * 0.01);
   const kept = [...counts].filter(([, c]) => c.n >= min).sort((a, b) => b[1].n - a[1].n).slice(0, 12);
   const index = new Map(kept.map(([k], i) => [k, i]));
   const labels = [...kept.map(([, c]) => c.label), "anything else", "blank"];

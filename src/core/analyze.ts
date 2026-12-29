@@ -1,9 +1,9 @@
-import type { AucResult, CalibrationBin, Cohort, Mapping, Maturity, Report, Segment, Table } from "./types.js";
+import type { AucResult, CalibrationBin, Cohort, Mapping, Maturity, Report, Segment, Table, Verdict } from "./types.js";
 import { auc, compareIndependent } from "./auc.js";
 import { challenge } from "./challenger.js";
-import { columnValues, detectMapping } from "./columns.js";
+import { columnValues, detectMapping, guessOutcome, OPEN } from "./columns.js";
 import { InputError } from "./csv.js";
-import { readField } from "./fields.js";
+import { ID_NAME, readField } from "./fields.js";
 import { findLeaks } from "./leaks.js";
 import { bands, calibration, capacityCurve } from "./lift.js";
 import { holm, quantile } from "./math.js";
@@ -13,89 +13,194 @@ import { MIN_LOSSES, MIN_WINS, verdict } from "./verdict.js";
 export interface Options { mapping?: Partial<Mapping>; seed?: number; resamples?: number }
 
 const SMALL = 10;
+/** Above this share of leads too new to judge, the whole report leaves them out. A judgement call. */
+const MANY_TOO_NEW = 0.1;
 const NOT_PREDICTORS = /(^|[ _])(owner|rep|assigned|assignee)([ _]|$)/i;
+const count = (n: number) => n.toLocaleString("en-US");
 
-export function analyze(table: Table, options: Options = {}): Report {
-  const map: Mapping = { ...detectMapping(table), ...options.mapping };
-  const list = table.headers.join(", ");
-  if (map.score < 0) throw new InputError(`No score column was found. Columns in this file: ${list}. Choose the one that holds your lead score.`);
-  if (map.outcome < 0) throw new InputError(`No outcome column was found. Columns in this file: ${list}. Choose the one that says whether each lead was won.`);
-  if (map.score === map.outcome) throw new InputError("The score and the outcome cannot be the same column.");
-  if (!map.filledMeansWon && map.won.length === 0) throw new InputError(`Nothing in "${table.headers[map.outcome]}" is marked as a win. Choose which values mean won.`);
-  if (!map.filledMeansWon && map.lost.length === 0) throw new InputError(`Nothing in "${table.headers[map.outcome]}" is marked as a loss. Choose which values mean lost.`);
+/** The leads that go into the answer under one way of reading the file. */
+interface Selection {
+  keep: number[]; score: Float64Array; won: Uint8Array; created: Float64Array | null; closed: Float64Array | null;
+  open: number; noScore: number; noScoreWins: number; badScore: number; tooNew: number;
+  wins: number; losses: number; maturity: Maturity | null; cutoff: number; result: AucResult | null; verdict: Verdict;
+}
+interface Dates { created: Float64Array | null; closed: Float64Array | null }
 
-  const warnings = [...table.warnings];
-  const scoreRaw = columnValues(table, map.score);
-  const scores = readScores(scoreRaw, table.delimiter);
+function select(t: Table, map: Mapping, values: Float64Array, dates: Dates, skip: Set<number>): Selection {
   const wonSet = new Set(map.won.map((v) => v.toLowerCase())), lostSet = new Set(map.lost.map((v) => v.toLowerCase()));
-  const keep: number[] = [], outcome: number[] = [];
-  let open = 0, noScore = 0, badScore = 0;
-  table.rows.forEach((row, i) => {
+  let keep: number[] = [], outcome: number[] = [];
+  let open = 0, noScore = 0, noScoreWins = 0, badScore = 0, tooNew = 0;
+  t.rows.forEach((row, i) => {
+    if (skip.has(i)) return;
     const cell = row[map.outcome] ?? "", blank = isBlank(cell);
     let o: number;
     if (map.filledMeansWon) o = blank ? 0 : 1;
     else { const k = blank ? "" : cell.trim().toLowerCase(); o = wonSet.has(k) ? 1 : lostSet.has(k) ? 0 : -1; }
     if (o < 0) { open++; return; }
-    if (Number.isNaN(scores.values[i]!)) { if (isBlank(scoreRaw[i]!)) noScore++; else badScore++; return; }
+    if (Number.isNaN(values[i]!)) { if (isBlank(row[map.score] ?? "")) { noScore++; noScoreWins += o; } else badScore++; return; }
     keep.push(i); outcome.push(o);
   });
-  const excluded = [
-    { reason: "still open, or an outcome you did not count", count: open },
-    { reason: "no score", count: noScore },
-    { reason: "score could not be read", count: badScore },
-  ].filter((e) => e.count > 0);
-  if (noScore > table.rows.length * 0.1) {
-    let w = 0, t = 0;
-    table.rows.forEach((row, i) => {
-      if (!isBlank(scoreRaw[i]!)) return;
-      const k = (row[map.outcome] ?? "").trim().toLowerCase();
-      if (map.filledMeansWon ? !isBlank(k) : wonSet.has(k)) w++;
-      t++;
+  const age = settling(keep, outcome, dates);
+  const everyone = age ? result(keep, outcome, values) : null;
+  let maturity: Maturity | null = null, cutoff = Infinity;
+  if (age) {
+    cutoff = age.cutoff;
+    const old = keep.map((i, k) => [i, outcome[k]!] as const).filter(([i]) => dates.created![i]! <= cutoff);
+    const setAside = age.young > keep.length * MANY_TOO_NEW;
+    maturity = { medianDays: age.medianDays, p90Days: age.p90Days, immatureLeads: age.young, setAside, matured: result(old.map((x) => x[0]), old.map((x) => x[1]), values, 30), everyone };
+    if (setAside) { tooNew = keep.length - old.length; keep = old.map((x) => x[0]); outcome = old.map((x) => x[1]); }
+  }
+  const pick = (d: Float64Array | null) => { const x = d && Float64Array.from(keep, (i) => d[i]!); return x && x.some((v) => !Number.isNaN(v)) ? x : null; };
+  const wins = outcome.reduce((a, b) => a + b, 0), losses = keep.length - wins, r = result(keep, outcome, values);
+  return {
+    keep, score: Float64Array.from(keep, (i) => values[i]!), won: Uint8Array.from(outcome), created: pick(dates.created), closed: pick(dates.closed),
+    open, noScore, noScoreWins, badScore, tooNew, wins, losses, maturity, cutoff, result: r, verdict: verdict(r, wins, losses),
+  };
+}
+
+function result(rows: number[], outcome: number[], values: Float64Array, min = 1): AucResult | null {
+  const wins = outcome.reduce((a, b) => a + b, 0);
+  return wins >= min && rows.length - wins >= min ? auc(Float64Array.from(rows, (i) => values[i]!), outcome) : null;
+}
+
+/** How long wins take. Leads younger than nine in ten wins needed have not had a fair chance to be won. */
+function settling(keep: number[], outcome: number[], { created, closed }: Dates): { medianDays: number; p90Days: number; cutoff: number; young: number } | null {
+  if (!created || !closed) return null;
+  const days = keep.filter((i, k) => outcome[k] && closed[i]! >= created[i]!).map((i) => (closed[i]! - created[i]!) / DAY).sort((a, b) => a - b);
+  if (days.length < 20) return null;
+  let last = -Infinity;
+  for (const i of keep) for (const d of [created[i]!, closed[i]!]) if (d > last) last = d;
+  const p90Days = quantile(days, 0.9), cutoff = last - p90Days * DAY;
+  return { medianDays: quantile(days, 0.5), p90Days, cutoff, young: keep.filter((i) => created[i]! > cutoff).length };
+}
+
+/** Reads the date columns. One that could be day-first or month-first follows the other when that one is clear. */
+function readBoth(t: Table, map: Mapping, warnings: string[]): Dates {
+  const raw = [map.created, map.outcomeDate].map((c) => (c < 0 ? null : columnValues(t, c)));
+  const first = raw.map((r) => r && readDates(r));
+  const hint = first.some((d) => d && !d.ambiguous && d.dayFirst);
+  const [created, closed] = first.map((d, i) => {
+    if (!d) return null;
+    if (d.ambiguous && !hint) warnings.push(`Dates in "${t.headers[i ? map.outcomeDate : map.created]}" could be day-first or month-first. They were read as month-first.`);
+    const x = d.ambiguous && hint ? readDates(raw[i]!, true) : d;
+    return x.readable > 0 ? x.values : null;
+  });
+  return { created: created!, closed: closed! };
+}
+
+/** Rows that list a lead again: exact copies, and other rows with the same ID or email. */
+function repeats(t: Table): { copies: Set<number>; again: Set<number>; column: string } {
+  const copies = new Set<number>(), again = new Set<number>(), seenRows = new Set<string>();
+  t.rows.forEach((r, i) => { const k = JSON.stringify(r); if (seenRows.has(k)) copies.add(i); else seenRows.add(k); });
+  const names = t.headers.map((h) => h.replace(/([a-z])([A-Z])/g, "$1 $2"));
+  const different = (c: number) => new Set(columnValues(t, c).filter((x) => !isBlank(x)).map((x) => x.trim().toLowerCase())).size;
+  // Owner, campaign or product IDs repeat by design, so they do not identify a lead.
+  const id = names.findIndex((h, c) => /(^|[ _])(id|uuid|guid|email|e-mail)$/i.test(h) && !/owner|rep|account|company|campaign|user|team|parent|product|plan|source|region|form|list/i.test(h) && different(c) >= t.rows.length * 0.1);
+  // Two leads can share a score and a result. Equal rows are copies only when something in them, such as a name, identifies the lead.
+  if (id < 0 && !names.some((h, c) => ID_NAME.test(h) && different(c) >= seenRows.size / 2)) copies.clear();
+  if (id >= 0) {
+    const seen = new Set<string>();
+    t.rows.forEach((r, i) => {
+      const k = (r[id] ?? "").trim().toLowerCase();
+      if (copies.has(i) || isBlank(k)) return;
+      if (seen.has(k)) again.add(i); else seen.add(k);
     });
-    warnings.push(`${noScore.toLocaleString("en-US")} finished leads had no score, including ${w.toLocaleString("en-US")} of ${t.toLocaleString("en-US")} that were won. They are not in the result, so it describes scored leads only.`);
+  }
+  return { copies, again, column: t.headers[id] ?? "" };
+}
+
+export function analyze(table: Table, options: Options = {}): Report {
+  const map: Mapping = { ...detectMapping(table), ...options.mapping };
+  // A choice made by a person settles which column is the outcome.
+  if (options.mapping?.outcome !== undefined && options.mapping.rival === undefined) map.rival = -1;
+  const list = table.headers.join(", ");
+  if (map.score < 0) throw new InputError(`No score column was found. Columns in this file: ${list}. Choose the one that holds your lead score.`);
+  if (map.outcome < 0) throw new InputError(`No outcome column was found. Columns in this file: ${list}. Choose the one that says whether each lead was won.`);
+  if (map.score === map.outcome) throw new InputError("The score and the outcome cannot be the same column.");
+  const outcomeName = table.headers[map.outcome]!;
+  if (!map.filledMeansWon && map.won.length === 0) throw new InputError(`Nothing in "${outcomeName}" is marked as a win. Choose which values mean won.`);
+  if (!map.filledMeansWon && map.lost.length === 0) throw new InputError(`Nothing in "${outcomeName}" is marked as a loss. Choose which values mean lost.`);
+
+  const warnings = [...table.warnings];
+  const scoreRaw = columnValues(table, map.score);
+  const scores = readScores(scoreRaw, table.delimiter);
+  const dates = readBoth(table, map, warnings);
+  const { copies, again, column: idName } = repeats(table);
+  const main = select(table, map, scores.values, dates, copies);
+
+  // Other ways to read the same file. If one gives a different answer, there is no honest verdict to give.
+  let doubt: Verdict | null = null;
+  const consider = (other: Selection, title: string, detail: string, note: string) => {
+    if (other.verdict.kind === main.verdict.kind) warnings.push(note);
+    else doubt ??= { kind: "unclear", title, detail };
+  };
+  if (map.rival !== undefined && map.rival >= 0 && map.rival !== map.score) {
+    const g = guessOutcome(columnValues(table, map.rival)), names = `"${outcomeName}" and "${table.headers[map.rival]}"`;
+    consider(select(table, { ...map, outcome: map.rival, won: g.won, lost: g.lost, filledMeansWon: g.filledMeansWon }, scores.values, dates, copies),
+      "Which column says who was won?", `Both ${names} could be it, and they give different answers. Choose the outcome column and check again.`,
+      `Both ${names} could say who was won. The first was used. The other leads to the same verdict.`);
+  }
+  if (scores.other) {
+    const i = scores.values.findIndex((v, k) => v !== scores.other![k] && !isBlank(scoreRaw[k]!));
+    const example = scoreRaw[i]?.trim() ?? "", say = [scores.values[i], scores.other[i]].map((v) => (v === undefined || Number.isNaN(v) ? "nothing readable" : String(v))).join(" or ");
+    consider(select(table, map, scores.other, dates, copies),
+      "The scores can be read two ways", `In "${table.headers[map.score]}", "${example}" could mean ${say}, and the answer depends on which. Save the scores as plain numbers such as 1234.5, with no mark for thousands, and check again.`,
+      `Numbers in "${table.headers[map.score]}" can be read two ways: "${example}" could mean ${say}. The first was used. The other leads to the same verdict.`);
+  }
+  if (again.size > 0) {
+    const what = `${count(again.size)} ${again.size === 1 ? "row repeats a lead" : "rows repeat leads"} already listed, going by "${idName}"`;
+    consider(select(table, map, scores.values, dates, new Set([...copies, ...again])),
+      "The same leads appear more than once", `${what}. Counting each lead once gives a different answer. Keep one row for each lead and check again.`,
+      `${what}. Each row was counted, which makes the likely range look narrower than it is. Keep one row for each lead for a fair range.`);
   }
 
-  const n = keep.length;
-  const score = Float64Array.from(keep, (i) => scores.values[i]!);
-  const won = Uint8Array.from(outcome);
-  const wins = outcome.reduce((a, b) => a + b, 0), losses = n - wins;
-  const distinctScores = new Set(score).size;
-  const enough = wins >= MIN_WINS && losses >= MIN_LOSSES;
-  const result = wins > 0 && losses > 0 ? auc(score, won) : null;
+  const { keep, score, won, created, closed, cutoff, maturity, wins, losses } = main;
+  const excluded = [
+    { reason: "still open, or an outcome you did not count", count: main.open },
+    { reason: "no score", count: main.noScore },
+    { reason: "score could not be read", count: main.badScore },
+    { reason: "an exact copy of another row", count: copies.size },
+    { reason: "too new to judge, or no created date to tell", count: main.tooNew },
+  ].filter((e) => e.count > 0);
+  if (main.noScore > table.rows.length * 0.1) warnings.push(`${count(main.noScore)} finished leads had no score, and ${count(main.noScoreWins)} of them were won. They are not in the result, so it describes scored leads only.`);
+  if (map.filledMeansWon) warnings.push(`Blank "${outcomeName}" cells were counted as lost. If some of those leads are still open, the answer is not reliable.`);
+  else {
+    const known = new Set([...map.won, ...map.lost].map((v) => v.toLowerCase())), rest = new Map<string, { label: string; n: number }>();
+    for (const r of table.rows) { const v = (r[map.outcome] ?? "").trim(), k = v.toLowerCase(); if (isBlank(v) || known.has(k) || OPEN.includes(k)) continue; const e = rest.get(k); if (e) e.n++; else rest.set(k, { label: v, n: 1 }); }
+    const top = [...rest.values()].sort((a, b) => b.n - a.n);
+    if (top.length) warnings.push(`Counted as neither won nor lost: ${top.slice(0, 4).map((x) => `"${x.label}" (${count(x.n)})`).join(", ")}${top.length > 4 ? ` and ${count(top.length - 4)} more` : ""}. If any of these means won or lost, say so and check again.`);
+  }
+
+  const n = keep.length, distinctScores = new Set(score).size;
   if (distinctScores === 1) warnings.push("Every lead has the same score, so it cannot rank anything.");
+  const base = { version: 1 as const, rowsRead: table.rows.length, leads: n, wins, losses, excluded, scoreKind: scores.kind, distinctScores, warnings };
+  if (doubt) {
+    return { ...base, result: null, verdict: doubt, bands: [], bandsAre: "values", capacity: [], calibration: null, cohorts: [], cohortTrend: null, maturity: null, weeks: null, segments: [], leaks: [], challenger: null, challengerSkipped: null };
+  }
 
-  const dates = (col: number): Float64Array | null => {
-    if (col < 0) return null;
-    const d = readDates(keep.map((i) => table.rows[i]![col] ?? ""));
-    if (d.ambiguous) warnings.push(`Dates in "${table.headers[col]}" could be day-first or month-first. They were read as month-first.`);
-    return d.readable > 0 ? d.values : null;
-  };
-  const created = dates(map.created), closed = dates(map.outcomeDate);
-
+  const enough = wins >= MIN_WINS && losses >= MIN_LOSSES;
   const labels = new Map<number, string>();
   keep.forEach((i) => { const s = scores.values[i]!; if (!labels.has(s)) labels.set(s, scoreRaw[i]!.trim()); });
   const band = n > 0 ? bands(score, won, (s) => (scores.kind === "number" ? `Score ${labels.get(s)}` : labels.get(s) ?? String(s))) : { bands: [], are: "values" as const };
 
   const used = new Set([map.score, map.outcome, map.created, map.outcomeDate]);
-  const fields = enough ? table.headers.map((h, i) => ({ h, i })).filter((c) => !used.has(c.i)).map((c) => readField(c.h, keep.map((i) => table.rows[i]![c.i] ?? ""))) : [];
+  const fields = enough ? table.headers.map((h, i) => ({ h, i })).filter((c) => !used.has(c.i)).map((c) => readField(c.h, keep.map((i) => table.rows[i]![c.i] ?? ""), table.delimiter)) : [];
   const leaks = enough ? findLeaks(fields, won, closed) : [];
   const leaky = new Set(leaks.map((l) => l.column));
   const usable = fields.filter((f) => (f.kind === "number" || f.kind === "category") && !leaky.has(f.name) && !NOT_PREDICTORS.test(f.name));
-  const challenger = enough ? challenge(usable, score, won, created, options.seed) : "There are not enough results yet.";
-  const { cohorts, trend, maturity } = overTime(score, won, created, closed);
+  const challenger = enough ? challenge(usable, score, won, created, cutoff, options.seed) : "There are not enough results yet.";
+  const { cohorts, trend } = overTime(score, won, created, maturity?.setAside ? Infinity : cutoff);
 
   return {
-    version: 1, rowsRead: table.rows.length, leads: n, wins, losses, excluded, scoreKind: scores.kind, distinctScores, result,
-    verdict: verdict(result, wins, losses),
+    ...base, result: main.result, verdict: main.verdict,
     bands: band.bands, bandsAre: band.are,
-    capacity: result ? capacityCurve(score, won, options.seed, options.resamples) : [],
+    capacity: main.result ? capacityCurve(score, won, options.seed, options.resamples) : [],
     calibration: enough ? maybeCalibrate(score, won, scores.kind, table.headers[map.score]!) : null,
     cohorts, cohortTrend: trend, maturity, weeks: weeksIn(created),
     segments: map.segment >= 0 && enough ? bySegment(score, won, keep.map((i) => table.rows[i]![map.segment] ?? "")) : [],
     leaks,
     challenger: typeof challenger === "string" ? null : challenger,
     challengerSkipped: typeof challenger === "string" ? challenger : null,
-    warnings,
   };
 }
 
@@ -125,25 +230,10 @@ function subset(score: Float64Array, won: Uint8Array, rows: number[], min = SMAL
   return { wins, result: wins >= min && rows.length - wins >= min ? auc(Float64Array.from(rows, (r) => score[r]!), w) : null };
 }
 
-function overTime(score: Float64Array, won: Uint8Array, created: Float64Array | null, closed: Float64Array | null): { cohorts: Cohort[]; trend: Report["cohortTrend"]; maturity: Maturity | null } {
-  if (!created) return { cohorts: [], trend: null, maturity: null };
+function overTime(score: Float64Array, won: Uint8Array, created: Float64Array | null, cutoff: number): { cohorts: Cohort[]; trend: Report["cohortTrend"] } {
+  if (!created) return { cohorts: [], trend: null };
   const rows = Array.from({ length: score.length }, (_, i) => i).filter((i) => !Number.isNaN(created[i]!)).sort((a, b) => created[a]! - created[b]!);
-  if (rows.length < 20) return { cohorts: [], trend: null, maturity: null };
-
-  // How long wins take. Leads younger than that have not had a fair chance to be won.
-  let cutoff = Infinity;
-  let maturity: Maturity | null = null;
-  if (closed) {
-    const days = rows.filter((i) => won[i] && closed[i]! >= created[i]!).map((i) => (closed[i]! - created[i]!) / DAY).sort((a, b) => a - b);
-    if (days.length >= 20) {
-      let last = -Infinity;
-      for (const i of rows) last = Math.max(last, created[i]!, Number.isNaN(closed[i]!) ? -Infinity : closed[i]!);
-      const p90 = quantile(days, 0.9);
-      cutoff = last - p90 * DAY;
-      const old = rows.filter((i) => created[i]! <= cutoff);
-      maturity = { medianDays: quantile(days, 0.5), p90Days: p90, immatureLeads: rows.length - old.length, matured: subset(score, won, old, 30).result };
-    }
-  }
+  if (rows.length < 20) return { cohorts: [], trend: null };
 
   const first = new Date(created[rows[0]!]!), final = new Date(created[rows[rows.length - 1]!]!);
   const months = (final.getUTCFullYear() - first.getUTCFullYear()) * 12 + final.getUTCMonth() - first.getUTCMonth() + 1;
@@ -164,7 +254,7 @@ function overTime(score: Float64Array, won: Uint8Array, created: Float64Array | 
   const settled = rows.filter((i) => created[i]! <= cutoff);
   const half = Math.floor(settled.length / 2);
   const early = subset(score, won, settled.slice(0, half), 20).result, late = subset(score, won, settled.slice(half), 20).result;
-  return { cohorts, maturity, trend: early && late ? { early, late, pValue: compareIndependent(early, late) } : null };
+  return { cohorts, trend: early && late ? { early, late, pValue: compareIndependent(early, late) } : null };
 }
 
 function bySegment(score: Float64Array, won: Uint8Array, raw: string[]): Segment[] {

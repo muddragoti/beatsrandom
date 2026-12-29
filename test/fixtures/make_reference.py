@@ -26,6 +26,27 @@ def paired(a, b, y):
     d = z[0] - x[0]
     return d, np.sqrt(v), 2 * norm.sf(abs(d) / np.sqrt(v))
 
+def on_logit(s, y):
+    """AUC and standard error on the logit scale. A flawless ranking gets half a wrong pair and the Hanley-McNeil (1982) error."""
+    a, se = delong(s, y)
+    if a in (0, 1):
+        m, n = int((y == 1).sum()), int((y == 0).sum())
+        t = 1 - .5 / (m * n)
+        q1, q2 = t / (2 - t), 2 * t * t / (1 + t)
+        se = np.sqrt((t * (1 - t) + (m - 1) * (q1 - t * t) + (n - 1) * (q2 - t * t)) / (m * n))
+        a = t if a == 1 else 1 - t
+    return np.log(a / (1 - a)), se / (a * (1 - a))
+
+def independent(one, two):
+    (x, sx), (z, sz) = on_logit(*one), on_logit(*two)
+    return 2 * norm.sf(abs(x - z) / np.hypot(sx, sz))
+
+def separate(cases):
+    """Two different sets of leads: each case against the next, and a flawless small one against the first."""
+    sets = [(np.array(c["score"]), np.array(c["won"])) for c in cases]
+    flawless = (np.arange(30.), (np.arange(30) >= 18).astype(int))
+    return dict(neighbours=[independent(sets[i], sets[i + 1]) for i in range(len(sets) - 1)], flawless=independent(flawless, sets[0]))
+
 rng = np.random.default_rng(7)
 cases = []
 for name, n, rate, gap, step in [("smooth", 200, .3, .8, None), ("heavy ties", 300, .2, .6, 1.0), ("few wins", 400, .08, 1.0, .5), ("useless", 250, .4, 0, .25), ("backwards", 180, .35, -.9, None), ("strong", 220, .3, 2.6, None)]:
@@ -44,4 +65,4 @@ for w, n in [(0, 10), (3, 10), (45, 120), (120, 120), (17, 1000)]:
     ci = scipy.stats.binomtest(w, n).proportion_ci(method="wilson")
     wil.append([w, n, ci.low, ci.high])
 json.dump(dict(versions=dict(numpy=np.__version__, scipy=scipy.__version__, sklearn=sklearn.__version__), cases=cases,
-    normal=[[z, 2 * norm.sf(z)] for z in (0, .1, .5, 1, 1.96, 2.49, 2.51, 3, 5, 8)], wilson=wil), sys.stdout)
+    normal=[[z, 2 * norm.sf(z)] for z in (0, .1, .5, 1, 1.96, 2.49, 2.51, 3, 5, 8)], wilson=wil, independent=separate(cases)), sys.stdout)

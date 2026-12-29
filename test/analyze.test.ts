@@ -99,7 +99,7 @@ describe("the share card", () => {
   it("holds only aggregate numbers", () => {
     expect(r.segments.length).toBe(4);
     const f = shareFacts(r)!;
-    expect(Object.keys(f).sort()).toEqual(["high", "kind", "leads", "low", "picks", "title", "topFifth", "wins"]);
+    expect(Object.keys(f).sort()).toEqual(["kind", "leads", "picks", "range", "title", "topFifth", "wins"]);
     expect(shareSvg(f).toLowerCase()).not.toContain("secret");
     expect(f.picks).toBe(picks(r.result!.auc));
   });

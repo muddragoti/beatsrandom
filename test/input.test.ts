@@ -27,7 +27,7 @@ describe("CSV", () => {
 });
 
 describe("values", () => {
-  it.each([["1,234.5", 1234.5], ["$1,200", 1200], ["45%", 45], ["-3", -3], ["1e3", 1000], [".5", 0.5], ["12abc", NaN], ["1,2,3", NaN]])("number %s", (s, n) => { expect(parseNumber(s)).toBe(n); });
+  it.each([["1,234.5", 1234.5], ["$1,200", 1200], ["45%", 45], ["-3", -3], ["1e3", 1000], [".5", 0.5], ["12abc", NaN], ["1,2,3", NaN], ["12,5", 12.5], ["1.234.567", 1234567], ["1.234,5", 1234.5], ["-1,234", -1234], ["1.2,3,4", NaN], [".", NaN], ["+7", 7], ["12,345%", 12.345], ["1.2.3", NaN]])("number %s", (s, n) => { expect(parseNumber(s)).toBe(n); });
   it("reads European decimals", () => { expect(Array.from(readScores(["1.234,5", "0,75"], ";").values)).toEqual([1234.5, 0.75]); });
   it("ranks grades, letter first", () => {
     const g = ["A+", "A", "A-", "B+", "B", "D", "F"].map(parseGrade);
@@ -35,7 +35,7 @@ describe("values", () => {
     const h = ["A1", "A2", "A4", "B1", "B4", "D4"].map(parseGrade);
     expect([...h].sort((a, b) => b - a)).toEqual(h);
   });
-  it("ranks words", () => { const s = readScores(["Hot", "Warm", "cold", ""]); expect(s).toMatchObject({ kind: "word", blank: 1 }); expect(s.values[0]! > s.values[1]! && s.values[1]! > s.values[2]!).toBe(true); });
+  it("ranks words", () => { const s = readScores(["Hot", "Warm", "cold", ""]); expect(s).toMatchObject({ kind: "word" }); expect(s.values[3]).toBeNaN(); expect(s.values[0]! > s.values[1]! && s.values[1]! > s.values[2]!).toBe(true); });
   it.each([["2026-03-04", 1772582400000], ["2026-03-04T10:00:00+02:00", 1772611200000], ["3/4/2026", 1772582400000], ["Mar 4, 2026", 1772582400000], ["4 March 2026", 1772582400000], ["2026-02-30", NaN], ["13/13/2026", NaN]])("date %s", (s, n) => { expect(parseDate(s)).toBe(n); });
   it("works out day-first from the column, and says when it cannot", () => {
     expect(readDates(["25/03/2026", "04/03/2026"])).toMatchObject({ dayFirst: true, ambiguous: false });

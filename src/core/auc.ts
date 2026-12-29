@@ -83,8 +83,23 @@ export function comparePaired(a: ArrayLike<number>, b: ArrayLike<number>, won: A
   return { difference, low: difference - Z95 * se, high: difference + Z95 * se, pValue };
 }
 
-/** Two AUCs from separate groups of leads. */
+/**
+ * An AUC and its standard error on the logit scale, where small groups behave better near 0 and 1.
+ * A flawless small group has a DeLong error of zero, so it gets half a wrong pair and the Hanley-McNeil error instead.
+ */
+function onLogit(r: AucResult): { x: number; se: number } {
+  let a = r.auc, se = r.se;
+  if (!(a > 0 && a < 1)) {
+    const pairs = r.wins * r.losses, top = Math.max(a, 1 - a) - 0.5 / pairs;
+    const q1 = top / (2 - top), q2 = (2 * top * top) / (1 + top);
+    se = Math.sqrt((top * (1 - top) + (r.wins - 1) * (q1 - top * top) + (r.losses - 1) * (q2 - top * top)) / pairs);
+    a = a >= 1 ? top : 1 - top;
+  }
+  return { x: Math.log(a / (1 - a)), se: se / (a * (1 - a)) };
+}
+
+/** Two AUCs from separate groups of leads, compared on the logit scale. */
 export function compareIndependent(a: AucResult, b: AucResult): number {
-  const se = Math.hypot(a.se, b.se);
-  return se < 1e-12 ? (a.auc === b.auc ? 1 : 0) : twoSidedP((a.auc - b.auc) / se);
+  const x = onLogit(a), y = onLogit(b), se = Math.hypot(x.se, y.se);
+  return se < 1e-12 ? (a.auc === b.auc ? 1 : 0) : twoSidedP((x.x - y.x) / se);
 }

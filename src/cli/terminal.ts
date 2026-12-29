@@ -4,6 +4,7 @@ import {
   challengerText,
   columnsText,
   countedText,
+  growingText,
   moneyText,
   picks,
   segmentText,
@@ -101,7 +102,7 @@ export function render(r: Report, p: Paint): string {
       fold(
         `Your score ${picks(c.score.auc)}, points table ${picks(c.challenger.auc)}. ${challengerText(r)} It uses ${c.rules.map((x) => x.column).join(", ")}.`,
       ),
-      p.dim(fold(splitText(c))),
+      p.dim(fold(`${splitText(c)} ${growingText(r)}`.trim())),
     );
   }
   if (r.cohorts.length) {
@@ -121,7 +122,7 @@ export function render(r: Report, p: Paint): string {
       "",
       p.dim(
         fold(
-          "Was this score read on the day each lead arrived, or today? A score that keeps rising after a sale always looks good. So does one that decided who got called: add a column with the number of calls to leave out leads that nobody called.",
+          `Was this score read on the day each lead arrived, or today? A score that keeps rising after a sale always looks good.${r.columns.calls ? "" : " So does one that decided who got called: add a column with the number of calls, and leads are compared with others that were called as often."}`,
         ),
       ),
     );

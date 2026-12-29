@@ -8,6 +8,7 @@ import {
   hasDates,
   isRank,
   isScoreName,
+  saysOneIsBest,
   saysOnlyNo,
   tellsOutcome,
   unreadDates,
@@ -16,16 +17,17 @@ import {
 import { InputError } from "./csv.js";
 import { findDoubts, unsureIn } from "./doubts.js";
 import { readField } from "./fields.js";
-import { bySegment, overTime, weeksIn } from "./groups.js";
+import { bySegment, changePoint, overTime, weeksIn } from "./groups.js";
 import { findLeaks } from "./leaks.js";
 import { bands, calibration, capacityCurve } from "./lift.js";
 import { moneyInTopFifth } from "./money.js";
 import { nextStep } from "./next.js";
-import { companies, effort } from "./related.js";
+import { companies, effort, keepsGrowing, tries } from "./related.js";
 import { readBoth, repeats, select, type Selection, type Source } from "./select.js";
 import { listed } from "./share.js";
+import { topOnly } from "./top.js";
 import { isBlank, readScores } from "./values.js";
-import { beatsCoin, FAR, MIN_LOSSES, MIN_WINS, picks, side, span, verdict } from "./verdict.js";
+import { beatsCoin, FAR, picks, side, span, verdict } from "./verdict.js";
 
 export interface Options {
   mapping?: Partial<Mapping>;
@@ -39,7 +41,9 @@ export interface Options {
 const LIKE_PERCENT = 50;
 const NOT_PREDICTORS = /(^|[ _])(owner|rep|assigned|assignee)([ _]|$)/i;
 /** Below this, a difference between older and newer leads is taken to be real. */
-const SURE = 0.01;
+const SURE = 0.01,
+  /** Several moments are tried when looking for the one where a score changed. */
+  SURE_OF_MANY = 0.002;
 /** With fewer leads for each company than this, they hardly change a range. */
 const COLLEAGUES = 1.1;
 const count = (n: number) => n.toLocaleString("en-US");
@@ -83,6 +87,7 @@ export function analyze(file: Table, options: Options = {}): Report {
   const scoreRaw = columnValues(table, map.score);
   const scores = readScores(scoreRaw, table.delimiter);
   const { copies, again, column: idName } = repeats(table);
+  const taken = [map.score, map.outcome, map.created, map.outcomeDate, map.lostColumn ?? -1];
   const source: Source = {
     table,
     map,
@@ -90,7 +95,8 @@ export function analyze(file: Table, options: Options = {}): Report {
     dates: readBoth(table, map, options.today ?? Date.now(), warnings),
     skip: copies,
     company: companies(table),
-    effort: effort(table, [map.score, map.outcome, map.created, map.outcomeDate, map.lostColumn ?? -1]),
+    effort: effort(table, taken),
+    tries: tries(table, taken),
   };
   const main = select(source);
   const doubts = findDoubts(source, main, scores, { rows: again, column: idName });
@@ -123,7 +129,9 @@ export function analyze(file: Table, options: Options = {}): Report {
     );
   warnings.push(...unsureValues(source, main));
   const distinctScores = new Set(score).size,
-    rank = scores.kind === "number" && isRank(name(map.score)!, distinctScores);
+    header = name(map.score)!,
+    short = distinctScores <= 5 && score.length > 0 && scores.values.every((v) => !(v < 1 || v > 5)),
+    rank = scores.kind === "number" && (isRank(header, distinctScores) || saysOneIsBest(header) || short);
   if (rank && main.result && main.verdict.kind !== "backwards" && main.verdict.kind !== "too-bad")
     warnings.push(
       `A higher "${name(map.score)}" was read as better. If 1 is your best, the score is backwards.`,
@@ -140,6 +148,17 @@ export function analyze(file: Table, options: Options = {}): Report {
   const { cohorts, trend } = overTime(score, won, created, maturity?.setAside ? Infinity : cutoff, company);
   const moved = !doubts.open.length && trend !== null && trend.pValue < SURE && changed(trend, main);
   if (moved) doubts.open.push(moved);
+  const turn = changePoint(score, won, created, maturity?.setAside ? Infinity : cutoff, company),
+    turned = !doubts.open.length && turn && turn.pValue < SURE_OF_MANY ? changed(turn, main, turn) : null;
+  if (turned) doubts.open.push(turned);
+  if (map.created < 0 && !hasDates(table) && beatsCoin(main.verdict))
+    warnings.push(
+      "This file has no dates. Where scores and win rates both rose over the years, a useless score looks good. Add the date each lead was created to rule that out.",
+    );
+
+  // The scores as they are written. Those in `score` may stand for a place among the scores of one month.
+  const raw = Float64Array.from(keep, (i) => scores.values[i]!);
+  const cutAt = rank || (scores.kind !== "number" && scores.kind !== "percent") ? null : cutOff(raw);
 
   const base = {
     version: 1 as const,
@@ -148,7 +167,13 @@ export function analyze(file: Table, options: Options = {}): Report {
     wins,
     losses,
     counted: main.counted,
-    caveats: [assumedLost(source, main), ...main.notes].filter(Boolean),
+    caveats: [
+      assumedLost(source, main),
+      cutAt === null
+        ? ""
+        : `No lead here scores below ${cutAt}. If lower ones were left out of the file, the score looks weaker than it is, because its easiest calls are missing.`,
+      ...main.notes,
+    ].filter(Boolean),
     excluded,
     columns: {
       score: name(map.score),
@@ -158,7 +183,11 @@ export function analyze(file: Table, options: Options = {}): Report {
       closed: name(map.outcomeDate),
       segment: name(map.segment),
       company: company ? source.company!.name : null,
+      calls: name(source.tries?.column ?? source.effort?.column ?? -1),
     },
+    growing: [] as string[],
+    top: null,
+    cutAt,
     scoreKind: scores.kind,
     distinctScores,
     warnings,
@@ -180,7 +209,7 @@ export function analyze(file: Table, options: Options = {}): Report {
       bandsAre: "values",
       capacity: [],
       calibration: null,
-      cohorts: moved ? cohorts : [],
+      cohorts: moved || turned ? cohorts : [],
       cohortTrend: moved ? trend : null,
       maturity: null,
       weeks: weeksIn(created),
@@ -192,9 +221,11 @@ export function analyze(file: Table, options: Options = {}): Report {
     };
   }
 
-  // The scores as they are written. Those in `score` may stand for a place among the scores of one month.
-  const raw = Float64Array.from(keep, (i) => scores.values[i]!);
-  const enough = wins >= MIN_WINS && losses >= MIN_LOSSES;
+  const enough = main.verdict.kind !== "not-enough-data",
+    top =
+      ["no-better", "cannot-tell", "barely"].includes(main.verdict.kind) && !rank && cutAt === null
+        ? topOnly(score, won, company)
+        : null;
   const labels = new Map<number, string>();
   keep.forEach((i) => {
     const s = scores.values[i]!;
@@ -229,15 +260,16 @@ export function analyze(file: Table, options: Options = {}): Report {
     ? findLeaks(fields, won, closed, new Set(table.headers.filter((_, i) => tellsOutcome(table, i))))
     : [];
   const leaky = new Set(leaks.map((l) => l.column));
-  const usable = fields.filter(
+  const candidates = fields.filter(
     (f) =>
       (f.kind === "number" || f.kind === "category") &&
       !leaky.has(f.name) &&
       !NOT_PREDICTORS.test(f.name) &&
       !isScoreName(f.name) &&
       f.name !== table.headers[main.settles?.column ?? -1] &&
-      f.name !== table.headers[source.effort?.column ?? -1],
+      f.name !== base.columns.calls,
   );
+  const usable = candidates.filter((f) => !keepsGrowing(f.name));
   const challenger = enough
     ? challenge(usable, score, won, created, cutoff, options.seed, company)
     : "There are not enough results yet.";
@@ -254,11 +286,14 @@ export function analyze(file: Table, options: Options = {}): Report {
     ...base,
     result: main.result,
     ...exceptFor(
-      main.verdict.kind === "backwards" && rank ? rankVerdict(name(map.score)!, main.result!) : main.verdict,
+      main.verdict.kind === "backwards" && rank
+        ? rankVerdict(name(map.score)!, main.result!)
+        : withTop(main.verdict, top, main.result),
       groups.segments,
       name(map.segment) ?? "",
     ),
     next: "",
+    top,
     money: enough ? moneyInTopFifth(table, keep, score, won, options.seed, company) : null,
     bands: band.bands,
     bandsAre: band.are,
@@ -272,8 +307,30 @@ export function analyze(file: Table, options: Options = {}): Report {
     leaks,
     challenger: typeof challenger === "string" ? null : challenger,
     challengerSkipped: typeof challenger === "string" ? challenger : null,
+    growing: candidates.filter((f) => keepsGrowing(f.name)).map((f) => f.name),
   };
   return { ...report, next: nextStep(report) };
+}
+
+/** A cut-off this low on the scale, or one in a small file, is not worth a sentence. */
+const LOW = 0.2,
+  SOME = 100;
+
+/**
+ * Finds the cut-off when a file holds only leads above one, such as deals made from the leads that scored enough. Scores thin out
+ * towards their lowest value, unless something cut them off there.
+ */
+function cutOff(score: Float64Array): number | null {
+  const sorted = Float64Array.from(score).sort(),
+    n = sorted.length,
+    min = sorted[0]!,
+    max = sorted[n - 1]!;
+  if (n < SOME || new Set(sorted).size <= 10) return null;
+  const top = max <= 1 ? 1 : max <= 100 ? 100 : max,
+    below = (x: number) => sorted.filter((s) => s < x).length / n;
+  // Where every lead starts out with the same points, many sit exactly on the lowest score.
+  const pile = sorted.filter((s) => s === min).length / n;
+  return min >= LOW * top && below(min + (max - min) / 10) >= 0.07 && pile < 0.15 ? min : null;
 }
 
 /**
@@ -283,10 +340,19 @@ export function analyze(file: Table, options: Options = {}): Report {
 function changed(
   { early, late }: NonNullable<Report["cohortTrend"]>,
   main: Selection,
+  turn?: { since: number; share: number },
 ): { title: string; detail: string } | null {
   const far = main.result !== null && Math.abs(picks(late.auc) - picks(main.result.auc)) >= FAR;
   if (!far && side(verdict(late, late.wins, late.losses)) === side(main.verdict)) return null;
   const say = (x: AucResult) => `${picks(x.auc)} times in 100 (likely range ${span(x.low, x.high)})`;
+  if (turn) {
+    const day = new Date(turn.since).toISOString().slice(0, 10),
+      n = Math.round(turn.share * 100);
+    return {
+      title: "The score changed over time",
+      detail: `Among the newest ${n}% of leads, those since ${day}, it picks the winner ${say(late)}. Before that it was ${say(early)}. One verdict for both would be wrong. Choose the day the score last changed under "Only leads created since", or ${day} if you do not know it, and check again.`,
+    };
+  }
   return {
     title: "The score changed over time",
     detail: `Among the older half of leads it picks the winner ${say(early)}. Among the newer half it is ${say(late)}. One verdict for both would be wrong. Choose the day the score last changed under "Only leads created since", and check again.`,
@@ -385,6 +451,20 @@ function exceptFor(
     },
     exceptions: failing.map((s) => s.name),
   };
+}
+
+/** Over all leads the score is no help, or hardly any. But a rep who calls only the very best ones does gain from it. */
+function withTop(v: Verdict, top: Report["top"], r: AucResult | null): Verdict {
+  if (!top || !r) return v;
+  const pc = (x: number) => `${Math.round(x * 100)}%`,
+    detail = `Of the ${count(top.leads)} best-scored leads, ${pc(top.rate)} were won, against ${pc(top.rest)} of the rest. That is too big a gap for luck.`;
+  return v.kind === "barely"
+    ? { ...v, title: "Only just, except at the very top", detail: `${v.detail} ${detail}` }
+    : {
+        kind: "top-only",
+        title: "Only at the very top",
+        detail: `Over all leads it is ${v.kind === "no-better" ? "no better" : "not clearly better"} than a coin. But ${detail[0]!.toLowerCase()}${detail.slice(1)}`,
+      };
 }
 
 /** A rank where 1 is the best looks backwards to a tool that takes more for better. Only the owner knows which it is. */

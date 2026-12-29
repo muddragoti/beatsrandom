@@ -93,6 +93,34 @@ export function overTime(
   return { cohorts, trend: early && late ? { early, late, pValue: compareIndependent(early, late) } : null };
 }
 
+/** Shares of the leads, oldest first, after which a score may have stopped or started working. */
+const LATE = [0.6, 0.7, 0.75, 0.8, 0.85, 0.9];
+
+/** The point in time that divides the leads into two parts most unlike each other. */
+export function changePoint(
+  score: Float64Array,
+  won: Uint8Array,
+  created: Float64Array | null,
+  cutoff: number,
+  company: Groups | null = null,
+): { early: AucResult; late: AucResult; pValue: number; since: number; share: number } | null {
+  if (!created) return null;
+  const rows = [...score.keys()]
+    .filter((i) => created[i]! <= cutoff)
+    .sort((a, b) => created[a]! - created[b]!);
+  let best: ReturnType<typeof changePoint> = null;
+  for (const f of LATE) {
+    const at = Math.floor(rows.length * f),
+      early = subset(score, won, rows.slice(0, at), company, 20).result,
+      late = subset(score, won, rows.slice(at), company, 20).result;
+    if (!early || !late) continue;
+    const pValue = compareIndependent(early, late);
+    if (!best || pValue < best.pValue)
+      best = { early, late, pValue, since: created[rows[at]!]!, share: 1 - f };
+  }
+  return best;
+}
+
 export function bySegment(
   score: Float64Array,
   won: Uint8Array,

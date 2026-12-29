@@ -38,7 +38,9 @@ export function shareFacts(r: Report): ShareFacts | null {
           ? "Measured among leads that were worked"
           : r.verdict.kind === "called-not-buyers"
             ? "Measured among leads that were called"
-            : "",
+            : r.top
+              ? `Except for the best-scored ${Math.max(1, Math.round((100 * r.top.leads) / r.leads))}%`
+              : "",
   };
 }
 
@@ -160,6 +162,7 @@ export function toMarkdown(r: Report): string {
       `Your score: ${picks(c.score.auc)} in 100. Points table: ${picks(c.challenger.auc)} in 100. ${challengerText(r)}`,
       "",
       `${splitText(c)} Difference ${(c.difference * 100).toFixed(1)}, range ${between(c.differenceLow, c.differenceHigh, (x) => (x * 100).toFixed(1))}, p = ${c.pValue < 0.001 ? "under 0.001" : c.pValue.toFixed(3)}.`,
+      ...(r.growing.length ? ["", growingText(r)] : []),
       "",
       "| Column | Value | Points |",
       "|---|---|---:|",
@@ -219,6 +222,14 @@ export function challengerText(r: Report): string {
       : "The points table did better, but neither is clearly ahead of a coin.";
   if (c.score.low > 0.5 && r.result && r.result.low > 0.5) return "Your score is clearly better. Keep it.";
   return "The points table did worse. That does not make your score good, because it is not clearly ahead of a coin.";
+}
+
+/** Which columns the points table was not allowed to use, and what to do if that was wrong. */
+export function growingText(r: Report): string {
+  const g = r.growing;
+  if (!g.length) return "";
+  const some = g.slice(0, 4).map((x) => `"${x}"`);
+  return `The table may not use ${listed(g.length > 4 ? [...some, `${g.length - 4} more`] : some)}. Such figures go on growing while a lead is worked, so won leads have more of them. If yours were saved the day the lead arrived, say so in the column's name, as in "${g[0]} at creation", and check again.`;
 }
 
 /** Which columns were read, dates included: a wrong date column changes which leads are too new to judge. */

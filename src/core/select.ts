@@ -36,6 +36,12 @@ export interface Source {
   company: Company | null;
   /** The column that says whether anybody ever called a lead. */
   effort: Effort | null;
+  /** The column that says how often each lead was called. */
+  tries: Tries | null;
+}
+export interface Tries {
+  column: number;
+  values: Float64Array;
 }
 export interface Company {
   name: string;
@@ -91,6 +97,9 @@ export interface Selection {
 }
 
 const ANY = "any value";
+
+const judge = (r: AucResult | null, x: { wins: number; losses: number; company: Int32Array | null }) =>
+  verdict(r, x.wins, x.losses, x.company && new Set(x.company).size);
 
 function pick(s: Source, way: Way): Selection {
   const { table: t, map, values, dates, skip } = s,
@@ -193,7 +202,8 @@ function pick(s: Source, way: Way): Selection {
   const wins = ended.reduce((a, b) => a + b, 0),
     losses = keep.length - wins,
     r = result(keep, ended, s),
-    company = s.company && Int32Array.from(keep, (i) => s.company!.ids[i]!);
+    ids = s.company && Int32Array.from(keep, (i) => s.company!.ids[i]!),
+    company = ids && new Set(ids).size < keep.length ? ids : null;
   return {
     ...left,
     keep,
@@ -208,10 +218,24 @@ function pick(s: Source, way: Way): Selection {
     maturity,
     cutoff: age?.cutoff ?? Infinity,
     result: r,
-    verdict: verdict(r, wins, losses),
-    company: company && new Set(company).size < keep.length ? company : null,
+    verdict: judge(r, { wins, losses, company }),
+    company,
     notes: [],
   };
+}
+
+/** Replaces each score by its place, between 0 and 1, among the scores of its group. */
+function placeWithin(score: Float64Array, group: number[]): Float64Array {
+  const rows = new Map<number, number[]>(),
+    out = new Float64Array(score.length);
+  group.forEach((g, i) => {
+    const r = rows.get(g);
+    if (r) r.push(i);
+    else rows.set(g, [i]);
+  });
+  for (const r of rows.values())
+    midranks(r.map((i) => score[i]!)).forEach((place, k) => (out[r[k]!] = (place - 0.5) / r.length));
+  return out;
 }
 
 /** Below this, the gap between the two ways to compare is no accident. */
@@ -229,20 +253,11 @@ function byMonth(x: Selection): Selection {
     }),
     own = aucWithin(x.score, x.won, month, x.company);
   if (!own || own.pValue >= SURE) return x;
-  const v = verdict(own.result, x.wins, x.losses);
+  const v = judge(own.result, x);
   if (side(v) === side(x.verdict) && Math.abs(picks(own.result.auc) - picks(x.result.auc)) < SAME) return x;
-  const rows = new Map<number, number[]>(),
-    score = new Float64Array(x.score.length);
-  month.forEach((m, i) => {
-    const r = rows.get(m);
-    if (r) r.push(i);
-    else rows.set(m, [i]);
-  });
-  for (const r of rows.values())
-    midranks(r.map((i) => x.score[i]!)).forEach((place, k) => (score[r[k]!] = (place - 0.5) / r.length));
   return {
     ...x,
-    score,
+    score: placeWithin(x.score, month),
     result: own.result,
     verdict: v,
     notes: [
@@ -305,6 +320,76 @@ const SAME = 3;
  * help in choosing among real prospects. So a good answer has to hold without them too.
  */
 export function select(s: Source, way: Way = {}): Selection {
+  const x = amongProspects(s, way);
+  if (!s.tries || !beatsCoin(x.verdict)) return x;
+  // Bad fits score low and are dropped after one call. That is no sign of unequal effort.
+  return sameEffort(
+    s,
+    x,
+    x.counted.lost.some((v) => isBadFit(v.value))
+      ? byMonth(pick(s, { ...way, notBadFits: true, onlyCalled: way.onlyCalled || x.uncalled > 0 }))
+      : x,
+  );
+}
+
+/** High and low scores among lost leads were called unequally often if calls alone tell them apart this well. */
+const UNEQUAL = 0.6;
+/** With more different numbers of calls than this, leads are compared within fifths. */
+const EACH_NUMBER = 8;
+
+/**
+ * Leads that are called more often win more often. If reps call high scores more, any score looks good. Won leads get more calls
+ * because they go on, so only the lost ones can show whether effort followed the score. If it did, the answer has to hold among
+ * leads that were called about as often.
+ */
+function sameEffort(s: Source, said: Selection, x: Selection): Selection {
+  const calls = x.keep.map((i) => s.tries!.values[i]!),
+    lost = x.keep.map((_, i) => i).filter((i) => !x.won[i] && !Number.isNaN(calls[i]!)),
+    third = Math.floor(lost.length / 3);
+  if (!x.result || x.losses < MIN_LOSSES || third < MIN_LOSSES / 2) return said;
+  lost.sort((a, b) => x.score[a]! - x.score[b]!);
+  const low = lost.slice(0, third).map((i) => calls[i]!),
+    high = lost.slice(-third).map((i) => calls[i]!),
+    apart = auc([...low, ...high], [...low.map(() => 0), ...high.map(() => 1)]);
+  if (apart.low <= UNEQUAL) return said;
+  const few = new Set(calls).size <= EACH_NUMBER,
+    place = midranks(calls),
+    band = calls.map((c, i) =>
+      Number.isNaN(c) ? -1 : few ? c : Math.min(4, Math.floor(((place[i]! - 0.5) / calls.length) * 5)),
+    ),
+    own = aucWithin(x.score, x.won, band, x.company);
+  if (!own) return said;
+  const v = judge(own.result, x),
+    middle = (a: number[]) =>
+      quantile(
+        [...a].sort((p, q) => p - q),
+        0.5,
+      ),
+    name = `"${s.table.headers[s.tries!.column]}"`,
+    gap = `Among lost leads, the best-scored third has ${middle(high)} as its middle figure in ${name}, and the worst-scored third has ${middle(low)}.`;
+  if (beatsCoin(v))
+    return Math.abs(picks(own.result.auc) - picks(said.result!.auc)) < SAME
+      ? said
+      : {
+          ...said,
+          notes: [
+            ...said.notes,
+            `${gap} More effort wins more leads, whatever the score. Among leads worked about as much, the score picks the winner ${picks(own.result.auc)} times in 100 (likely range ${span(own.result.low, own.result.high)}).`,
+          ],
+        };
+  return {
+    ...x,
+    score: placeWithin(x.score, band),
+    result: own.result,
+    verdict: {
+      kind: "called-not-buyers",
+      title: "Effort may explain it, not the score",
+      detail: `${gap} Among leads worked about as much, the score is ${side(v) === "worse" ? "worse than" : v.kind === "cannot-tell" ? "not clearly better than" : "no better than"} a coin. It only looks better, with ${picks(said.result!.auc)} in 100, when effort is ignored.`,
+    },
+  };
+}
+
+function amongProspects(s: Source, way: Way): Selection {
   const all = amongCalled(s, way);
   // Whatever was left out above stays out below.
   if (all.uncalled) way = { ...way, onlyCalled: true };

@@ -13,8 +13,12 @@ export function nextStep(r: Report): string {
   const c = r.challenger,
     table =
       c && c.verdict === "challenger-wins" && c.challenger.low > 0.5
-        ? ` The points table further down did better on the newest leads, ${picks(c.challenger.auc)} against ${picks(c.score.auc)}. Try that one.`
+        ? ` The points table further down did better on ${c.split === "time" ? "the newest leads" : "leads it never saw"}, ${picks(c.challenger.auc)} against ${picks(c.score.auc)}. It uses ${listed(c.rules.map((x) => `"${x.column}"`))}. If ${c.rules.length > 1 ? "all of these are" : "this is"} known the day a lead arrives, use that instead.`
         : "";
+  if (r.cutAt !== null && ["barely", "no-better", "cannot-tell", "backwards"].includes(v.kind))
+    return `Check again with every lead, including those that score below ${r.cutAt}. Change nothing until then.`;
+  if (r.top)
+    return `Call the ${count(r.top.leads)} best-scored leads first and treat the rest as equal. If reps also worked those harder than the rest, that alone may be why.${table}`;
   switch (v.kind) {
     case "strong":
     case "useful":
@@ -39,7 +43,7 @@ export function nextStep(r: Report): string {
     case "fit-not-buyers":
       return `Use it to drop bad fits. Do not use it to choose whom to call first among the rest.${table}`;
     case "called-not-buyers":
-      return `Have reps call some leads in random order for a few weeks, then check those.${table}`;
+      return `Have reps work some leads in random order for a few weeks, all to the same plan, then check those.${table}`;
     default:
       return "";
   }

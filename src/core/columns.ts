@@ -126,7 +126,7 @@ const LOST_DATE_NAME = /(^| )(lost|loss)( |$)/,
 const CLOSED_FLAG = /^((is|deal|opportunity|lead) )*(closed|lost|closed lost)( numeric)?$/;
 const OPEN_FLAG = /^((is|deal|opportunity|lead|still) )*open$/;
 const STAGE_NAME =
-  /^((lead|deal|opportunity|contact|sales|pipeline|lifecycle|current) )*(stage|status)( name)?$/;
+  /^((lead|deal|opportunity|contact|sales|pipeline|lifecycle|current) )*(stage|status|phase)( name)?$/;
 /** A yes under such a name says that the lead was not won, or was lost later. */
 const NEGATED =
   /(^|[^a-z])(not|non|lost|loss|churn(ed)?|cancell?ed|competitors?|competition|refund(ed)?|unsubscribed|opted out|bounced|disqualified|rejected)([^a-z]|$)/;
@@ -305,7 +305,7 @@ export const activeFlag = (t: Table, not: number[]): number =>
     return keys.length > 0 && keys.every((k) => YES.includes(k) || NO.includes(k));
   });
 
-/** A status in words this tool does not know at all, with the values that leads which were not won have there. */
+/** A status with words this tool does not know, and those of them that leads which were not won have there. */
 export function strangeStatus(
   t: Table,
   not: number[],
@@ -317,11 +317,11 @@ export function strangeStatus(
       g = guessOutcome(cells),
       wins = new Set<string>(),
       rest = new Set<string>();
-    if (g.lost.length || g.unknown.some(isOpen) || g.unknown.length > 30) continue;
+    if (g.lost.length || g.unknown.length > 30) continue;
     cells.forEach((v, row) => (won(row) ? wins : rest).add(v.trim().toLowerCase()));
-    const values = [...rest].filter((v) => !isBlank(v) && !wins.has(v));
+    const values = [...rest].filter((v) => !isBlank(v) && !wins.has(v) && !isOpen(v));
     // A blank among the others is one more thing nobody can be sure about.
-    if (values.length > 1 || (values.length === 1 && [...rest].some(isBlank)))
+    if (values.length > 1 || (values.length === 1 && [...rest].some((v) => isBlank(v) || isOpen(v))))
       return { column: i, values: [...rest].some(isBlank) ? [...values, ""] : values };
   }
   return null;
@@ -461,6 +461,21 @@ export function openColumn(
 export const isLeadScore = (header: string): boolean => /(^|[^a-z])lead score([^a-z]|$)/.test(norm(header));
 /** True for a score that is not the one in use, going by its name. */
 export const isOldScore = (header: string): boolean => OLD_SCORE.test(norm(header));
+/** True when the header itself says that 1 is the best. */
+export const saysOneIsBest = (header: string): boolean =>
+  /(^|[^0-9])1 ?(=|is|:|means|-) ?(the )?(best|top|highest|hottest|strongest)/i.test(header);
+/** Under these names, anything that is filled in shows that somebody still works the lead. */
+const NEXT_STEP = /^((sales|deal|opportunity|lead) )*next (step|action|activity|task|move)s?$/,
+  NEXT_DATE =
+    /^((sales|deal|lead) )*(next|follow ?up|call ?back|revisit)( (step|action|activity|task|contact|call|meeting|follow ?up))?( (date|on|by|due|due date|time))?$/;
+export const nextStepColumn = (t: Table, not: number[]): number =>
+  t.headers.findIndex((h, i) => !not.includes(i) && NEXT_STEP.test(cleaned(h)));
+export const nextDateColumn = (t: Table, not: number[]): number =>
+  t.headers.findIndex((h, i) => {
+    if (not.includes(i) || !NEXT_DATE.test(cleaned(h).replace(/-/g, " "))) return false;
+    const v = firstFilled(columnValues(t, i), 200);
+    return v.length > 0 && dateShare(v) > 0.8;
+  });
 /** True for a rank, a tier, or a short scale of grades in numbers, where 1 is often the best. */
 export const isRank = (header: string, distinctNumbers = Infinity): boolean =>
   RANK_NAMES.test(norm(header)) || (distinctNumbers <= 10 && SCALE_NAMES.test(norm(header)));

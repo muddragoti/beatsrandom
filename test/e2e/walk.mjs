@@ -75,7 +75,7 @@ const layout = (page) =>
 const EXPECT = {
   "working-score": "Yes, it beats a coin",
   "coin-flip-score": "No better than a coin flip",
-  "backwards-score": "Your score is backwards",
+  "backwards-score": "Backwards, unless 1 is your best",
   "leaky-score": "Suspiciously good",
 };
 for (const width of [375, 768, 1366, 1920])

@@ -11,6 +11,7 @@ import {
   type Report,
 } from "../src/core/index.js";
 import { rng } from "../src/core/math.js";
+import { verdict } from "../src/core/verdict.js";
 import { render, PLAIN } from "../src/cli/terminal.js";
 import { file, normals, type Row } from "./helpers.js";
 
@@ -28,6 +29,9 @@ function leads(n: number, lift: number, seed = 7, rate = 0.3) {
     return { won, z: g() + (won ? lift : 0), r };
   });
 }
+
+const NO_DATES =
+  "This file has no dates. Where scores and win rates both rose over the years, a useless score looks good. Add the date each lead was created to rule that out.";
 
 describe("number formats", () => {
   const data = leads(600, 1.2).map((x) => ({
@@ -417,7 +421,7 @@ describe("which column is the outcome, in exports from sales systems", () => {
     expect(r.columns.outcome).toBe("Lead Status");
     expect(r.verdict.kind).toBe("strong");
     expect(r.leads).toBe(720);
-    expect(r.warnings).toEqual([]);
+    expect(r.warnings).toEqual([NO_DATES]);
   });
   it.each([
     ["Do Not Call", "1", "0"],
@@ -651,7 +655,7 @@ describe("open deals behind a plain no", () => {
       'Every "No" in "Won" was counted as lost. If some of those leads are still open',
     );
     expect(make(["Won"], (d) => [d.open ? "Open" : d.won ? "Yes" : "No"])).toMatchObject({
-      warnings: [],
+      warnings: [NO_DATES],
       caveats: [],
     });
   });
@@ -1077,7 +1081,7 @@ describe("losses under other words, or in another column", () => {
     const r = make(["Deal Stage"], (x) => [status(...words)(x)]);
     expect(r.losses).toBe(all.losses);
     expect(r.result!.auc).toBe(all.result!.auc);
-    expect(r.warnings).toEqual([]);
+    expect(r.warnings).toEqual([NO_DATES]);
   });
   const ghosts = status("Active customer", "Rejected", "Ghosted", "Chose competitor");
   it("asks what unknown words beside a plain no mean, when it matters", () => {
@@ -1220,5 +1224,24 @@ describe("small misreadings", () => {
         ]),
       ),
     ).toContain('"won" here means converted');
+  });
+});
+
+describe("a short scale where 1 may be the best", () => {
+  it.each(["Lead Score", "Score (1 = best)"])("asks which end is best under %s", (head) => {
+    const rows = Array.from({ length: 900 }, (_, i) => {
+      const won = i % 4 === 0;
+      return [won ? 1 + ((i / 4) % 4) : 1 + (i % 5), won ? "Won" : "Lost"];
+    });
+    const r = analyze(parseCsv(file([[head, "Outcome"], ...rows])), { resamples: 5 });
+    expect(r.verdict.title).toBe("Backwards, unless 1 is your best");
+  });
+});
+it("puts a condition on an answer that is hard to believe", () => {
+  expect(
+    verdict({ auc: 0.88, low: 0.86, high: 0.9, se: 0.01, wins: 300, losses: 900 }, 300, 900),
+  ).toMatchObject({
+    kind: "strong",
+    title: "Yes, if it is the day-one score",
   });
 });

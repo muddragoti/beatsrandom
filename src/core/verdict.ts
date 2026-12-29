@@ -6,6 +6,10 @@ import type { AucResult, Verdict } from "./types.js";
  */
 export const MIN_WINS = 30;
 export const MIN_LOSSES = 30;
+/** Leads of one company are not separate results. With fewer companies than this, no range can be trusted. */
+export const MIN_COMPANIES = 30;
+/** Few scores made on day one get this far, so an answer beyond it comes with a condition. */
+const HARD_TO_BELIEVE = 0.85;
 
 /** Right picks in 100. Only a flawless score shows 100, and only a hopeless one shows 0. */
 export const picks = (auc: number): number =>
@@ -40,7 +44,13 @@ export const side = (v: Verdict): "better" | "worse" | "neither" =>
       ? "worse"
       : "neither";
 
-export function verdict(r: AucResult | null, wins: number, losses: number): Verdict {
+/** `firms` is how many companies the leads come from, when that is known. */
+export function verdict(
+  r: AucResult | null,
+  wins: number,
+  losses: number,
+  firms: number | null = null,
+): Verdict {
   if (!r || wins < MIN_WINS || losses < MIN_LOSSES) {
     const need: string[] = [];
     if (wins < MIN_WINS) need.push(`${MIN_WINS - wins} more ${MIN_WINS - wins === 1 ? "win" : "wins"}`);
@@ -52,6 +62,12 @@ export function verdict(r: AucResult | null, wins: number, losses: number): Verd
       detail: `There are ${wins} ${wins === 1 ? "win" : "wins"} and ${losses} ${losses === 1 ? "loss" : "losses"} to go on. A fair answer needs at least ${MIN_WINS} of each, so ${need.join(" and ")}.`,
     };
   }
+  if (firms !== null && firms < MIN_COMPANIES)
+    return {
+      kind: "not-enough-data",
+      title: "Not enough companies yet",
+      detail: `These ${(wins + losses).toLocaleString("en-US")} leads come from only ${firms} ${firms === 1 ? "company" : "companies"}. Colleagues tend to be won or lost together, so that is closer to ${firms} results than to ${(wins + losses).toLocaleString("en-US")}. A fair answer needs leads from at least ${MIN_COMPANIES} companies.`,
+    };
   const lo = picks(r.low),
     hi = picks(r.high);
   if (r.high < 0.5 && r.auc <= 0.05)
@@ -64,7 +80,7 @@ export function verdict(r: AucResult | null, wins: number, losses: number): Verd
     return {
       kind: "backwards",
       title: "Your score is backwards",
-      detail: `Leads with higher scores win less often. Reps would do better working the list from the bottom. Check whether the scale was flipped in an export or a formula.`,
+      detail: `Leads with higher scores win less often. Check whether the scale was flipped in an export or a formula.`,
     };
   if (r.low <= 0.5) {
     if (r.high < 0.6)
@@ -84,6 +100,12 @@ export function verdict(r: AucResult | null, wins: number, losses: number): Verd
       kind: "too-good",
       title: "Suspiciously good",
       detail: `Almost no score made on day one is this accurate. The likely cause is that the score kept changing after the deal was decided. Test the score as it stood when the lead arrived.`,
+    };
+  if (r.auc >= HARD_TO_BELIEVE)
+    return {
+      kind: "strong",
+      title: "Yes, if it is the day-one score",
+      detail: `Few scores made on the day a lead arrives are this accurate. If yours went on changing while deals were worked, this figure says nothing about new leads. If it did not, it deserves to decide who gets called first.`,
     };
   if (r.auc >= 0.75)
     return {

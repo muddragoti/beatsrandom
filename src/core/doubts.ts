@@ -9,6 +9,8 @@ import {
   isNo,
   isOpen,
   lostReason,
+  nextDateColumn,
+  nextStepColumn,
   readOutcome,
   saysOnlyNo,
   statusWithOpen,
@@ -16,7 +18,7 @@ import {
 } from "./columns.js";
 import { select, type Selection, type Source, type Way } from "./select.js";
 import { listed } from "./share.js";
-import { isBlank, noScore, readScores, type ScoreColumn } from "./values.js";
+import { isBlank, noScore, readDates, readScores, type ScoreColumn } from "./values.js";
 import { FAR, MIN_LOSSES, MIN_WINS, picks, side, verdict } from "./verdict.js";
 
 /** A handful of leads under an unknown status is not worth a question, only a note. */
@@ -298,6 +300,16 @@ function lostOrOpen(
       open: (i) => !(closed[i]! <= today),
       says: "is blank or still to come",
     });
+  const next = nextStepColumn(table, roles);
+  if (next >= 0) {
+    const v = column(next);
+    signs.push({ column: next, open: (i) => !isBlank(v[i]!), says: "still names something to do" });
+  }
+  const again = nextDateColumn(table, roles);
+  if (again >= 0) {
+    const v = readDates(column(again)).values;
+    signs.push({ column: again, open: (i) => v[i]! > today, says: "is still to come" });
+  }
   const why = lostReason(table, roles);
   if (why >= 0) {
     const v = column(why);
@@ -321,7 +333,6 @@ function lostOrOpen(
         `For ${count(other.notYet)} leads that were counted as lost, ${name(sign.column)} ${sign.says}. Leaving them out as still open leads to the same verdict.`,
       );
   }
-  if (status >= 0) return;
   const strange = strangeStatus(
     table,
     roles,
@@ -341,7 +352,7 @@ function lostOrOpen(
     .sort((a, b) => sizes.get(b)! - sizes.get(a)!)
     .slice(0, MANY);
   for (const open of inOrder(s, cells, common)) {
-    const other = select(s, { open: (i) => open.has(cells[i]!) });
+    const other = select(s, { open: (i) => open.has(cells[i]!) || isOpen(cells[i]!) });
     if (other.losses < MIN_LOSSES || side(other.verdict) === side(main.verdict)) continue;
     const label = (v: string) =>
       v === ""

@@ -62,6 +62,8 @@ export type VerdictKind =
   | "fit-not-buyers"
   /** It only looks good because low scores were never called. */
   | "called-not-buyers"
+  /** No better than a coin over all leads, but the few best-scored ones do win far more often. */
+  | "top-only"
   /** Nearly every loss was a bad fit, or was never called, so nothing shows whether it can tell who buys. */
   | "buyers-untested";
 
@@ -91,6 +93,15 @@ export interface CapacityPoint {
   high: number;
   /** Wins found when working the same number of leads in random order. */
   random: number;
+}
+
+/** The best-scored few, when they win far more often than the rest although the score as a whole hardly helps. */
+export interface TopGroup {
+  leads: number;
+  wins: number;
+  rate: number;
+  /** The win rate of all other leads. */
+  rest: number;
 }
 
 export interface Leak {
@@ -189,7 +200,10 @@ export interface Report {
   money: Money | null;
   excluded: { reason: string; count: number }[];
   /** The names of the columns that were used. Null when there was none. */
-  columns: Record<"score" | "outcome" | "lost" | "created" | "closed" | "segment" | "company", string | null>;
+  columns: Record<
+    "score" | "outcome" | "lost" | "created" | "closed" | "segment" | "company" | "calls",
+    string | null
+  >;
   scoreKind: ScoreKind;
   distinctScores: number;
   /** Null when there is nothing to compare, or when the file could be read in two ways that disagree. */
@@ -212,6 +226,11 @@ export interface Report {
   leaks: Leak[];
   challenger: Challenger | null;
   challengerSkipped: string | null;
+  /** Columns kept out of the points table, because they go on growing while a lead is worked. */
+  growing: string[];
+  top: TopGroup | null;
+  /** The lowest score, when the file seems to hold only leads above a cut-off. */
+  cutAt: number | null;
   warnings: string[];
 }
 

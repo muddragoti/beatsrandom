@@ -11,6 +11,8 @@ import {
   type Report,
 } from "../src/core/index.js";
 import { rng } from "../src/core/math.js";
+import { keepsGrowing } from "../src/core/related.js";
+import { atLeast } from "../src/core/top.js";
 import { beatsCoin, side } from "../src/core/verdict.js";
 import { file, normals, type Row } from "./helpers.js";
 
@@ -495,5 +497,242 @@ describe("what to do next, and how the score did last time", () => {
     expect(sinceLast(good, make(0.2, 9))).toMatchObject({ worse: true });
     expect(sinceLast(good, make(0.9, 9))!.text).toContain("could be luck");
     expect(sinceLast({ result: make(0.2, 9).result! }, make(0.9))!.text).toContain("clearly got better");
+  });
+});
+
+describe("columns that go on growing while a lead is worked", () => {
+  const make = (heads: string[]): Report => {
+    const r = rng(21),
+      z = normals(22);
+    return check([
+      ["Lead Score", "Outcome", "Created Date", "Industry", ...heads],
+      ...Array.from({ length: 1500 }, (_, i): Row => {
+        const won = r() < 0.3;
+        return [
+          points(z()),
+          won ? "Won" : "Lost",
+          iso(START + i * 0.3 * DAY),
+          ["Retail", "Health", "Software"][Math.floor(3 * r())]!,
+          ...heads.map(() => Math.max(0, Math.round((won ? 6.5 : 5) + 2 * z()))),
+        ];
+      }),
+    ]);
+  };
+  it("does not build a points table from them, and says so", () => {
+    const heads = ["Number of Sales Activities", "Number of Pageviews", "Emails Opened", "Meetings Booked"],
+      r = make(heads);
+    // The first one says how much each lead was worked, so it is used for that.
+    expect(r.columns.calls).toBe(heads[0]);
+    expect(r.growing).toEqual(heads.slice(1));
+    expect(r.challenger!.rules.map((x) => x.column)).toEqual(["Industry"]);
+    expect(r.next).not.toContain("points table");
+    expect(toMarkdown(r)).toContain('The table may not use "Number of Pageviews"');
+  });
+  it("uses them when their name says that they date from the first day", () => {
+    const r = make(["Pageviews at creation"]);
+    expect(r.growing).toEqual([]);
+    expect(r.next).toContain('It uses "Pageviews at creation');
+    expect(r.next).toContain("known the day a lead arrives");
+  });
+  it("leaves facts about the lead alone", () => {
+    for (const h of ["Employees", "Lead Source", "Country", "Demo Requested", "Last Name", "First Page Seen"])
+      expect(keepsGrowing(h), h).toBe(false);
+  });
+});
+
+describe("files with only the leads above a cut-off", () => {
+  const make = (over: number, skill: number): Report => {
+    const r = rng(31),
+      z = normals(32),
+      rows: Row[] = [["Lead Score", "Outcome"]];
+    while (rows.length < 1500) {
+      const won = r() < 0.25,
+        s = Math.max(0, Math.min(100, Math.round(50 + 18 * (z() + (won ? skill : 0)))));
+      if (s >= over) rows.push([s, won ? "Won" : "Lost"]);
+    }
+    return check(rows);
+  };
+  it("says so, and does not advise on them", () => {
+    const r = make(65, 0.7);
+    expect(r.cutAt).toBe(65);
+    expect(r.caveats.join()).toContain("No lead here scores below 65");
+    if (r.verdict.kind === "barely") expect(r.next).toContain("Check again with every lead");
+    expect(make(65, 0).next).toContain("Change nothing until then");
+  });
+  it("stays silent when scores thin out towards the lowest", () => {
+    for (const skill of [0, 0.7]) expect(make(0, skill).cutAt).toBe(null);
+  });
+});
+
+describe("high scores that were called more often", () => {
+  const make = (seed: number, skill: number, follows: boolean): Report => {
+    const r = rng(seed),
+      z = normals(seed + 40);
+    return check([
+      ["Lead Score", "Outcome", "Times Called"],
+      ...Array.from({ length: 1800 }, (): Row => {
+        const s = z(),
+          calls = 1 + Math.floor(3 * r()) + (follows && s > 0 ? 4 : 0),
+          won = r() < 1 - (1 - 0.06 * Math.exp(skill * s)) ** calls;
+        return [points(s), won ? "Won" : "Lost", calls];
+      }),
+    ]);
+  };
+  it("does not credit the score with it", () => {
+    // By chance alone it happens in 1 of 40.
+    expect(DRAWS.filter((s) => beatsCoin(make(s, 0, true).verdict)).length).toBeLessThanOrEqual(3);
+    const r = make(100, 0, true);
+    expect(r.verdict.title).toBe("Effort may explain it, not the score");
+    expect(r.columns.calls).toBe("Times Called");
+  });
+  it("leaves a good score good", () => {
+    const r = make(3, 0.8, true);
+    expect(beatsCoin(r.verdict)).toBe(true);
+    expect(r.caveats.join()).toContain("Among leads worked about as much");
+    expect(make(3, 0.8, false).caveats).toEqual([]);
+  });
+});
+
+describe("a score that stopped working lately", () => {
+  const make = (seed: number, until: number): Report => {
+    const r = rng(seed),
+      z = normals(seed + 40);
+    return check([
+      ["Lead Score", "Outcome", "Created Date", "Close Date"],
+      ...Array.from({ length: 2000 }, (_, i): Row => {
+        const won = r() < 0.25,
+          day = START + i * 0.3 * DAY;
+        return [
+          points(z() + (won && i < 2000 * until ? 0.9 : 0)),
+          won ? "Won" : "Lost",
+          iso(day),
+          iso(day + (3 + 20 * r()) * DAY),
+        ];
+      }),
+    ]);
+  };
+  it("gives no verdict for old and new leads together", () => {
+    for (const until of [0.7, 0.85])
+      for (const s of DRAWS.slice(0, 10))
+        expect(make(s, until).verdict.title).toBe("The score changed over time");
+    expect(make(100, 0.8).verdict.detail).toMatch(/newest \d+% of leads, those since 2026-\d\d-\d\d/);
+  });
+  it("hardly ever says so of a score that did not change", () => {
+    expect(DRAWS.filter((s) => make(s, 1).verdict.kind === "unclear").length).toBeLessThanOrEqual(2);
+  });
+});
+
+describe("a score that is only right at the very top", () => {
+  const make = (seed: number, top: number): Report => {
+    const r = rng(seed);
+    return check([
+      ["Lead Score", "Outcome"],
+      ...Array.from({ length: 3000 }, (): Row => {
+        const best = r() < 0.02;
+        return [
+          best ? 80 + Math.floor(20 * r()) : Math.floor(60 * r()),
+          r() < (best ? top : 0.1) ? "Won" : "Lost",
+        ];
+      }),
+    ]);
+  };
+  it("does not tell a team to drop it", () => {
+    const found = DRAWS.map((s) => make(s, 0.5)).filter((r) => r.top);
+    expect(found.length).toBeGreaterThanOrEqual(37);
+    for (const r of found) {
+      expect(r.verdict.title).toMatch(/at the very top$/);
+      expect(r.next).toMatch(/^Call the \d+ best-scored leads first/);
+    }
+    expect(found.filter((r) => r.top!.leads < 150).length).toBeGreaterThanOrEqual(30);
+  });
+  it("does not see one where there is none", () => {
+    expect(DRAWS.filter((s) => make(s, 0.1).top).length).toBeLessThanOrEqual(2);
+  });
+  it("knows the odds of so many wins", () => {
+    expect(atLeast(0, 10, 0.3)).toBe(1);
+    // scipy.stats.binom.sf(5, 20, 0.1) and binom.sf(29, 60, 0.4)
+    expect(atLeast(6, 20, 0.1)).toBeCloseTo(0.0112531341, 8);
+    expect(atLeast(30, 60, 0.4)).toBeCloseTo(0.0746, 3);
+  });
+});
+
+describe("few or oddly named companies", () => {
+  const make = (firms: number, each: number, head: string, filled = 1): Report => {
+    const r = rng(8),
+      z = normals(9),
+      rows: Row[] = [["Email", head, "Lead Score", "Outcome"]];
+    for (let c = 0; c < firms; c++) {
+      const won = r() < 0.35,
+        s = z();
+      for (let k = 0; k < each; k++)
+        rows.push([
+          filled < 1 ? `p${k}@corp${c}.example` : "",
+          r() < filled ? `Corp ${c}` : "",
+          points(0.9 * s + 0.4 * z()),
+          won ? "Won" : "Lost",
+        ]);
+    }
+    return check(rows);
+  };
+  it("does not judge a score on 25 companies", () => {
+    const r = make(25, 14, "Company");
+    expect(r.verdict).toMatchObject({ kind: "not-enough-data", title: "Not enough companies yet" });
+    expect(r.challenger).toBe(null);
+  });
+  it.each(["Firm", "Client", "Customer Name", "Company Name"])("reads them from %s", (head) => {
+    expect(make(120, 6, head).columns.company).toBe(head);
+  });
+  it("goes by the email address where the company is blank", () => {
+    const r = make(150, 6, "Company Name", 0.07);
+    expect(r.columns.company).toBe("Email");
+    expect(r.warnings.join()).toContain("come from 150 companies");
+  });
+  it("does not take a kind of business for a company", () => {
+    const r = rng(4);
+    const x = check([
+      ["Lead Score", "Outcome", "Business"],
+      ...Array.from({ length: 400 }, (_, i): Row => [
+        Math.floor(100 * r()),
+        r() < 0.3 ? "Won" : "Lost",
+        ["Retail", "Health", "Software"][i % 3]!,
+      ]),
+    ]);
+    expect(x.columns.company).toBe(null);
+    expect(x.verdict.kind).not.toBe("not-enough-data");
+  });
+});
+
+describe("signs that a lead is still open, beside a plain no", () => {
+  const make = (
+    head: string,
+    open: (r: () => number) => string,
+    lost: (r: () => number) => string,
+  ): Report => {
+    const r = rng(12),
+      z = normals(13);
+    return check([
+      ["Lead Score", "Won", head],
+      ...Array.from({ length: 1500 }, (): Row => {
+        const u = r(),
+          is = u < 0.35 ? "open" : u < 0.53 ? "won" : "lost";
+        return [
+          points(z() - (is === "open" ? 1.2 : 0)),
+          is === "won" ? "Yes" : "No",
+          is === "open" ? open(r) : is === "won" ? "" : lost(r),
+        ];
+      }),
+    ]);
+  };
+  it.each<[string, string, string]>([
+    ["Next Step", "Send quote", ""],
+    ["Next follow-up date", "2027-02-01", ""],
+    ["Lead Status", "Nurture", "No response"],
+  ])("asks when %s shows it", (head, open, lost) => {
+    const r = make(
+      head,
+      (x) => (head === "Lead Status" && x() < 0.1 ? "Contacted" : open),
+      (x) => (head === "Lead Status" && x() < 0.4 ? "Chose another" : lost),
+    );
+    expect(r.verdict).toMatchObject({ kind: "unclear", title: "Which leads were lost?" });
   });
 });

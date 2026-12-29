@@ -4,6 +4,7 @@ import {
   capacityAt,
   challengerText,
   countedText,
+  growingText,
   MIN_LOSSES,
   MIN_WINS,
   moneyText,
@@ -84,20 +85,20 @@ function verdict(r: Report, enough: boolean): HTMLElement {
         "p",
         { class: "when" },
         h("strong", null, "Is this the score from the day each lead arrived? "),
-        "If it is today's score, it may already know who bought, and the real answer is worse.",
+        `If it is today's score, it may already know who bought${x.low > 0.5 ? ", and the real answer is worse" : ", and this result says nothing about new leads"}.`,
       ),
     );
     if (r.verdict.kind === "strong" || r.verdict.kind === "useful" || r.verdict.kind === "barely")
-      if (!r.excluded.some((e) => e.reason === "never called"))
+      if (!r.columns.calls)
         left.append(
           h(
             "p",
             { class: "when" },
             h("strong", null, "Did reps call high scores first? "),
-            "Then low scores had less chance to win, which flatters any score. Add a column with the number of calls, and leads that nobody called are left out.",
+            "Then low scores had less chance to win, which flatters any score. Add a column with the number of calls, and leads are compared with others that were called as often.",
           ),
         );
-  } else if (r.verdict.kind === "not-enough-data") {
+  } else if (r.verdict.kind === "not-enough-data" && (r.wins < MIN_WINS || r.losses < MIN_LOSSES)) {
     left.append(
       progress("Wins", r.wins, MIN_WINS),
       progress("Losses", r.losses, MIN_LOSSES),
@@ -254,6 +255,7 @@ function challenger(r: Report): HTMLElement {
       { label: "Points table", result: c.challenger, tone: "plain" },
     ]),
     h("p", { class: "fine" }, splitText(c)),
+    r.growing.length ? h("p", { class: "fine" }, growingText(r)) : null,
     h(
       "details",
       { class: "as-table" },

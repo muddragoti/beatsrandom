@@ -27,6 +27,7 @@ export {
   segmentText,
   settledText,
   splitText,
+  growingText,
   trendText,
   type ShareFacts,
 } from "./share.js";

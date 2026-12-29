@@ -29,6 +29,42 @@ const check = (rows: Row[], mapping: Partial<Mapping> = {}): Report =>
 const points = (z: number) => Math.max(1, Math.min(99, Math.round(50 + 14 * z)));
 const DRAWS = Array.from({ length: 40 }, (_, i) => 100 + i);
 
+describe("calls that were not always written down", () => {
+  it("do not switch off the check for effort", () => {
+    let fooled = 0;
+    for (const seed of DRAWS) {
+      const r = rng(seed),
+        rows: Row[] = [["Lead Score", "Number of Calls", "Outcome"]];
+      for (let i = 0; i < 1500; i++) {
+        const q = r(),
+          calls = 1 + Math.floor(15 * (0.6 * q + 0.4 * r()));
+        rows.push([Math.round(q * 99), r() < 0.25 ? "" : calls, r() < 0.03 * calls ? "Won" : "Lost"]);
+      }
+      if (beatsCoin(check(rows).verdict)) fooled++;
+    }
+    expect(fooled).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("one company with a third of the leads", () => {
+  it("gets no verdict from its own luck", () => {
+    for (const seed of DRAWS) {
+      const r = rng(seed),
+        rows: Row[] = [["Lead ID", "Company", "Lead Score", "Outcome"]],
+        giant = r() < 0.5;
+      for (let i = 0; i < 450; i++)
+        rows.push(
+          i < 150
+            ? [i, "Giant", 70 + Math.floor(r() * 9), giant ? "Won" : "Lost"]
+            : [i, `Firm ${i}`, Math.floor(r() * 100), r() < 0.3 ? "Won" : "Lost"],
+        );
+      const v = check(rows).verdict;
+      expect(v.kind).toBe("not-enough-data");
+      expect(v.detail).toContain("The largest has 150");
+    }
+  });
+});
+
 describe("several contacts from one company", () => {
   /** Neither the score nor the outcome differs between colleagues, and the score knows nothing. */
   const useless = (seed: number, colleagues: number, head: string): Report => {

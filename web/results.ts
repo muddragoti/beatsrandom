@@ -4,11 +4,15 @@ import {
   capacityAt,
   challengerText,
   countedText,
+  dayText,
   growingText,
   MIN_LOSSES,
   MIN_WINS,
   moneyText,
+  pairText,
+  payoff,
   picks,
+  rateText,
   segmentText,
   settledText,
   shareFacts,
@@ -17,6 +21,7 @@ import {
   splitText,
   toMarkdown,
   trendText,
+  versusText,
   type Report,
 } from "../src/core/index.js";
 import { bandBars, calibrationRows, capacityChart, coins, ranges } from "./charts.js";
@@ -25,6 +30,8 @@ import { asTable, h, int, pct, plural, table } from "./dom.js";
 interface Context {
   invented: boolean;
   weeks: number | null;
+  /** Puts scores back with a history file. Resolves to what went wrong, or to nothing when a new answer is on the page. */
+  putBack: (file: File) => Promise<string | null>;
 }
 const p3 = (p: number) => (p < 0.001 ? "under 0.001" : p.toFixed(3));
 const block = (title: string, lead: string | null, ...kids: (Node | null)[]) =>
@@ -37,13 +44,14 @@ const block = (title: string, lead: string | null, ...kids: (Node | null)[]) =>
 
 export function results(r: Report, c: Context): HTMLElement[] {
   const enough = answered(r);
-  const out: (HTMLElement | null)[] = [verdict(r, enough)];
-  if (!enough && r.cohortTrend) out.push(time(r));
+  const out: (HTMLElement | null)[] = [verdict(r, enough, c)];
+  if (!enough && r.cohorts.length) out.push(time(r));
   if (enough) {
     if (r.leaks.length) out.push(leaks(r));
     out.push(
-      capacity(r, c),
+      payoff(r) ? capacity(r, c) : null,
       byScore(r),
+      versus(r),
       challenger(r),
       time(r),
       segments(r),
@@ -55,7 +63,7 @@ export function results(r: Report, c: Context): HTMLElement[] {
   return out.filter((x) => x !== null);
 }
 
-function verdict(r: Report, enough: boolean): HTMLElement {
+function verdict(r: Report, enough: boolean, c: Context): HTMLElement {
   const x = r.result;
   const left = h(
     "div",
@@ -70,24 +78,23 @@ function verdict(r: Report, enough: boolean): HTMLElement {
         "p",
         { class: "score-line" },
         h("strong", null, picks(x.auc)),
-        h(
-          "span",
-          null,
-          "winners picked in 100 tries",
-          h("br", null),
-          `Likely range ${span(x.low, x.high)}. A coin gets 50.`,
-        ),
+        h("span", null, "in 100", h("br", null), `Likely range ${span(x.low, x.high)}. A coin gets 50.`),
       ),
     );
+    left.append(h("p", { class: "pair" }, pairText));
+    if (rateText(r)) left.append(h("p", { class: "rates" }, rateText(r)));
     if (r.next) left.append(h("p", { class: "next" }, h("strong", null, "What to do. "), r.next));
-    left.append(
-      h(
-        "p",
-        { class: "when" },
-        h("strong", null, "Is this the score from the day each lead arrived? "),
-        `If it is today's score, it may already know who bought${x.low > 0.5 ? ", and the real answer is worse" : ", and this result says nothing about new leads"}.`,
-      ),
-    );
+    if (r.rebuilt) left.append(h("p", { class: "when" }, h("strong", null, "Day-one scores. "), dayText(r)));
+    else
+      left.append(
+        h(
+          "p",
+          { class: "when" },
+          h("strong", null, "Is this the score from the day each lead arrived? "),
+          `If it is today's score, it may already know who bought${x.low > 0.5 ? ", and the real answer is worse" : ", and this result says nothing about new leads"}.`,
+        ),
+        ...(c.invented || r.scoreKind !== "number" ? [] : [putBack(c)]),
+      );
     if (r.verdict.kind === "strong" || r.verdict.kind === "useful" || r.verdict.kind === "barely")
       if (!r.columns.calls)
         left.append(
@@ -113,18 +120,37 @@ function verdict(r: Report, enough: boolean): HTMLElement {
     left.append(h("p", { class: "when" }, h("strong", null, "Newest leads left out. "), settledText(r)));
   if (r.counted.won.length || r.counted.lost.length)
     left.append(h("p", { class: "counted" }, countedText(r)));
-  const notes = [...r.excluded.map((e) => `${plural(e.count, "row")} left out: ${e.reason}.`), ...r.warnings];
-  if (notes.length)
+  // A question comes first. Otherwise the first notes are worth reading, and the rest is there for whoever wants it.
+  const first = r.verdict.kind === "unclear" ? [] : r.warnings.slice(0, SHOWN),
+    rest = [
+      ...r.warnings.slice(first.length),
+      ...r.excluded.map((e) => `${plural(e.count, "row")} left out: ${e.reason}.`),
+    ];
+  const bullets = (notes: string[]) =>
+    h(
+      "ul",
+      null,
+      notes.map((n) => h("li", null, n)),
+    );
+  if (first.length || rest.length)
     left.append(
       h(
-        "details",
-        { class: "notes", open: r.warnings.length > 0 },
-        h("summary", null, plural(notes.length, "note"), " about this file"),
-        h(
-          "ul",
-          null,
-          notes.map((n) => h("li", null, n)),
-        ),
+        "div",
+        { class: "notes" },
+        first.length ? bullets(first) : null,
+        rest.length
+          ? h(
+              "details",
+              null,
+              h(
+                "summary",
+                null,
+                plural(rest.length, first.length ? "more note" : "note"),
+                " about this file",
+              ),
+              bullets(rest),
+            )
+          : null,
       ),
     );
   return h(
@@ -144,6 +170,52 @@ function verdict(r: Report, enough: boolean): HTMLElement {
     ),
   );
 }
+/** Notes shown without a click. */
+const SHOWN = 2;
+
+/** Takes HubSpot's export of the score's history, for a file that holds today's scores. */
+function putBack(c: Context): HTMLElement {
+  const problem = h("p", { class: "problem", role: "alert", hidden: true }),
+    label = h("label", { class: "second", for: "history" }, "Choose the history file");
+  const input = h("input", {
+    type: "file",
+    id: "history",
+    accept: ".csv,.tsv,.txt,text/csv",
+    class: "sr",
+    onchange: () => {
+      const f = input.files?.[0];
+      if (!f) return;
+      label.textContent = "Putting scores back";
+      problem.hidden = true;
+      void c.putBack(f).then((p) => {
+        if (p === null) return;
+        label.textContent = "Choose the history file";
+        input.value = "";
+        problem.textContent = p;
+        problem.hidden = false;
+      });
+    },
+  });
+  return h(
+    "details",
+    { class: "rebuild" },
+    h("summary", null, "On HubSpot? Put back the scores from that day"),
+    h(
+      "p",
+      null,
+      "In HubSpot, open Settings, then Properties. Hover over your score, choose More, then Export property history, as a CSV. Choose that file here. This list also needs HubSpot's Record ID and Create Date. Each lead gets the score it had one day after it was created.",
+    ),
+    h(
+      "p",
+      null,
+      "This follows HubSpot's description of that export. It has not been tried on a real one yet, so it refuses a file whose newest scores do not match this list.",
+    ),
+    input,
+    label,
+    problem,
+  );
+}
+
 const progress = (label: string, have: number, need: number) =>
   h(
     "div",
@@ -240,6 +312,24 @@ function byScore(r: Report): HTMLElement {
     asTable(
       ["Score", "Leads", "Wins", "Win rate", "Against average"],
       r.bands.map((b) => [b.label, int(b.leads), int(b.wins), pct(b.rate, 1), `${b.lift.toFixed(2)}x`]),
+    ),
+  );
+}
+
+function versus(r: Report): HTMLElement | null {
+  const v = r.versus;
+  if (!v) return null;
+  return block(
+    "Which score is better?",
+    versusText(r),
+    ranges([
+      { label: r.columns.score!, result: v.score },
+      { label: v.column, result: v.other, tone: "plain" },
+    ]),
+    h(
+      "p",
+      { class: "fine" },
+      `The gap is ${between(v.differenceLow, v.differenceHigh, (x) => (x * 100).toFixed(1))} in 100, counted as the second score minus the first, with p ${v.pValue < 0.001 ? "under 0.001" : `= ${v.pValue.toFixed(3)}`}.`,
     ),
   );
 }
@@ -362,7 +452,7 @@ function share(r: Report, c: Context): HTMLElement {
   const img = h("img", {
     width: 1200,
     height: 630,
-    alt: `Share card. ${r.verdict.title}. ${picks(r.result!.auc)} winners picked in 100 tries, against 50 for a coin.`,
+    alt: `Share card. ${r.verdict.title}. Shown a lead you won and one you lost, it ranks the winner higher ${picks(r.result!.auc)} times in 100. A coin gets 50.`,
   });
   const ready = cardSvg(r, c.invented).then((svg) => {
     img.src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));

@@ -2,6 +2,7 @@ import type { AucResult, Cohort, Report } from "./types.js";
 import { auc, compareIndependent, type Groups } from "./auc.js";
 import { holm } from "./math.js";
 import { DAY, isBlank } from "./values.js";
+import { firmsIn, tooFewFirms } from "./verdict.js";
 
 const SMALL = 10;
 /** Groups listed whatever their size, and the most that are ever compared. */
@@ -43,6 +44,17 @@ function subset(
           )
         : null,
   };
+}
+
+/** One part of the leads, to be compared with another. It needs enough companies of its own, like the whole file does. */
+function part(
+  score: Float64Array,
+  won: Uint8Array,
+  rows: number[],
+  company: Groups | null,
+): AucResult | null {
+  if (company && tooFewFirms(firmsIn(rows.map((r) => company[r]!)))) return null;
+  return subset(score, won, rows, company, 20).result;
 }
 
 export function overTime(
@@ -88,8 +100,8 @@ export function overTime(
 
   const settled = rows.filter((i) => created[i]! <= cutoff);
   const half = Math.floor(settled.length / 2);
-  const early = subset(score, won, settled.slice(0, half), company, 20).result,
-    late = subset(score, won, settled.slice(half), company, 20).result;
+  const early = part(score, won, settled.slice(0, half), company),
+    late = part(score, won, settled.slice(half), company);
   return { cohorts, trend: early && late ? { early, late, pValue: compareIndependent(early, late) } : null };
 }
 
@@ -108,17 +120,28 @@ export function changePoint(
   const rows = [...score.keys()]
     .filter((i) => created[i]! <= cutoff)
     .sort((a, b) => created[a]! - created[b]!);
-  let best: ReturnType<typeof changePoint> = null;
+  let best: (Omit<NonNullable<ReturnType<typeof changePoint>>, "since" | "share"> & { at: number }) | null =
+    null;
   for (const f of LATE) {
     const at = Math.floor(rows.length * f),
-      early = subset(score, won, rows.slice(0, at), company, 20).result,
-      late = subset(score, won, rows.slice(at), company, 20).result;
+      early = part(score, won, rows.slice(0, at), company),
+      late = part(score, won, rows.slice(at), company);
     if (!early || !late) continue;
     const pValue = compareIndependent(early, late);
-    if (!best || pValue < best.pValue)
-      best = { early, late, pValue, since: created[rows[at]!]!, share: 1 - f };
+    if (!best || pValue < best.pValue) best = { early, late, pValue, at };
   }
-  return best;
+  if (!best) return null;
+  // Leads can only be told apart by day, so what is said about them starts at the beginning of one.
+  const day = Math.floor(created[rows[best.at]!]! / DAY) * DAY,
+    first = rows.findIndex((i) => created[i]! >= day),
+    { early, late, pValue } = best;
+  return {
+    early: part(score, won, rows.slice(0, first), company) ?? early,
+    late: part(score, won, rows.slice(first), company) ?? late,
+    pValue,
+    since: day,
+    share: 1 - first / rows.length,
+  };
 }
 
 export function bySegment(

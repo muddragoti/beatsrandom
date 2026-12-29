@@ -48,8 +48,10 @@
     "bench:groups": "npm run build:lib && node bench/groups.mjs",
     "bench:companies": "npm run build:lib && node bench/companies.mjs",
     "bench:traps": "npm run build:lib && node bench/traps.mjs",
+    "bench:reasons": "npm run build:lib && node bench/reasons.mjs",
     "capture": "npm run build && node docs/capture.mjs",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "format": "prettier --write .",
+    "check": "npm run typecheck && npm run lint && prettier --check . && npm test && npm run build",
     "prepack": "npm run build:lib"
   },
   "devDependencies": {

@@ -1,3 +1,5 @@
+import type { Rebuilt } from "./history.js";
+
 /** A parsed spreadsheet. Every cell is kept as text until a column is interpreted. */
 export interface Table {
   headers: string[];
@@ -30,6 +32,8 @@ export interface Mapping {
   sure?: boolean;
   /** Only leads created on this day or later count, in milliseconds since 1970. For a score that was changed. */
   since?: number;
+  /** Another score in the same file, to be compared with the first. */
+  versus?: number;
   /** Other columns that could be the outcome, or the score. Leave them out, or empty, once a person has chosen. */
   rivals?: number[];
   scoreRivals?: number[];
@@ -62,6 +66,8 @@ export type VerdictKind =
   | "fit-not-buyers"
   /** It only looks good because low scores were never called. */
   | "called-not-buyers"
+  /** Some groups score higher and win more, but among leads of one group it is no help. */
+  | "groups-not-leads"
   /** No better than a coin over all leads, but the few best-scored ones do win far more often. */
   | "top-only"
   /** Nearly every loss was a bad fit, or was never called, so nothing shows whether it can tell who buys. */
@@ -135,6 +141,21 @@ export interface Challenger {
   differenceHigh: number;
   pValue: number;
   verdict: "challenger-wins" | "score-wins" | "no-clear-difference";
+}
+
+/** Two scores judged on the same leads. */
+export interface Versus {
+  column: string;
+  /** Leads that have both scores. */
+  leads: number;
+  score: AucResult;
+  other: AucResult;
+  /** The other score minus the first, with its range. */
+  difference: number;
+  differenceLow: number;
+  differenceHigh: number;
+  pValue: number;
+  better: "score" | "other" | null;
 }
 
 export interface Cohort {
@@ -226,6 +247,9 @@ export interface Report {
   leaks: Leak[];
   challenger: Challenger | null;
   challengerSkipped: string | null;
+  versus: Versus | null;
+  /** Set when scores were put back to the day each lead arrived. */
+  rebuilt: Rebuilt | null;
   /** Columns kept out of the points table, because they go on growing while a lead is worked. */
   growing: string[];
   top: TopGroup | null;

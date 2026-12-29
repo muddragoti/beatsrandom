@@ -1,3 +1,5 @@
+import { valueAt, type AsOf, type Version } from "../core/history.js";
+
 /**
  * Rebuilds each contact's score as it stood a set number of days after creation, from HubSpot's property history.
  * A score read today has often been raised by the sale itself, which makes any score look brilliant.
@@ -38,10 +40,6 @@ export interface PullResult {
   unknown: { property: string; contacts: number; leftOut: boolean }[];
 }
 
-interface Version {
-  value: string;
-  timestamp: string;
-}
 interface Contact {
   id: string;
   createdAt?: string;
@@ -49,11 +47,6 @@ interface Contact {
   propertiesWithHistory?: Record<string, Version[]>;
 }
 
-/**
- * HubSpot keeps up to 45 past values per contact property. At this length the oldest may be missing.
- * https://knowledge.hubspot.com/properties/export-property-history
- */
-export const HISTORY_LIMIT = 45;
 /** An extra column is left out when its past value is gone for more than this share of contacts. A judgement call. */
 const MANY_UNKNOWN = 0.05;
 const DAY = 86_400_000;
@@ -63,19 +56,6 @@ const CONTACTS = "/crm/objects/2026-09/contacts";
 const WIN_HOLDS = DAY;
 
 export class PullError extends Error {}
-
-export type AsOf = { known: true; value: string } | { known: false };
-
-/** The value a property held at `when`. Unknown, never guessed, if history may have been cut before then. */
-export function valueAt(history: Version[] | undefined, when: number): AsOf {
-  const h = (history ?? [])
-    .map((v) => ({ value: v.value ?? "", t: Date.parse(v.timestamp) }))
-    .filter((v) => !Number.isNaN(v.t))
-    .sort((a, b) => b.t - a.t);
-  const hit = h.find((v) => v.t <= when);
-  if (hit) return { known: true, value: hit.value };
-  return h.length >= HISTORY_LIMIT ? { known: false } : { known: true, value: "" };
-}
 
 function checkedBase(url: string): string {
   const u = new URL(url);

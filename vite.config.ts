@@ -29,10 +29,35 @@ const csp: Plugin = {
   ],
 };
 
+/** Link previews need whole addresses. They are only written when SITE_URL says where the page will live. */
+const preview: Plugin = {
+  name: "preview",
+  apply: "build",
+  transformIndexHtml: () => {
+    const site = process.env.SITE_URL?.replace(/\/*$/, "/"),
+      meta = (attrs: Record<string, string>) => ({ tag: "meta", attrs, injectTo: "head" as const });
+    return [
+      meta({ property: "og:title", content: "Does your lead score beat a coin flip?" }),
+      meta({
+        property: "og:description",
+        content: "Drop in a list of finished leads and find out. Free, and nothing leaves your browser.",
+      }),
+      meta({ property: "og:type", content: "website" }),
+      ...(site
+        ? [
+            meta({ property: "og:url", content: site }),
+            meta({ property: "og:image", content: `${site}social.png` }),
+            meta({ name: "twitter:card", content: "summary_large_image" }),
+          ]
+        : []),
+    ];
+  },
+};
+
 export default defineConfig({
   root: "web",
   base: "./",
-  plugins: [csp],
+  plugins: [csp, preview],
   worker: { format: "es" },
   preview: { open: false },
   build: {

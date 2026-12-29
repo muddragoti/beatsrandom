@@ -33,6 +33,12 @@ await p.screenshot({
   path: `${images}simpler.png`,
   clip: { x: box.x - edge, y: box.y + 1, width: box.width + 2 * edge, height: box.height - 2 },
 });
+// For link previews. The next build puts it beside the page.
+p = await open(1200, 630, "light", 1);
+await p.click('[data-example="coin-flip-score"]');
+await p.waitForSelector(".verdict h1");
+await settle(p);
+await p.screenshot({ path: fileURLToPath(new URL("../web/public/social.png", import.meta.url)) });
 p = await open(1280, 800, "dark");
 await p.click('[data-example="leaky-score"]');
 await p.waitForSelector(".leaks");

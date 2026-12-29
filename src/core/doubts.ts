@@ -100,7 +100,7 @@ export function findDoubts(
     else if (differ.length)
       out.open.push({
         title,
-        detail: `${names(differ)} could each ${could}, and they give different answers. Choose the ${choose} column and check again.`,
+        detail: `${names(differ)} could each ${could}, and they give different answers. Choose the ${choose} column and check again.${used === map.score ? " You can pick the other one to compare it with." : ""}`,
       });
     else if (agree.length)
       out.notes.push(

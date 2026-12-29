@@ -3,7 +3,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { HISTORY_LIMIT, pullHubSpot, valueAt, type PullOptions } from "../src/cli/hubspot.js";
+import { pullHubSpot, type PullOptions } from "../src/cli/hubspot.js";
+import { HISTORY_LIMIT, valueAt } from "../src/core/history.js";
 import { run } from "../src/cli/main.js";
 import type { Report } from "../src/core/index.js";
 

@@ -1,5 +1,6 @@
 import type { TopGroup } from "./types.js";
 import type { Groups } from "./auc.js";
+import { firmsIn } from "./verdict.js";
 
 const SHARES = [0.01, 0.02, 0.05, 0.1];
 /** Four sizes are tried, and the best one is shown. So each has to be far less likely than one in a hundred. */
@@ -46,8 +47,8 @@ export function topOnly(
       rest = (wins - own) / (n - rows.length),
       rate = own / rows.length;
     if (rows.length < FEWEST || rows.length > 0.2 * n || rate < LIFT * rest || rate > TOO_GOOD) continue;
-    // Colleagues are won or lost together, so each company counts once.
-    const each = company ? rows.length / new Set(rows.map((i) => company[i]!)).size : 1;
+    // Colleagues are won or lost together, so each company counts once, and a large one among strangers does too.
+    const each = company ? rows.length / firmsIn(rows.map((i) => company[i]!)).alike : 1;
     const luck = atLeast(Math.floor(own / each), Math.round(rows.length / each), rest);
     if (luck >= least) continue;
     least = luck;

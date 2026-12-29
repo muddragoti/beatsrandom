@@ -1,5 +1,5 @@
-import type { AucResult, CalibrationBin, Mapping, Report, Segment, Table, Verdict } from "./types.js";
-import { auc } from "./auc.js";
+import type { AucResult, CalibrationBin, Mapping, Report, Segment, Table, Verdict, Versus } from "./types.js";
+import { auc, comparePaired } from "./auc.js";
 import { challenge } from "./challenger.js";
 import {
   columnValues,
@@ -21,13 +21,14 @@ import { bySegment, changePoint, overTime, weeksIn } from "./groups.js";
 import { findLeaks } from "./leaks.js";
 import { bands, calibration, capacityCurve } from "./lift.js";
 import { moneyInTopFifth } from "./money.js";
+import type { Rebuilt } from "./history.js";
 import { nextStep } from "./next.js";
 import { companies, effort, keepsGrowing, tries } from "./related.js";
 import { readBoth, repeats, select, type Selection, type Source } from "./select.js";
 import { listed } from "./share.js";
 import { topOnly } from "./top.js";
 import { isBlank, readScores } from "./values.js";
-import { beatsCoin, FAR, picks, side, span, verdict } from "./verdict.js";
+import { beatsCoin, FAR, MIN_LOSSES, MIN_WINS, picks, side, span, verdict } from "./verdict.js";
 
 export interface Options {
   mapping?: Partial<Mapping>;
@@ -35,6 +36,8 @@ export interface Options {
   resamples?: number;
   /** The day the file is read, in milliseconds since 1970. Dates after it have not happened yet. Now, unless given. */
   today?: number;
+  /** What `rebuild` did to the table, so that the report can say so. */
+  rebuilt?: Rebuilt;
 }
 
 /** A score out of 10, 20 or 50 is not a percentage. One that never passes this is not taken for a chance of winning. */
@@ -80,7 +83,11 @@ export function analyze(file: Table, options: Options = {}): Report {
     throw new InputError(`Nothing in "${outcomeName}" is marked as a win. Choose which values mean won.`);
   if (!map.filledMeansWon && map.lost.length === 0 && !map.lostFilled && map.lostColumn !== EVERYONE_ELSE)
     throw new InputError(
-      `Nothing in "${outcomeName}" is marked as a loss. Choose which values mean lost, or the column where lost leads are marked.`,
+      `Nothing in "${outcomeName}" is marked as a loss, so this file does not say which leads were lost. ${
+        /life ?cycle/i.test(outcomeName) && !table.headers.some((h) => /lead.?status/i.test(h))
+          ? `HubSpot keeps that in "Lead Status". Add that column to your export and try again.`
+          : "Choose which values mean lost, or the column where lost leads are marked."
+      }`,
     );
 
   const warnings = [...table.warnings];
@@ -116,6 +123,7 @@ export function analyze(file: Table, options: Options = {}): Report {
     },
     { reason: `still open, going by "${name(main.settles?.column ?? -1)}"`, count: main.notYet },
     { reason: "marked as a bad fit, so never a real prospect", count: main.badFit },
+    { reason: "the lowest score there is, which hardly any won lead has", count: main.floor },
     { reason: "no score", count: main.noScore },
     { reason: "score could not be read", count: main.badScore },
     { reason: "an exact copy of another row", count: copies.size },
@@ -138,8 +146,10 @@ export function analyze(file: Table, options: Options = {}): Report {
     );
   const missing = missingDates(table, map);
   if (missing) warnings.push(missing);
+  const alone = company && main.result && auc(score, won).se,
+    crowd = alone ? Math.max(1, (main.result!.se / alone) ** 2) : 1;
   const firms = company && new Set(company).size;
-  if (firms && keep.length / firms >= COLLEAGUES)
+  if (firms && keep.length / firms >= COLLEAGUES && crowd > 1)
     warnings.push(
       `The ${count(keep.length)} leads come from ${count(firms)} companies, going by "${source.company!.name}". Colleagues tend to be won or lost together, so the likely ranges are wider than for as many strangers.`,
     );
@@ -158,7 +168,8 @@ export function analyze(file: Table, options: Options = {}): Report {
 
   // The scores as they are written. Those in `score` may stand for a place among the scores of one month.
   const raw = Float64Array.from(keep, (i) => scores.values[i]!);
-  const cutAt = rank || (scores.kind !== "number" && scores.kind !== "percent") ? null : cutOff(raw);
+  const lowest = rank || (scores.kind !== "number" && scores.kind !== "percent") ? null : cutOff(raw),
+    cutAt = lowest !== null && scores.values.some((v) => v < lowest) ? null : lowest;
 
   const base = {
     version: 1 as const,
@@ -169,6 +180,7 @@ export function analyze(file: Table, options: Options = {}): Report {
     counted: main.counted,
     caveats: [
       assumedLost(source, main),
+      doubts.open.length ? "" : uncounted(source, main),
       cutAt === null
         ? ""
         : `No lead here scores below ${cutAt}. If lower ones were left out of the file, the score looks weaker than it is, because its easiest calls are missing.`,
@@ -188,6 +200,8 @@ export function analyze(file: Table, options: Options = {}): Report {
     growing: [] as string[],
     top: null,
     cutAt,
+    versus: null as Versus | null,
+    rebuilt: options.rebuilt ?? null,
     scoreKind: scores.kind,
     distinctScores,
     warnings,
@@ -231,19 +245,33 @@ export function analyze(file: Table, options: Options = {}): Report {
     const s = scores.values[i]!;
     if (!labels.has(s)) labels.set(s, scoreRaw[i]!.trim());
   });
-  const alone = company && main.result && auc(score, won).se,
-    crowd = alone ? Math.max(1, (main.result!.se / alone) ** 2) : 1;
+  // Where scores stand for a place among others, the number itself is gone.
+  const replaced = score.some((s, k) => s !== raw[k]),
+    order = [...new Set(score)].sort((a, b) => b - a);
   const band =
     keep.length > 0
       ? bands(
           score,
           won,
-          (s) => (scores.kind === "number" ? `Score ${labels.get(s)}` : (labels.get(s) ?? String(s))),
+          (s) =>
+            replaced
+              ? `Level ${order.indexOf(s) + 1}${s === order[0] ? ", best" : ""}`
+              : scores.kind === "number"
+                ? `Score ${labels.get(s)}`
+                : labels.get(s)!,
           crowd,
         )
       : { bands: [], are: "values" as const };
 
-  const used = new Set([map.score, map.outcome, lostIn, map.created, map.outcomeDate]);
+  if (enough && map.versus !== undefined && map.versus >= 0 && map.versus !== map.score) {
+    base.versus = against(table, map.versus, keep, raw, won, company);
+    if (!base.versus)
+      warnings.push(
+        `"${name(map.versus)}" could not be compared: too few of these leads have a score there.`,
+      );
+  }
+
+  const used = new Set([map.score, map.outcome, lostIn, map.created, map.outcomeDate, map.versus ?? -1]);
   const fields = enough
     ? table.headers
         .map((h, i) => ({ h, i }))
@@ -310,6 +338,59 @@ export function analyze(file: Table, options: Options = {}): Report {
     growing: candidates.filter((f) => keepsGrowing(f.name)).map((f) => f.name),
   };
   return { ...report, next: nextStep(report) };
+}
+
+/** Judges another score on the leads that have both. */
+function against(
+  t: Table,
+  column: number,
+  keep: number[],
+  raw: Float64Array,
+  won: Uint8Array,
+  company: Int32Array | null,
+): Versus | null {
+  const other = readScores(columnValues(t, column), t.delimiter).values,
+    rows = [...keep.keys()].filter((k) => !Number.isNaN(other[keep[k]!]!)),
+    a = rows.map((k) => raw[k]!),
+    b = rows.map((k) => other[keep[k]!]!),
+    w = rows.map((k) => won[k]!),
+    wins = w.reduce((x, y) => x + y, 0),
+    firms = company && rows.map((k) => company[k]!);
+  if (wins < MIN_WINS || rows.length - wins < MIN_LOSSES) return null;
+  const d = comparePaired(a, b, w, firms);
+  return {
+    column: t.headers[column]!,
+    leads: rows.length,
+    score: auc(a, w, firms),
+    other: auc(b, w, firms),
+    difference: d.difference,
+    differenceLow: d.low,
+    differenceHigh: d.high,
+    pValue: d.pValue,
+    better: d.pValue >= 0.05 ? null : d.difference > 0 ? "other" : "score",
+  };
+}
+
+/** Leads with a status nobody explained, as a share of the lost ones, from which on they can change the win rates. */
+const MANY_UNSURE = 0.05;
+
+/** Leads set aside for a status the tool does not know can leave the verdict alone and still double the win rates. */
+function uncounted(s: Source, main: Selection): string {
+  const { map } = s,
+    lostIn = map.lostColumn ?? -1;
+  if (map.lostFilled || lostIn === EVERYONE_ELSE || (map.filledMeansWon && lostIn < 0)) return "";
+  const top =
+      lostIn >= 0 ? unsureIn(s, main.settles, lostIn) : unsureIn(s, main.settles, map.outcome, () => false),
+    n = top.reduce((a, x) => a + x.n, 0);
+  if (!main.losses || n < MANY_UNSURE * main.losses) return "";
+  const rate = (x: Selection) => bands(x.score, x.won, String).bands.at(0),
+    all = select({ ...s, map: { ...map, lost: [...map.lost, ...top.map((x) => x.label.toLowerCase())] } }),
+    [now, then] = [main, all].map((x) => ({
+      top: rate(x)?.rate ?? 0,
+      every: x.wins / (x.wins + x.losses),
+    }));
+  const pc = (x: number) => `${Math.round(x * 100)}%`;
+  return `${count(n)} leads marked ${listed(top.slice(0, 3).map((x) => `"${x.label}"`))}${top.length > 3 ? " and other words" : ""} count as neither won nor lost. If they were lost, ${pc(then!.every)} of leads were won, not ${pc(now!.every)}, and ${pc(then!.top)} of the best-scored ones, not ${pc(now!.top)}. Say which they are and check again.`;
 }
 
 /** A cut-off this low on the scale, or one in a small file, is not worth a sentence. */

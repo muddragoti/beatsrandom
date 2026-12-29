@@ -20,6 +20,7 @@ flowchart LR
 
 ```mermaid
 flowchart TD
+  old[history.ts: the score of the day each lead arrived] -. HubSpot export .-> csv
   csv[csv.ts: text to rows] --> columns[columns.ts: which column is what]
   columns --> values[values.ts: scores, dates, grades]
   values --> select[select.ts: which leads count, and as what]

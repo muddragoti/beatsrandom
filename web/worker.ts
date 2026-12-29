@@ -8,6 +8,7 @@ import {
   InputError,
   parseCsv,
   readOutcome,
+  rebuild,
   type Mapping,
   type Report,
   type Table,
@@ -16,6 +17,7 @@ import {
 export type Ask =
   | { id: number; do: "load"; file: File | string }
   | { id: number; do: "analyze"; mapping: Mapping }
+  | { id: number; do: "history"; file: File; mapping: Mapping }
   | { id: number; do: "outcome" | "lost"; column: number };
 export interface OutcomeValues {
   counts: [string, number][];
@@ -40,6 +42,10 @@ export type Answer = { id: number } & (
 );
 
 let table: Table | null = null;
+/** HubSpot's export of the score's past values. It belongs to one leads file, and is used again when other columns are chosen. */
+let history: Table | null = null;
+const read = async (file: File | string) =>
+  parseCsv(typeof file === "string" ? file : decode(new Uint8Array(await file.arrayBuffer())));
 
 function outcomeOf(t: Table, column: number): OutcomeValues {
   if (column < 0) return { counts: [], many: false, won: [], lost: [], filledMeansWon: false, byDate: false };
@@ -66,7 +72,8 @@ function answer(id: number, t: Table, mapping: Mapping): Answer {
     lostIn: outcomeOf(t, mapping.lostColumn ?? -1),
   };
   try {
-    const report = analyze(t, { mapping });
+    const put = history && rebuild(t, history, mapping),
+      report = analyze(put?.table ?? t, { mapping, ...(put ? { rebuilt: put.rebuilt } : {}) });
     return { ...base, report, problem: null, weeks: report.weeks };
   } catch (e) {
     if (e instanceof InputError) return { ...base, report: null, problem: e.message, weeks: null };
@@ -79,13 +86,17 @@ self.onmessage = async (m: MessageEvent<Ask>) => {
   let a: Answer;
   try {
     if (q.do === "load") {
-      table = parseCsv(
-        typeof q.file === "string" ? q.file : decode(new Uint8Array(await q.file.arrayBuffer())),
-      );
+      history = null;
+      table = await read(q.file);
       a = answer(q.id, table, detectMapping(table));
     } else if (!table) a = { id: q.id, ok: false, problem: "Choose a file first." };
     else if (q.do === "analyze") a = answer(q.id, table, q.mapping);
-    else {
+    else if (q.do === "history") {
+      const h = await read(q.file);
+      rebuild(table, h, q.mapping); // says what is wrong before anything on the page changes
+      history = h;
+      a = answer(q.id, table, q.mapping);
+    } else {
       const mapping = {
         ...detectMapping(table),
         ...(q.do === "lost"

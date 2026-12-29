@@ -13,6 +13,7 @@ export {
 } from "./columns.js";
 export { auc, aucWithin, comparePaired, compareIndependent, type PairedResult } from "./auc.js";
 export { capacityAt } from "./lift.js";
+export { rebuild, type Rebuilt } from "./history.js";
 export { sinceLast, type Before } from "./since.js";
 export { answered, picks, span, MIN_WINS, MIN_LOSSES } from "./verdict.js";
 export {
@@ -26,6 +27,11 @@ export {
   moneyText,
   segmentText,
   settledText,
+  dayText,
+  pairText,
+  payoff,
+  rateText,
+  versusText,
   splitText,
   growingText,
   trendText,

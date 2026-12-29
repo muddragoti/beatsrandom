@@ -274,6 +274,7 @@ describe("the share card", () => {
     const f = shareFacts(r)!;
     expect(Object.keys(f).sort()).toEqual([
       "but",
+      "dayOne",
       "kind",
       "leads",
       "money",

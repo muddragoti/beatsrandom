@@ -14,7 +14,7 @@ import { ID_NAME } from "./fields.js";
 import { quantile } from "./math.js";
 import { listed } from "./share.js";
 import { DAY, isBlank, noScore, readDates } from "./values.js";
-import { beatsCoin, MIN_LOSSES, picks, side, span, verdict } from "./verdict.js";
+import { beatsCoin, firmsIn, MIN_LOSSES, MIN_WINS, picks, side, span, verdict } from "./verdict.js";
 
 /** Above this share of leads too new to judge, the whole report leaves them out. A judgement call. */
 const MANY_TOO_NEW = 0.1;
@@ -63,6 +63,8 @@ export interface Way {
   open?: (row: number) => boolean;
   /** Losses that were never real prospects. */
   notBadFits?: boolean;
+  /** Leave out leads with this score. */
+  notScore?: number;
 }
 
 /** The leads that go into the answer under one way of reading the file. */
@@ -82,6 +84,7 @@ export interface Selection {
   /** Leads left out because no date says how old they are. */ undated: number;
   /** Leads left out because nobody ever called them. */ uncalled: number;
   /** Lost leads left out because they never were a fit. */ badFit: number;
+  /** Leads left out because of a lowest score that no won lead has. */ floor: number;
   wins: number;
   losses: number;
   /** The values that made each lead count as won or lost, with how many leads each stands for. */
@@ -99,7 +102,7 @@ export interface Selection {
 const ANY = "any value";
 
 const judge = (r: AucResult | null, x: { wins: number; losses: number; company: Int32Array | null }) =>
-  verdict(r, x.wins, x.losses, x.company && new Set(x.company).size);
+  verdict(r, x.wins, x.losses, x.company && firmsIn(x.company));
 
 function pick(s: Source, way: Way): Selection {
   const { table: t, map, values, dates, skip } = s,
@@ -134,6 +137,7 @@ function pick(s: Source, way: Way): Selection {
       undated: 0,
       uncalled: 0,
       badFit: 0,
+      floor: 0,
     };
   let kept: { row: number; won: number; by: string }[] = [];
   t.rows.forEach((row, i) => {
@@ -150,6 +154,7 @@ function pick(s: Source, way: Way): Selection {
       left.notYet++;
     else if (way.onlyCalled && s.effort && !s.effort.called(i)) left.uncalled++;
     else if (!won[i] && way.notBadFits && isBadFit(by)) left.badFit++;
+    else if (values[i] === way.notScore) left.floor++;
     else if (!Number.isNaN(values[i]!)) kept.push({ row: i, won: Number(won[i]), by });
     else if (noScore(row[map.score] ?? "")) {
       left.noScore++;
@@ -296,7 +301,7 @@ function amongCalled(s: Source, way: Way): Selection {
       verdict: {
         kind: "called-not-buyers",
         title: "It follows who was called, not who buys",
-        detail: `Among leads that somebody called, it is ${called.verdict.kind === "backwards" || called.verdict.kind === "too-bad" ? "worse than" : called.verdict.kind === "cannot-tell" ? "not clearly better than" : "no better than"} a coin. It only looks better, with ${picks(all.result.auc)} in 100, when leads that nobody called count as lost.`,
+        detail: `Among leads that somebody called, it is ${than(called.verdict)} a coin. It only looks better, with ${picks(all.result.auc)} in 100, when leads that nobody called count as lost.`,
       },
     };
   return {
@@ -320,6 +325,125 @@ const SAME = 3;
  * help in choosing among real prospects. So a good answer has to hold without them too.
  */
 export function select(s: Source, way: Way = {}): Selection {
+  return insideGroups(s, aboveFloor(s, way, sameWork(s, way)));
+}
+
+/** A lowest score has to hold this share of the lost leads before it is looked at, and hardly any of the won ones. */
+const PILE = 0.1,
+  HARDLY_ANY = 0.1,
+  /** With fewer different scores than this above it, leaving it out would leave nothing to judge. */
+  STILL_A_SCORE = 5;
+
+/**
+ * Some systems set a score to zero once a lead is lost. Then the lowest score gives the loss away, and any score looks good.
+ * So the answer has to hold among the leads that score more.
+ */
+function aboveFloor(s: Source, way: Way, x: Selection): Selection {
+  if (!beatsCoin(x.verdict) || x.verdict.kind === "called-not-buyers") return x;
+  const own = x.keep.map((i) => s.values[i]!),
+    floor = own.reduce((a, b) => Math.min(a, b), Infinity),
+    lost = own.filter((v, k) => v === floor && !x.won[k]).length,
+    won = own.filter((v, k) => v === floor && x.won[k]).length;
+  if (
+    lost < PILE * x.losses ||
+    won / x.wins > (HARDLY_ANY * lost) / x.losses ||
+    new Set(own).size <= STILL_A_SCORE
+  )
+    return x;
+  const real = byMonth(
+    pick(s, {
+      ...way,
+      onlyCalled: way.onlyCalled || x.uncalled > 0,
+      notBadFits: x.badFit > 0,
+      notScore: floor,
+    }),
+  );
+  if (real.losses < MIN_LOSSES || real.wins < MIN_WINS || !real.result) return x;
+  const cells = columnValues(s.table, s.map.score),
+    label = cells[x.keep[own.indexOf(floor)]!]!.trim(),
+    many = `${lost.toLocaleString("en-US")} lost leads and ${won || "no"} won ${won === 1 ? "one" : "ones"} score ${label}, the lowest score there is.`,
+    all = picks(x.result!.auc);
+  if (holds(real.verdict, x.verdict))
+    return Math.abs(picks(real.result.auc) - all) < SAME
+      ? x
+      : {
+          ...x,
+          notes: [
+            ...x.notes,
+            `${many} If scores are cleared when a lead is lost, those say nothing. Without them the score picks the winner ${picks(real.result.auc)} times in 100 (likely range ${span(real.result.low, real.result.high)}).`,
+          ],
+        };
+  return {
+    ...real,
+    verdict: {
+      kind: "fit-not-buyers",
+      title: `It only knows who scores ${label}`,
+      detail: `${many} Among all other leads it is ${than(real.verdict)} a coin. It only looks better, with ${all} in 100, when those count. If your system sets the score to ${label} once a lead is lost, that is no skill at all. If they scored ${label} on the day they arrived, the score can sort those out and nothing more.`,
+    },
+  };
+}
+
+/** True when a good answer survives a closer look. One that shrinks to "only just" does not. */
+const holds = (closer: Verdict, first: Verdict): boolean =>
+  beatsCoin(closer) && (closer.kind !== "barely" || first.kind === "barely");
+
+/** How a verdict that is no clear "yes" compares with a coin, in words. */
+const than = (v: Verdict): string =>
+  v.kind === "barely"
+    ? "hardly better than"
+    : side(v) === "worse"
+      ? "worse than"
+      : v.kind === "cannot-tell"
+        ? "not clearly better than"
+        : "no better than";
+
+/** Groups that are usually worked out from the score. Inside one of those little of any score is left. */
+const FROM_SCORE =
+  /(^|[^a-z])(score|grade|rating|tier|band|level|class|priority|bucket|decile|fit|temperature)([^a-z]|$)/i;
+
+/**
+ * One team or region can both score higher and win more. Then a score looks good over all leads although it is no help to anybody who
+ * calls the leads of one of them. So the answer has to hold among leads of the same group.
+ */
+function insideGroups(s: Source, x: Selection): Selection {
+  const c = s.map.segment;
+  if (c < 0 || !x.result || !beatsCoin(x.verdict) || FROM_SCORE.test(s.table.headers[c]!)) return x;
+  const cells = columnValues(s.table, c),
+    ids = new Map<string, number>(),
+    group = x.keep.map((i) => {
+      const k = isBlank(cells[i]!) ? "" : cells[i]!.trim().toLowerCase();
+      if (!ids.has(k)) ids.set(k, ids.size);
+      return ids.get(k)!;
+    });
+  if (ids.size < 2 || ids.size > x.keep.length / 10) return x;
+  const own = aucWithin(x.score, x.won, group, x.company);
+  if (!own || own.pValue >= SURE) return x;
+  const name = `"${s.table.headers[c]}"`,
+    v = judge(own.result, x),
+    n = picks(own.result.auc),
+    range = span(own.result.low, own.result.high);
+  if (holds(v, x.verdict))
+    return Math.abs(n - picks(x.result.auc)) < SAME
+      ? x
+      : {
+          ...x,
+          notes: [
+            ...x.notes,
+            `Some ${name} groups score higher and win more, which helps the score. Among leads of the same group it picks the winner ${n} times in 100 (likely range ${range}).`,
+          ],
+        };
+  return {
+    ...x,
+    score: placeWithin(x.score, group),
+    result: own.result,
+    verdict: {
+      kind: "groups-not-leads",
+      title: "It tells groups apart, not leads",
+      detail: `Some ${name} groups score higher and win more, so over all leads the score looks good, with ${picks(x.result.auc)} in 100. Among leads of the same group it is ${than(v)} a coin.`,
+    },
+  };
+}
+function sameWork(s: Source, way: Way): Selection {
   const x = amongProspects(s, way);
   if (!s.tries || !beatsCoin(x.verdict)) return x;
   // Bad fits score low and are dropped after one call. That is no sign of unequal effort.
@@ -334,7 +458,7 @@ export function select(s: Source, way: Way = {}): Selection {
 
 /** High and low scores among lost leads were called unequally often if calls alone tell them apart this well. */
 const UNEQUAL = 0.6;
-/** With more different numbers of calls than this, leads are compared within fifths. */
+/** With more different numbers of calls than this, leads are compared within tenths. */
 const EACH_NUMBER = 8;
 
 /**
@@ -353,20 +477,18 @@ function sameEffort(s: Source, said: Selection, x: Selection): Selection {
     apart = auc([...low, ...high], [...low.map(() => 0), ...high.map(() => 1)]);
   if (apart.low <= UNEQUAL) return said;
   const few = new Set(calls).size <= EACH_NUMBER,
-    place = midranks(calls),
+    known = calls.filter((c) => !Number.isNaN(c)).length,
+    place = midranks(calls.map((c) => (Number.isNaN(c) ? Infinity : c))),
+    // Nobody knows how often a lead with a blank was called, so it is compared with none.
     band = calls.map((c, i) =>
-      Number.isNaN(c) ? -1 : few ? c : Math.min(4, Math.floor(((place[i]! - 0.5) / calls.length) * 5)),
+      Number.isNaN(c) ? -1 - i : few ? c : Math.min(9, Math.floor(((place[i]! - 0.5) / known) * 10)),
     ),
     own = aucWithin(x.score, x.won, band, x.company);
   if (!own) return said;
   const v = judge(own.result, x),
-    middle = (a: number[]) =>
-      quantile(
-        [...a].sort((p, q) => p - q),
-        0.5,
-      ),
+    average = (a: number[]) => (a.reduce((p, q) => p + q, 0) / a.length).toFixed(1),
     name = `"${s.table.headers[s.tries!.column]}"`,
-    gap = `Among lost leads, the best-scored third has ${middle(high)} as its middle figure in ${name}, and the worst-scored third has ${middle(low)}.`;
+    gap = `Among lost leads, the best-scored third averages ${average(high)} in ${name}, and the worst-scored third ${average(low)}.`;
   if (beatsCoin(v))
     return Math.abs(picks(own.result.auc) - picks(said.result!.auc)) < SAME
       ? said
@@ -384,7 +506,7 @@ function sameEffort(s: Source, said: Selection, x: Selection): Selection {
     verdict: {
       kind: "called-not-buyers",
       title: "Effort may explain it, not the score",
-      detail: `${gap} Among leads worked about as much, the score is ${side(v) === "worse" ? "worse than" : v.kind === "cannot-tell" ? "not clearly better than" : "no better than"} a coin. It only looks better, with ${picks(said.result!.auc)} in 100, when effort is ignored.`,
+      detail: `${gap} Among leads worked about as much, the score is ${than(v)} a coin. Ignoring effort it gets ${picks(said.result!.auc)}. Two things can cause this. Reps may have called high scores more, which makes any score look good. Or won leads were called more because they were going well, and then this check is too hard on the score. The file cannot tell which.`,
     },
   };
 }
@@ -428,7 +550,7 @@ function amongProspects(s: Source, way: Way): Selection {
     verdict: {
       kind: "fit-not-buyers",
       title: "It spots bad fits, not buyers",
-      detail: `Among leads that were worked and then won or lost, it is ${real.verdict.kind === "backwards" || real.verdict.kind === "too-bad" ? "worse than" : real.verdict.kind === "cannot-tell" ? "not clearly better than" : "no better than"} a coin. It only looks better, with ${picks(all.result.auc)} in 100, when leads marked ${marked} count as lost.`,
+      detail: `Among leads that were worked and then won or lost, it is ${than(real.verdict)} a coin. It only looks better, with ${picks(all.result.auc)} in 100, when leads marked ${marked} count as lost.`,
     },
   };
 }

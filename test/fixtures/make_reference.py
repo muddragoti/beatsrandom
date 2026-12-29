@@ -47,6 +47,29 @@ def separate(cases):
     flawless = (np.arange(30.), (np.arange(30) >= 18).astype(int))
     return dict(neighbours=[independent(sets[i], sets[i + 1]) for i in range(len(sets) - 1)], flawless=independent(flawless, sets[0]))
 
+def by_pairs(s, y, stratum, cluster):
+    """AUC over the pairs that share a stratum, and its error when the leads of a cluster end alike. Every pair is looked at."""
+    k, own = [], np.zeros(len(s))
+    pairs = [(i, j) for i in np.flatnonzero(y == 1) for j in np.flatnonzero(y == 0) if stratum[i] == stratum[j]]
+    k = np.array([1. if s[i] > s[j] else .5 if s[i] == s[j] else 0. for i, j in pairs])
+    a = k.mean()
+    for (i, j), v in zip(pairs, k):
+        own[i] += (v - a) / len(pairs)
+        own[j] += (v - a) / len(pairs)
+    sums = np.array([own[cluster == c].sum() for c in np.unique(cluster)])
+    return a, np.sqrt((sums ** 2).sum() * len(sums) / (len(sums) - 1))
+
+def grouped(cases):
+    """The first cases again, in made-up companies and months."""
+    out = []
+    for i, c in enumerate(cases[:4]):
+        s, y, n = np.array(c["score"]), np.array(c["won"]), len(c["won"])
+        company, month = np.arange(n) % (31 + 6 * i), (np.arange(n) * 7 // 3) % 5
+        one, alone = np.zeros(n), np.arange(n)
+        out.append(dict(company=company.tolist(), month=month.tolist(), by_company=by_pairs(s, y, one, company),
+            by_month=by_pairs(s, y, month, alone), by_both=by_pairs(s, y, month, company)))
+    return out
+
 rng = np.random.default_rng(7)
 cases = []
 for name, n, rate, gap, step in [("smooth", 200, .3, .8, None), ("heavy ties", 300, .2, .6, 1.0), ("few wins", 400, .08, 1.0, .5), ("useless", 250, .4, 0, .25), ("backwards", 180, .35, -.9, None), ("strong", 220, .3, 2.6, None)]:
@@ -65,4 +88,4 @@ for w, n in [(0, 10), (3, 10), (45, 120), (120, 120), (17, 1000)]:
     ci = scipy.stats.binomtest(w, n).proportion_ci(method="wilson")
     wil.append([w, n, ci.low, ci.high])
 json.dump(dict(versions=dict(numpy=np.__version__, scipy=scipy.__version__, sklearn=sklearn.__version__), cases=cases,
-    normal=[[z, 2 * norm.sf(z)] for z in (0, .1, .5, 1, 1.96, 2.49, 2.51, 3, 5, 8)], wilson=wil, independent=separate(cases)), sys.stdout)
+    normal=[[z, 2 * norm.sf(z)] for z in (0, .1, .5, 1, 1.96, 2.49, 2.51, 3, 5, 8)], wilson=wil, independent=separate(cases), grouped=grouped(cases)), sys.stdout)

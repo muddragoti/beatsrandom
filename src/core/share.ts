@@ -13,6 +13,8 @@ export interface ShareFacts {
   topFifth: number;
   /** The best-scored fifth's share of the money won, in percent. */
   money: number | null;
+  /** The scores are known to be from the day each lead arrived. */
+  dayOne: boolean;
   /** What the big number leaves out, in words that name no column and no value. */
   but: string;
 }
@@ -28,6 +30,7 @@ export function shareFacts(r: Report): ShareFacts | null {
     wins: r.wins,
     topFifth: Math.round((100 * capacityAt(r.capacity, 0.2).found) / r.wins),
     money: r.money ? Math.round(100 * r.money.share) : null,
+    dayOne: r.rebuilt !== null,
     but: r.exceptions.length
       ? `Not for ${r.exceptions.length} of ${r.segments.length + r.segmentsLeftOut} groups of leads`
       : r.verdict.kind === "buyers-untested"
@@ -35,12 +38,16 @@ export function shareFacts(r: Report): ShareFacts | null {
           ? "Most lost leads were never called"
           : "Measured against leads marked as a bad fit"
         : r.verdict.kind === "fit-not-buyers"
-          ? "Measured among leads that were worked"
-          : r.verdict.kind === "called-not-buyers"
-            ? "Measured among leads that were called"
-            : r.top
-              ? `Except for the best-scored ${Math.max(1, Math.round((100 * r.top.leads) / r.leads))}%`
-              : "",
+          ? r.verdict.title.startsWith("It only knows")
+            ? "Measured without the lowest score"
+            : "Measured among leads that were worked"
+          : r.verdict.kind === "groups-not-leads"
+            ? "Measured among leads of the same group"
+            : r.verdict.kind === "called-not-buyers"
+              ? "Measured among leads that were called"
+              : r.top
+                ? `Except for the best-scored ${Math.max(1, Math.round((100 * r.top.leads) / r.leads))}%`
+                : "",
   };
 }
 
@@ -82,19 +89,20 @@ export function shareSvg(f: ShareFacts, options: { fontFace?: string; invented?:
           : `<text x="64" y="${160 + 48 * i}" font-size="43" font-weight="700">${esc(l)}</text>`,
       )
       .join("\n");
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" font-family="Gabarito, 'Segoe UI', system-ui, sans-serif" fill="#16203f" role="img" aria-label="${esc(f.title)}. The score picks the winner ${f.picks} times in 100. A coin gets 50.">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" font-family="Gabarito, 'Segoe UI', system-ui, sans-serif" fill="#16203f" role="img" aria-label="${esc(f.title)}. Shown a lead you won and one you lost, it ranks the winner higher ${f.picks} times in 100. A coin gets 50.">
 ${fontFace ? `<style>${fontFace}</style>\n` : ""}<rect width="1200" height="630" fill="#fff"/><rect x="664" width="536" height="630" fill="#eef1fa"/>
 <text x="64" y="104" font-size="30" font-weight="500" fill="#55607f">Does our lead score beat a coin flip?</text>
 ${title}
-<text x="58" y="372" font-size="196" font-weight="700" fill="#2447d6">${f.picks}</text>
-<text x="64" y="426" font-size="30" font-weight="500">winners picked in 100 tries. A coin gets 50.</text>
-${small(470, `Likely range ${f.range}, from ${int(f.leads)} leads and ${int(f.wins)} wins`)}
-${small(506, f.money === null ? `The best-scored 20% of leads hold ${f.topFifth}% of wins` : `The best-scored 20% hold ${f.topFifth}% of wins, ${f.money}% of the money`)}${f.but ? `\n<text x="64" y="542" font-size="24" fill="#8f4216" font-weight="500">${esc(f.but)}</text>` : ""}
+<text x="58" y="362" font-size="190" font-weight="700" fill="#2447d6">${f.picks}</text>
+<text x="64" y="408" font-size="27" font-weight="500">times in 100 it ranks a lead you won</text>
+<text x="64" y="440" font-size="27" font-weight="500">above one you lost. A coin gets 50.</text>
+${small(478, `Likely range ${f.range}, from ${int(f.leads)} leads and ${int(f.wins)} wins`)}
+${f.kind === "too-good" || f.kind === "too-bad" ? "" : small(510, f.money === null ? `The best-scored 20% of leads hold ${f.topFifth}% of wins` : `The best-scored 20% hold ${f.topFifth}% of wins, ${f.money}% of the money`)}${f.but ? `\n<text x="64" y="544" font-size="24" fill="#8f4216" font-weight="500">${esc(f.but)}</text>` : ""}
 <text x="64" y="590" font-size="26" font-weight="700">beatsrandom</text>${invented ? `\n<text x="232" y="590" font-size="24" fill="#8f4216" font-weight="500">Invented example data</text>` : ""}
 ${coins.join("")}
 <line x1="690" x2="1138" y1="295" y2="295" stroke="#b5561f" stroke-width="4" stroke-dasharray="10 7"/>
 <text x="716" y="566" font-size="24" fill="#8f4216" font-weight="500">Dashed line: where a coin would stop</text>
-</svg>`;
+${f.dayOne ? "" : `<text x="716" y="598" font-size="20" fill="#55607f">Holds if scores are from the day each lead arrived</text>\n`}</svg>`;
 }
 
 /** "a, b and c". */
@@ -104,6 +112,61 @@ export const listed = (x: string[]): string =>
 /** "a to b", or one value when both ends print the same. */
 export const between = (low: number, high: number, show: (x: number) => string): string =>
   show(low) === show(high) ? show(low) : `${show(low)} to ${show(high)}`;
+
+/** A score that knew the answer has no pay-off worth showing. */
+export const payoff = (r: Report): boolean => r.verdict.kind !== "too-good" && r.verdict.kind !== "too-bad";
+
+/** What the big number counts. Without this, "71 in 100" is easily read as 71 sales from 100 calls. */
+export const pairText =
+  "Shown a lead you won and one you lost, it ranks the winner higher this many times in 100.";
+
+/** The win rates a team knows, beside the figure it does not. */
+export function rateText(r: Report): string {
+  const b = r.bands[0];
+  if (!b || !payoff(r)) return "";
+  const all = r.wins / r.leads;
+  return `${r.bandsAre === "tenths" ? "Of the best-scored tenth of leads" : `Of leads with the best score, "${b.label}",`} ${pc(b.rate)} were won. Of all leads, ${pc(all)}.`;
+}
+
+/** Which day the scores are from, when they were put back. */
+export function dayText(r: Report): string {
+  const x = r.rebuilt;
+  if (!x) return "";
+  const out = [
+    x.decided ? `${int(x.decided)} won or lost by then` : "",
+    x.cut ? `${int(x.cut)} whose history no longer reaches back that far` : "",
+    x.undated ? `${int(x.undated)} without a created date` : "",
+  ].filter(Boolean);
+  return `These are the scores each lead had ${x.days === 1 ? "one day" : `${x.days} days`} after it was created, from the history file. ${int(x.changed)} of ${int(x.compared)} have changed since.${out.length ? ` Left out: ${listed(out)}.` : ""}`;
+}
+
+/** Which of two scores to use. */
+export function versusText(r: Report): string {
+  const v = r.versus;
+  if (!v) return "";
+  const mine = `"${r.columns.score}"`,
+    other = `"${v.column}"`,
+    [a, b] = [picks(v.score.auc), picks(v.other.auc)];
+  const said =
+    v.better === null
+      ? `There is no clear difference on the ${int(v.leads)} leads that have both: ${a} in 100 for ${mine}, ${b} for ${other}.`
+      : `${v.better === "other" ? other : mine} is clearly better on the ${int(v.leads)} leads that have both: ${Math.max(a, b)} in 100 against ${Math.min(a, b)}.`;
+  const best =
+      v.better === "score"
+        ? v.score
+        : v.better === "other"
+          ? v.other
+          : v.score.auc > v.other.auc
+            ? v.score
+            : v.other,
+    more =
+      best.auc >= 0.95
+        ? " It is too good for a score made on day one, so it probably changed once deals were decided."
+        : best.low <= 0.5
+          ? " But neither clearly beats a coin."
+          : "";
+  return `${said}${more} This is fair only if both are from the day each lead arrived. A score worked out today has seen how deals ended.`;
+}
 
 const pc = (x: number, d = 0) => `${(x * 100).toFixed(d)}%`;
 const cell = (s: string) => s.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
@@ -121,18 +184,22 @@ export function toMarkdown(r: Report): string {
   if (r.excluded.length)
     o.push(`Left out: ${r.excluded.map((e) => `${int(e.count)} (${e.reason})`).join("; ")}.`);
   o.push("", columnsText(r), "", countedText(r));
+  if (r.rebuilt) o.push("", dayText(r));
   const young = settledText(r);
   if (young) o.push("", young);
   if (r.result && answered(r)) {
     o.push(
       "",
-      `Picks the winner **${picks(r.result.auc)} times in 100** (likely range ${span(r.result.low, r.result.high)}). AUC ${r.result.auc.toFixed(3)}, 95% interval ${between(r.result.low, r.result.high, (x) => x.toFixed(3))}.`,
+      `Shown a lead you won and one you lost, it ranks the winner higher **${picks(r.result.auc)} times in 100** (likely range ${span(r.result.low, r.result.high)}). AUC ${r.result.auc.toFixed(3)}, 95% interval ${between(r.result.low, r.result.high, (x) => x.toFixed(3))}.`,
     );
     const c = capacityAt(r.capacity, 0.2);
-    o.push(
-      "",
-      `Working the best-scored 20% of leads finds ${Math.round(c.found)} of ${int(r.wins)} wins (range ${between(c.low, c.high, (x) => String(Math.round(x)))}). Random order finds ${Math.round(c.random)}.${r.money ? ` ${moneyText(r)}` : ""}`,
-    );
+    if (payoff(r))
+      o.push(
+        "",
+        rateText(r),
+        "",
+        `Working the best-scored 20% of leads finds ${Math.round(c.found)} of ${int(r.wins)} wins (range ${between(c.low, c.high, (x) => String(Math.round(x)))}). Random order finds ${Math.round(c.random)}.${r.money ? ` ${moneyText(r)}` : ""}`,
+      );
     o.push(
       "",
       "## Win rate by score",
@@ -153,6 +220,7 @@ export function toMarkdown(r: Report): string {
         `- **${cell(l.column)}** (${{ leak: "very likely", check: "check", same: "the outcome again" }[l.level]}): ${l.reason}`,
       );
   }
+  if (r.versus) o.push("", "## Against another score", "", versusText(r));
   if (r.challenger) {
     const c = r.challenger;
     o.push(

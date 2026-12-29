@@ -293,6 +293,103 @@ for (const width of [375, 768, 1366, 1920])
   );
   check("so does counting everyone else as lost", !!(await page.$(".score-line")));
   await again();
+  // Today's scores have seen the sale. HubSpot's history file puts back those of the first day.
+  const people = Array.from({ length: 600 }, (_, i) => ({
+      id: 9000 + i,
+      won: i % 3 === 0,
+      first: (i * 37) % 60,
+    })),
+    dated = (i, d) => new Date(Date.UTC(2026, 0, 5 + (i % 90) + d)).toISOString().slice(0, 10);
+  await give(
+    "contacts.csv",
+    "Record ID,Contact Score,Fit Model,Outcome,Create Date,Close Date\n" +
+      people
+        .map((p, i) =>
+          [
+            p.id,
+            p.first + (p.won ? 58 : 0),
+            (i * 53) % 100,
+            p.won ? "Won" : "Lost",
+            dated(i, 0),
+            dated(i, 21),
+          ].join(),
+        )
+        .join("\n"),
+  );
+  await page.waitForSelector(".verdict h1");
+  if (await page.$(".columns[open]")) {
+    await page.selectOption('[data-role="score"]', { label: "Contact Score" });
+    await page.click("text=Check these columns");
+  }
+  await page.waitForSelector(".rebuild");
+  check(
+    "no pay-off is shown for a score that knew the answer",
+    !(await page.$("#reach")) && !!(await page.$(".rebuild")),
+  );
+  await page.click(".rebuild > summary");
+  await page.setInputFiles("#history", {
+    name: "no.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("Record ID,Value\n1,2\n3,4"),
+  });
+  await page.waitForSelector(".rebuild .problem:not([hidden])");
+  check(
+    "a wrong history file is explained in place",
+    (await page.textContent(".rebuild .problem")).includes("a date for each score"),
+  );
+  for (const theme of ["light", "dark"])
+    for (const width of [375, 1366]) {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width, height: 900 });
+      bad = await layout(page);
+      check(`history layout ${width} ${theme}`, !bad.length, bad.join("; "));
+      await page.screenshot({ path: `${out}history-${width}-${theme}.png` });
+    }
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setInputFiles("#history", {
+    name: "history.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "Record ID,Value,Updated,Value,Updated\n" +
+        people
+          .map((p, i) =>
+            [
+              p.id,
+              ...(p.won ? [p.first + 58, `${dated(i, 20)} 09:00`] : []),
+              p.first,
+              `${dated(i, 0)} 09:00`,
+              ...(p.won ? [] : ["", ""]),
+            ].join(),
+          )
+          .join("\n"),
+    ),
+  });
+  await page.waitForFunction(() =>
+    document.querySelector(".verdict")?.textContent.includes("Day-one scores."),
+  );
+  check(
+    "the history file changes the answer",
+    Math.abs(Number(await page.textContent(".score-line strong")) - 50) < 6 && !(await page.$(".rebuild")),
+    await page.textContent(".score-line strong"),
+  );
+  await page.click(".columns > summary");
+  await page.selectOption('[data-role="versus"]', { label: "Fit Model" });
+  await page.click("text=Check these columns");
+  await page.waitForSelector('h2:text-is("Which score is better?")');
+  check(
+    "a second score is compared, and the history still counts",
+    (await page.textContent(".verdict")).includes("Day-one scores."),
+  );
+  for (const theme of ["light", "dark"])
+    for (const width of [375, 1366]) {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width, height: 900 });
+      bad = await layout(page);
+      check(`comparison layout ${width} ${theme}`, !bad.length, bad.join("; "));
+      await page.screenshot({ path: `${out}versus-${width}-${theme}.png`, fullPage: true });
+    }
+  await page.emulateMedia({ colorScheme: "light" });
+  await again();
   // Two score columns that disagree: the same, and choosing one gives its answer.
   const twoScores = (name) =>
     `${name},Credit Rating,Outcome\n` +
@@ -334,7 +431,7 @@ for (const width of [375, 768, 1366, 1920])
     await page.textContent(".notes"),
   );
   await page.setViewportSize({ width: 375, height: 900 });
-  await page.click(".notes summary");
+  if (await page.$(".notes summary")) await page.click(".notes summary");
   bad = await layout(page);
   check("the note fits a phone", !bad.length, bad.join("; "));
   await page.screenshot({ path: `${out}named-375.png`, fullPage: true });

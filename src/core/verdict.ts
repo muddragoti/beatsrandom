@@ -8,6 +8,27 @@ export const MIN_WINS = 30;
 export const MIN_LOSSES = 30;
 /** Leads of one company are not separate results. With fewer companies than this, no range can be trusted. */
 export const MIN_COMPANIES = 30;
+/** One company that holds a third of the leads decides the answer by itself, however many others there are. A judgement call. */
+const MIN_ALIKE = 15;
+
+/** How many companies the leads come from, how many it would be if all were the same size, and the size of the largest. */
+export interface Firms {
+  count: number;
+  alike: number;
+  largest: number;
+}
+export function firmsIn(company: ArrayLike<number>): Firms {
+  const sizes = new Map<number, number>();
+  for (let i = 0; i < company.length; i++) sizes.set(company[i]!, (sizes.get(company[i]!) ?? 0) + 1);
+  const all = [...sizes.values()];
+  return {
+    count: sizes.size,
+    alike: company.length ** 2 / all.reduce((a, m) => a + m * m, 0),
+    largest: all.reduce((a, m) => Math.max(a, m), 0),
+  };
+}
+/** Too few companies, or too much weight on a few of them, for a range that can be trusted. */
+export const tooFewFirms = (f: Firms): boolean => f.count < MIN_COMPANIES || f.alike < MIN_ALIKE;
 /** Few scores made on day one get this far, so an answer beyond it comes with a condition. */
 const HARD_TO_BELIEVE = 0.85;
 
@@ -44,12 +65,12 @@ export const side = (v: Verdict): "better" | "worse" | "neither" =>
       ? "worse"
       : "neither";
 
-/** `firms` is how many companies the leads come from, when that is known. */
+/** `firms` says which companies the leads come from, when that is known. */
 export function verdict(
   r: AucResult | null,
   wins: number,
   losses: number,
-  firms: number | null = null,
+  firms: Firms | null = null,
 ): Verdict {
   if (!r || wins < MIN_WINS || losses < MIN_LOSSES) {
     const need: string[] = [];
@@ -62,12 +83,15 @@ export function verdict(
       detail: `There are ${wins} ${wins === 1 ? "win" : "wins"} and ${losses} ${losses === 1 ? "loss" : "losses"} to go on. A fair answer needs at least ${MIN_WINS} of each, so ${need.join(" and ")}.`,
     };
   }
-  if (firms !== null && firms < MIN_COMPANIES)
+  if (firms && tooFewFirms(firms)) {
+    const leads = (wins + losses).toLocaleString("en-US"),
+      few = firms.count < MIN_COMPANIES;
     return {
       kind: "not-enough-data",
       title: "Not enough companies yet",
-      detail: `These ${(wins + losses).toLocaleString("en-US")} leads come from only ${firms} ${firms === 1 ? "company" : "companies"}. Colleagues tend to be won or lost together, so that is closer to ${firms} results than to ${(wins + losses).toLocaleString("en-US")}. A fair answer needs leads from at least ${MIN_COMPANIES} companies.`,
+      detail: `These ${leads} leads come from ${few ? `only ${firms.count} ${firms.count === 1 ? "company" : "companies"}` : `${firms.count.toLocaleString("en-US")} companies, and a few of those hold most of them. The largest has ${firms.largest.toLocaleString("en-US")}`}. Colleagues tend to be won or lost together, so that is closer to ${few ? firms.count : Math.round(firms.alike)} results than to ${leads}. A fair answer needs leads from ${few ? `at least ${MIN_COMPANIES}` : "more"} companies${few ? "" : " of about the same size"}.`,
     };
+  }
   const lo = picks(r.low),
     hi = picks(r.high);
   if (r.high < 0.5 && r.auc <= 0.05)

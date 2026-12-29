@@ -26,7 +26,7 @@ export function nextStep(r: Report): string {
     case "barely":
       return `Do not reorder a call list for this.${table || " Look for information the score does not use yet."}`;
     case "no-better":
-      return `Stop sorting the call list by this score. Call in the order leads arrive instead.${table}`;
+      return `Stop sorting the call list by this score. Call the newest leads first instead. That is common practice, not something this file shows.${table}`;
     case "cannot-tell": {
       const gap = Math.abs(x.auc - 0.5),
         times = ((x.high - x.low) / 2 / gap) ** 2,
@@ -41,7 +41,11 @@ export function nextStep(r: Report): string {
     case "too-bad":
       return "Get the score as it stood on the day each lead arrived, and check that. For HubSpot, this tool can rebuild it.";
     case "fit-not-buyers":
-      return `Use it to drop bad fits. Do not use it to choose whom to call first among the rest.${table}`;
+      return v.title.startsWith("It only knows")
+        ? `Find out when those scores were set. Until then, do not choose by this score whom to call first.${table}`
+        : `Use it to drop bad fits. Do not use it to choose whom to call first among the rest.${table}`;
+    case "groups-not-leads":
+      return `Do not use it to order the leads of one group. Somebody who calls all groups can start with those that win most, and needs no score for that.${table}`;
     case "called-not-buyers":
       return `Have reps work some leads in random order for a few weeks, all to the same plan, then check those.${table}`;
     default:

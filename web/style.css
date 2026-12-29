@@ -250,6 +250,9 @@ input[type="date"] {
   background: var(--coin-soft);
   border-radius: 4px 10px 10px 4px;
 }
+pre + p {
+  margin-top: 12px;
+}
 .private {
   color: var(--muted);
   font-size: 15px;
@@ -599,6 +602,40 @@ summary::marker {
 .say.money {
   margin-top: -12px;
   font-size: 17px;
+}
+.pair {
+  max-width: 60ch;
+}
+.rates {
+  max-width: 60ch;
+  margin-top: 8px;
+}
+.rebuild {
+  max-width: 60ch;
+  margin-top: 8px;
+  font-size: 15px;
+}
+.rebuild summary {
+  font-weight: 600;
+}
+.rebuild p {
+  margin-top: 8px;
+  color: var(--muted);
+}
+.rebuild .problem {
+  color: var(--ink);
+}
+.rebuild label {
+  display: inline-block;
+  margin-top: 12px;
+  cursor: pointer;
+}
+.rebuild input:focus-visible + label {
+  outline: 3px solid var(--score);
+  outline-offset: 2px;
+}
+.notes details {
+  margin-top: 8px;
 }
 .when strong {
   color: var(--ink);

@@ -39,6 +39,8 @@ const LOST = [
   "spam",
   "bad fit",
   "not a fit",
+  /** A lead status that every HubSpot account starts out with. */
+  "bad timing",
   "invalid",
 ];
 /** A win only when nothing else in the column is one. Beside "Won" or "Signed", a booked lead is waiting for its meeting. */

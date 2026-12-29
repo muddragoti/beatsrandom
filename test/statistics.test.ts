@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { auc, compareIndependent, comparePaired, midranks } from "../src/core/auc.js";
+import { auc, aucWithin, compareIndependent, comparePaired, midranks } from "../src/core/auc.js";
 import { bands, calibration, capacityAt, capacityCurve } from "../src/core/lift.js";
 import { holm, twoSidedP, wilson } from "../src/core/math.js";
 import { MIN_LOSSES, MIN_WINS } from "../src/core/verdict.js";
@@ -25,6 +25,7 @@ const ref = JSON.parse(readFileSync(new URL("./fixtures/reference.json", import.
   normal: [number, number][];
   wilson: [number, number, number, number][];
   independent: { neighbours: number[]; flawless: number };
+  grouped: Record<"company" | "month" | "by_company" | "by_month" | "by_both", number[]>[];
 };
 
 describe("against scikit-learn and scipy", () => {
@@ -38,6 +39,19 @@ describe("against scikit-learn and scipy", () => {
     expect(p.difference).toBeCloseTo(c.difference, 12);
     expect((p.high - p.low) / 2 / 1.959963984540054).toBeCloseTo(c.difference_se, 12);
     expect(p.pValue).toBeCloseTo(c.p, 10);
+  });
+  it("leads of one company, and leads of the same month, pair by pair", () => {
+    ref.grouped.forEach((g, i) => {
+      const c = ref.cases[i]!,
+        [score, won] = [Float64Array.from(c.score), Uint8Array.from(c.won)];
+      const same = (x: { auc: number; se: number }, y: number[]) => {
+        expect(x.auc).toBeCloseTo(y[0]!, 12);
+        expect(x.se).toBeCloseTo(y[1]!, 12);
+      };
+      same(auc(score, won, g.company), g.by_company);
+      same(aucWithin(score, won, g.month)!.result, g.by_month);
+      same(aucWithin(score, won, g.month, g.company)!.result, g.by_both);
+    });
   });
   it("two separate groups, compared on the logit scale", () => {
     const r = ref.cases.map((c) => auc(c.score, c.won)),

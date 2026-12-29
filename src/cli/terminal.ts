@@ -4,14 +4,19 @@ import {
   challengerText,
   columnsText,
   countedText,
+  dayText,
   growingText,
   moneyText,
+  pairText,
+  payoff,
   picks,
+  rateText,
   segmentText,
   settledText,
   span,
   splitText,
   trendText,
+  versusText,
   type Report,
 } from "../core/index.js";
 
@@ -67,13 +72,16 @@ export function render(r: Report, p: Paint): string {
       if (row === 4) o.push(`  ${p.coin("- - - - - - - - - -")}   ${p.dim("a coin stops here")}`);
     }
     const c = capacityAt(r.capacity, 0.2);
-    o.push(
-      "",
-      fold(
-        `Call the best-scored ${int(c.leads)} leads (20%) and you reach ${int(c.found)} of ${int(r.wins)} wins. In random order you would reach ${int(c.random)}.${r.money ? ` ${moneyText(r)}` : ""}`,
-      ),
-      "",
-    );
+    o.push("", fold(pairText), "");
+    if (payoff(r))
+      o.push(
+        fold(rateText(r)),
+        "",
+        fold(
+          `Call the best-scored ${int(c.leads)} leads (20%) and you reach ${int(c.found)} of ${int(r.wins)} wins. In random order you would reach ${int(c.random)}.${r.money ? ` ${moneyText(r)}` : ""}`,
+        ),
+        "",
+      );
     const wide = Math.max(...r.bands.map((b) => b.label.length));
     const top = Math.max(...r.bands.map((b) => b.rate)) || 1;
     o.push(`  ${p.bold("Win rate by score")}`);
@@ -94,6 +102,7 @@ export function render(r: Report, p: Paint): string {
     o.push("", `  ${p.bold("Columns that may know the answer already")}`);
     for (const l of r.leaks) o.push(fold(`${l.column}: ${l.reason}`));
   }
+  if (r.versus) o.push("", `  ${p.bold(`Against "${r.versus.column}"`)}`, fold(versusText(r)));
   if (r.challenger) {
     const c = r.challenger;
     o.push(
@@ -113,11 +122,12 @@ export function render(r: Report, p: Paint): string {
         `  ${c.label.padEnd(wide)}  ${c.result ? `${String(picks(c.result.auc)).padStart(3)} in 100, likely ${span(c.result.low, c.result.high)}` : `too few results, ${int(c.wins)} won`}${c.immature ? ", too recent" : ""}`,
       );
   }
-  if (r.segments.some((s) => s.flagged) || r.segmentsLeftOut) o.push("", fold(segmentText(r)));
+  if (r.segments.length) o.push("", `  ${p.bold(`By "${r.columns.segment}"`)}`, fold(segmentText(r)));
   const young = settledText(r);
   if (young) o.push("", fold(young));
   for (const w of r.warnings) o.push("", fold(`Note: ${w}`));
-  if (answered(r))
+  if (r.rebuilt) o.push("", fold(dayText(r)));
+  if (answered(r) && !r.rebuilt)
     o.push(
       "",
       p.dim(

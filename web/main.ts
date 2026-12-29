@@ -32,6 +32,14 @@ themeButton.addEventListener("click", () => {
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", nameTheme);
 nameTheme();
 
+// On GitHub Pages the address names the repository. Anywhere else the link stays hidden.
+const [owner, pages] = [location.hostname.split(".github.io")[0], location.hostname.endsWith(".github.io")],
+  source = document.getElementById("source") as HTMLAnchorElement;
+if (pages && owner) {
+  source.href = `https://github.com/${owner}/${location.pathname.split("/")[1] ?? ""}`;
+  source.hidden = false;
+}
+
 // ---- the worker -----------------------------------------------------------------------------------------------------
 let worker: Worker | null = null;
 let last = 0;
@@ -121,6 +129,11 @@ function start(problem?: string): void {
         h(
           "p",
           { class: "private" },
+          "From HubSpot, export contacts with Record ID, Create Date, Lifecycle Stage, Lead Status and your score. From Salesforce, a report of closed opportunities or leads with the score, the stage or status, and both dates.",
+        ),
+        h(
+          "p",
+          { class: "private" },
           "Your file stays in this browser tab. Nothing on the page sends it, and the browser is told to block uploads and forms. Once open, the page works without a connection.",
         ),
         h(
@@ -197,14 +210,18 @@ function start(problem?: string): void {
           null,
           "Use the score each lead had on the day it arrived. Many systems keep raising a score as the deal moves along, so today's score already knows who bought. A CSV exported today usually has that problem.",
         ),
-        h("p", null, "On HubSpot, the command line tool can rebuild past scores from the property history:"),
+        h(
+          "p",
+          null,
+          "On HubSpot, export the property history of your score as well. Once your list is checked, this page can put each score back to the day its lead arrived. The command line tool can read the same history with a read-only key. In a copy of the source code, run:",
+        ),
         h(
           "div",
           { class: "scroll", tabindex: "0", role: "region", "aria-label": "Command" },
           h(
             "code",
             null,
-            "beatsrandom pull hubspot --score-property your_score_property --lost-property hs_lead_status --lost unqualified,bad_timing --out leads.csv",
+            "npm ci && npm run build:lib && node dist/cli/main.js pull hubspot --score-property your_score_property --lost-property hs_lead_status --lost unqualified,bad_timing --out leads.csv",
           ),
         ),
         h(
@@ -271,9 +288,20 @@ async function example(key: string): Promise<void> {
   else await load(csv, `Example: ${e.name.toLowerCase()}`, true);
 }
 
+async function putBack(file: File, mapping: Mapping, name: string): Promise<string | null> {
+  const turn = ++shown,
+    a = await ask({ do: "history", file, mapping });
+  if (turn !== shown) return null;
+  if (!a.ok) return a.problem;
+  show(a, name, false);
+  return null;
+}
+
 function show(a: Ready, name: string, invented: boolean): void {
   const columns = columnPicker(a, name, invented),
-    found = a.report ? results(a.report, { invented, weeks: a.weeks }) : [];
+    found = a.report
+      ? results(a.report, { invented, weeks: a.weeks, putBack: (f) => putBack(f, a.mapping, name) })
+      : [];
   main.replaceChildren(
     h(
       "div",
@@ -337,7 +365,7 @@ function columnPicker(a: Ready, name: string, invented: boolean): HTMLElement {
   const valuesBox = h("div", { class: "values" });
   const pick = (
     label: string,
-    key: "score" | "outcome" | "lostColumn" | "created" | "outcomeDate" | "segment",
+    key: "score" | "outcome" | "lostColumn" | "created" | "outcomeDate" | "segment" | "versus",
     need: boolean,
     none = need ? "Choose a column" : "None",
   ) =>
@@ -518,6 +546,7 @@ function columnPicker(a: Ready, name: string, invented: boolean): HTMLElement {
         pick("Date created", "created", false),
         pick("Date won or lost", "outcomeDate", false),
         pick("Compare groups by", "segment", false),
+        pick("Compare with another score", "versus", false),
         h(
           "label",
           null,

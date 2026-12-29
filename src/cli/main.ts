@@ -14,6 +14,7 @@ import {
   isOpen,
   parseCsv,
   readOutcome,
+  rebuild,
   shareFacts,
   shareSvg,
   sinceLast,
@@ -38,6 +39,9 @@ const HELP = `
     --lost-column <column>               where lost leads are marked, when not in the outcome.
                                          "none" counts everyone who was not won as lost
     --created <column>  --closed <column>  --segment <column>
+    --versus <column>                    another score in the file, to compare with the first
+    --history <file>  --days <n>         HubSpot's export of the score's property history. Puts back the
+                                         score each lead had n days after it was created (default 1)
     --since <yyyy-mm-dd>                 only leads created since then, for a score that was changed
     --json                               full report as JSON
     --md <file>  --card <file.svg>       save a report or a share card
@@ -175,6 +179,8 @@ export async function run(argv: string[], io: Io): Promise<number> {
         closed: { type: "string" },
         segment: { type: "string" },
         since: { type: "string" },
+        versus: { type: "string" },
+        history: { type: "string" },
         md: { type: "string" },
         card: { type: "string" },
         "fail-under": { type: "string" },
@@ -271,19 +277,22 @@ export async function run(argv: string[], io: Io): Promise<number> {
       : pos[0] === "-"
         ? 0
         : pos[0]!;
-    let text: string;
-    try {
-      text = decode(readFileSync(file));
-    } catch {
-      throw new UsageError(`Could not read ${String(file)}. Check the path.`);
-    }
-    const table = parseCsv(text);
+    const read = (path: string | URL | number) => {
+      try {
+        return parseCsv(decode(readFileSync(path)));
+      } catch (e) {
+        if (e instanceof InputError) throw e;
+        throw new UsageError(`Could not read ${String(path)}. Check the path.`);
+      }
+    };
+    const table = read(file);
     const found = detectMapping(table);
     const m: Partial<Mapping> = {};
     if (v.score) m.score = column(table, v.score);
     if (v.created) m.created = column(table, v.created);
     if (v.closed) m.outcomeDate = column(table, v.closed);
     if (v.segment) m.segment = column(table, v.segment);
+    if (v.versus) m.versus = column(table, v.versus);
     if (v.outcome) {
       m.outcome = column(table, v.outcome);
       Object.assign(m, readOutcome(table, m.outcome));
@@ -307,7 +316,14 @@ export async function run(argv: string[], io: Io): Promise<number> {
     }
 
     const last = v.compare === undefined ? null : earlier(v.compare);
-    const report = analyze(table, { mapping: m, ...(seed !== undefined ? { seed } : {}) });
+    const days = Number(v.days ?? 1);
+    if (!(days >= 0)) throw new UsageError("--days must be zero or more.");
+    const put = v.history ? rebuild(table, read(v.history), { ...found, ...m }, days) : null;
+    const report = analyze(put?.table ?? table, {
+      mapping: put ? { ...found, ...m } : m,
+      ...(seed !== undefined ? { seed } : {}),
+      ...(put ? { rebuilt: put.rebuilt } : {}),
+    });
     if (v.md) writeFileSync(v.md, toMarkdown(report));
     if (v.card) {
       const f = shareFacts(report);

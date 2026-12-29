@@ -16,3 +16,10 @@ jobs:
       - run: npm run test:e2e # uses the Chrome already on the runner
       - run: npm run bench:quick # the figures in the README, with fewer files
       - run: npm pack --dry-run
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t beatsrandom .
+      - run: docker run -d -p 8080:8080 beatsrandom
+      - run: curl --retry 20 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:8080 | grep "beat a coin flip"

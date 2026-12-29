@@ -1,4 +1,4 @@
-# Untested: Docker was not available where this was written.
+# Not run where this was written, for lack of Docker. CI builds and opens it.
 FROM node:24-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./

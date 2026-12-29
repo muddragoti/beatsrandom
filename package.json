@@ -1,7 +1,7 @@
 {
   "name": "beatsrandom",
   "version": "0.1.0",
-  "description": "Does your lead score beat a coin flip? Audit any lead score from a CSV, in your browser or your terminal.",
+  "description": "Does your lead score beat a coin flip? Audit any lead score from a CSV or Excel file, in your browser or your terminal.",
   "type": "module",
   "license": "MIT",
   "bin": {

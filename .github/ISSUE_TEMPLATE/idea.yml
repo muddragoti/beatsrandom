@@ -2,7 +2,7 @@ name: An idea
 description: Something Beats Random should tell people
 body:
   - type: textarea
-    attributes: { label: What decision would this help someone make? }
+    attributes: { label: "What decision would this help someone make?" }
     validations: { required: true }
   - type: textarea
-    attributes: { label: How could we check that the answer is right? }
+    attributes: { label: "How could we check that the answer is right?" }

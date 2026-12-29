@@ -4,9 +4,9 @@ body:
   - type: markdown
     attributes: { value: "Please do not attach real leads. Invented rows with the same shape are perfect." }
   - type: textarea
-    attributes: { label: What happened, and what did you expect? }
+    attributes: { label: "What happened, and what did you expect?" }
     validations: { required: true }
   - type: textarea
-    attributes: { label: A few invented rows that show it, render: text }
+    attributes: { label: "A few invented rows that show it", render: text }
   - type: input
-    attributes: { label: Where, placeholder: "Web app in Firefox, or command line on Node 24" }
+    attributes: { label: "Where", placeholder: "Web app in Firefox, or command line on Node 24" }

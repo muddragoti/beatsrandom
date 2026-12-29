@@ -35,6 +35,15 @@ Fixed before release, after a second review:
 - Results over time are in the terminal and the Markdown report too.
 - The page works without a connection once it has loaded. A question about columns now comes before the columns.
 
+Fixed before release, after a fourth review:
+
+- "Target Account", "Subscribed to Newsletter" and "Payment Status" are no longer taken for the outcome. "Booked", "Signed" and similar names are asked about.
+- "Closed Lost - No budget" and "7 - Closed Won" are understood. Unknown endings such as "Ghosted" lead to a question when they change the answer.
+- Lost leads can be marked in another column (`--lost-column`). HubSpot exports with customers in the lifecycle stage and losses in the lead status are read without help.
+- A rank that looks backwards says that 1 may be the best.
+- The lead's own created date is chosen over the account's.
+- The points table is never built from another score. A column that repeats the outcome is no longer listed as a likely leak.
+
 Fixed before release, after a third review:
 
 - A "Lead Status" that only says who was qualified no longer decides which leads are open. Lost leads were being dropped, which made weak scores look strong.

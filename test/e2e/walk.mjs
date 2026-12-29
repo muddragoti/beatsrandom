@@ -133,6 +133,26 @@ for (const width of [375, 768, 1366, 1920]) for (const theme of ["light", "dark"
   await page.click("text=Check these columns"); await page.waitForSelector(".score-line");
   check("choosing the outcome settles it", true);
   await again();
+  // A HubSpot export: customers have a date, and only the status says who was lost.
+  const status = (i) => (i % 3 === 1 ? "UNQUALIFIED" : i % 2 ? "OPEN_DEAL" : "IN_PROGRESS");
+  await give("hubspot.csv", "HubSpot Score,Became a Customer Date,Lead Status\n" + Array.from({ length: 600 }, (_, i) => `${(i * 37) % 60 + (i % 3 === 1 ? 0 : 30)},${i % 3 ? "" : "2026-02-03"},${status(i)}`).join("\n"));
+  await page.waitForSelector(".verdict h1");
+  check("an unclear loss is asked about", (await page.textContent(".verdict h1")) === "Which leads were lost?" && !(await page.$(".score-line")));
+  await page.selectOption('[data-role="lostColumn"]', { label: "Lead Status" });
+  await page.waitForFunction(() => document.querySelectorAll(".each select").length === 3);
+  check("the status that means lost is preselected", (await page.$$eval(".each label", (x) => x.map((l) => `${l.querySelector("span").firstChild.textContent}:${l.querySelector("select").value}`))).sort().join() === "IN_PROGRESS:out,OPEN_DEAL:out,UNQUALIFIED:lost".toLowerCase());
+  for (const theme of ["light", "dark"]) for (const width of [375, 1366]) {
+    await page.emulateMedia({ colorScheme: theme }); await page.setViewportSize({ width, height: 900 });
+    bad = await layout(page); check(`lost column layout ${width} ${theme}`, !bad.length, bad.join("; ")); await page.screenshot({ path: `${out}lost-${width}-${theme}.png`, fullPage: true });
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.click("text=Check these columns"); await page.waitForSelector(".score-line");
+  check("naming the column settles it", (await page.textContent(".columns summary")).includes('"Lead Status" for who was lost') && (await page.textContent(".file-bar")).includes("400 of 600"), await page.textContent(".file-bar"));
+  await page.click(".columns > summary"); await page.selectOption('[data-role="lostColumn"]', { value: "-2" });
+  await page.waitForFunction(() => document.querySelectorAll(".each select").length === 0);
+  await page.click("text=Check these columns"); await page.waitForFunction(() => document.querySelector(".file-bar").textContent.includes("600 rows used") && !document.querySelector(".file-bar").textContent.includes("of"));
+  check("so does counting everyone else as lost", !!(await page.$(".score-line")));
+  await again();
   // Two score columns that disagree: the same, and choosing one gives its answer.
   const twoScores = (name) => `${name},Credit Rating,Outcome\n` + Array.from({ length: 600 }, (_, i) => `${(i * 7) % 70 + (i % 3 ? 0 : 30)},${300 + (i * 37) % 501},${i % 3 ? "Lost" : "Won"}`).join("\n");
   await give("scores.csv", twoScores("Score"));

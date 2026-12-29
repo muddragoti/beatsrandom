@@ -1,7 +1,7 @@
 import "@fontsource-variable/gabarito/wght.css";
 import "@fontsource-variable/instrument-sans/wght.css";
 import "./style.css";
-import { columnsText, type Mapping } from "../src/core/index.js";
+import { columnsText, EVERYONE_ELSE, type Mapping } from "../src/core/index.js";
 import type { Answer, Ask, OutcomeValues } from "./worker.js";
 import { coins } from "./charts.js";
 import { h, int } from "./dom.js";
@@ -81,7 +81,8 @@ function start(problem?: string): void {
       h("div", null, h("h2", null, "Before you trust the answer"),
         h("p", null, "Use the score each lead had on the day it arrived. Many systems keep raising a score as the deal moves along, so today's score already knows who bought. A CSV exported today usually has that problem."),
         h("p", null, "On HubSpot, the command line tool can rebuild past scores from the property history:"),
-        h("div", { class: "scroll", tabindex: "0", role: "region", "aria-label": "Command" }, h("code", null, "beatsrandom pull hubspot --score-property hubspotscore --lost-property hs_lead_status --lost unqualified --out leads.csv")))));
+        h("div", { class: "scroll", tabindex: "0", role: "region", "aria-label": "Command" }, h("code", null, "beatsrandom pull hubspot --score-property your_score_property --lost-property hs_lead_status --lost unqualified --out leads.csv")),
+        h("p", null, "Replace your_score_property with the internal name of your score. HubSpot shows it under Settings, Properties."))));
 }
 
 function busy(name: string): void {
@@ -130,34 +131,49 @@ function show(a: Ready, name: string, invented: boolean): void {
 // ---- choosing columns -----------------------------------------------------------------------------------------------
 function columnPicker(a: Ready, name: string, invented: boolean): HTMLElement {
   const m: Mapping = { ...a.mapping };
-  let values = a.outcome;
+  let values = a.outcome, lostIn = a.lostIn;
   const valuesBox = h("div", { class: "values" });
-  const pick = (label: string, key: "score" | "outcome" | "created" | "outcomeDate" | "segment", need: boolean) =>
+  const pick = (label: string, key: "score" | "outcome" | "lostColumn" | "created" | "outcomeDate" | "segment", need: boolean, none = need ? "Choose a column" : "None") =>
     h("label", null, label, h("select", { "data-role": key, onchange: async (e: Event) => {
       m[key] = Number((e.target as HTMLSelectElement).value);
-      if (key !== "outcome") return;
-      const r = await ask({ do: "outcome", column: m.outcome });
-      if (r.ok) { values = r.outcome; Object.assign(m, { won: values.won, lost: values.lost, filledMeansWon: values.filledMeansWon }); drawValues(values); }
-    } }, h("option", { value: -1, selected: m[key] < 0 }, need ? "Choose a column" : "None"), a.headers.map((x, i) => h("option", { value: i, selected: m[key] === i }, x))));
+      if (key !== "outcome" && key !== "lostColumn") return;
+      const r = await ask({ do: key === "outcome" ? "outcome" : "lost", column: m[key] });
+      if (!r.ok) return;
+      lostIn = r.lostIn;
+      if (key === "outcome") {
+        values = r.outcome;
+        Object.assign(m, { won: r.mapping.won, lost: r.mapping.lost, filledMeansWon: r.mapping.filledMeansWon, lostColumn: r.mapping.lostColumn });
+        document.querySelector<HTMLSelectElement>("[data-role=lostColumn]")!.value = String(m.lostColumn);
+      } else m.lost = m.lostColumn! >= 0 ? lostIn.lost : values.lost;
+      drawValues();
+    } }, h("option", { value: -1, selected: (m[key] ?? -1) === -1 }, none), key === "lostColumn" ? h("option", { value: EVERYONE_ELSE, selected: m[key] === EVERYONE_ELSE }, "Nowhere: all others were lost") : null, a.headers.map((x, i) => h("option", { value: i, selected: m[key] === i }, x))));
 
-  function drawValues(v: OutcomeValues): void {
+  type Choice = "out" | "won" | "lost";
+  const WORDS: Record<Choice, string> = { out: "Leave out", won: "Won", lost: "Lost" };
+  /** One row for each value of a column, with what it can count as. */
+  const each = (v: OutcomeValues, choices: Choice[]) => h("div", { class: "each" }, v.many ? h("p", null, "This column has too many different values. Choose another.") : v.counts.map(([k, n]) => {
+    const now = (): Choice => (choices.includes("won") && m.won.includes(k) ? "won" : choices.includes("lost") && m.lost.includes(k) ? "lost" : "out");
+    return h("label", null, h("span", null, k === "" ? "Blank" : k, h("small", null, int(n))), h("select", { onchange: (e: Event) => {
+      const to = (e.target as HTMLSelectElement).value;
+      if (choices.includes("won")) m.won = m.won.filter((x) => x !== k);
+      if (choices.includes("lost")) m.lost = m.lost.filter((x) => x !== k);
+      if (to === "won") m.won.push(k); else if (to === "lost") m.lost.push(k);
+    } }, choices.map((c) => h("option", { value: c, selected: now() === c }, c === "out" && !choices.includes("lost") ? "Not won" : WORDS[c]))));
+  }));
+  function drawValues(): void {
     if (m.outcome < 0) { valuesBox.replaceChildren(); return; }
-    const each = h("div", { class: "each" });
-    const drawEach = () => each.replaceChildren(...(m.filledMeansWon ? [] : v.many ? [h("p", null, "This column has too many different values to be an outcome. Choose another, or tick the box above.")] : v.counts.map(([k, n]) =>
-      h("label", null, h("span", null, k === "" ? "Blank" : k, h("small", null, int(n))), h("select", { onchange: (e: Event) => {
-        const to = (e.target as HTMLSelectElement).value;
-        m.won = m.won.filter((x) => x !== k); m.lost = m.lost.filter((x) => x !== k);
-        if (to === "won") m.won.push(k); else if (to === "lost") m.lost.push(k);
-      } }, h("option", { value: "out", selected: !m.won.includes(k) && !m.lost.includes(k) }, "Leave out"), h("option", { value: "won", selected: m.won.includes(k) }, "Won"), h("option", { value: "lost", selected: m.lost.includes(k) }, "Lost"))))));
-    valuesBox.replaceChildren(h("label", { class: "tick" }, h("input", { type: "checkbox", checked: m.filledMeansWon, onchange: (e: Event) => { m.filledMeansWon = (e.target as HTMLInputElement).checked; drawEach(); } }), "Any value means won, blank means lost"), each);
-    drawEach();
+    const elsewhere = (m.lostColumn ?? -1) >= 0, others = m.lostColumn === EVERYONE_ELSE;
+    valuesBox.replaceChildren(
+      h("label", { class: "tick" }, h("input", { type: "checkbox", checked: m.filledMeansWon, onchange: (e: Event) => { m.filledMeansWon = (e.target as HTMLInputElement).checked; drawValues(); } }), elsewhere || others ? "Any value means won" : "Any value means won, blank means lost"),
+      ...(m.filledMeansWon ? [] : [each(values, elsewhere || others ? ["out", "won"] : ["out", "won", "lost"])]),
+      ...(elsewhere ? [h("p", null, `Which values of "${a.headers[m.lostColumn!]}" mean lost?`), each(lostIn, ["out", "lost"])] : []));
   }
-  drawValues(values);
+  drawValues();
 
   const go = h("button", { type: "button", class: "first", onclick: async () => {
     go.disabled = true; go.textContent = "Checking";
     const turn = ++shown;
-    const r = await ask({ do: "analyze", mapping: { ...m, rivals: [], scoreRivals: [] } }); // a person has now chosen
+    const r = await ask({ do: "analyze", mapping: { ...m, rivals: [], scoreRivals: [], weak: false, sure: true } }); // a person has now chosen
     if (turn !== shown) return;
     if (r.ok) show(r, name, invented); else start(r.problem);
   } }, "Check these columns");
@@ -165,7 +181,7 @@ function columnPicker(a: Ready, name: string, invented: boolean): HTMLElement {
   return h("section", { class: "wrap" }, h("details", { class: "columns", open: !a.report || a.report.verdict.kind === "unclear" },
     h("summary", null, a.report ? `${columnsText(a.report)} Change columns` : "Choose the columns"),
     a.problem ? h("p", { class: "problem", role: "alert" }, a.problem) : null,
-    h("div", { class: "picks" }, pick("Lead score", "score", true), pick("Outcome", "outcome", true), pick("Date created", "created", false), pick("Date won or lost", "outcomeDate", false), pick("Compare groups by", "segment", false)),
+    h("div", { class: "picks" }, pick("Lead score", "score", true), pick("Outcome", "outcome", true), pick("Lost leads are marked in", "lostColumn", false, "The outcome column"), pick("Date created", "created", false), pick("Date won or lost", "outcomeDate", false), pick("Compare groups by", "segment", false)),
     valuesBox, go));
 }
 

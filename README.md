@@ -27,7 +27,13 @@ node dist/cli/main.js leads.csv
 
 The file needs a score and a won or lost column. Scores can be numbers, percentages, grades such as `A+` or `B2`, or words such as hot, warm and cold. A created date, a close date and a group such as lead source unlock more. Columns are found for you, and every answer names the ones it used, dates included, so you can correct the guess. If two columns could each be the score or the outcome, no name settles it, and they disagree, you get a question instead of an answer.
 
-Watch out for a plain yes or no. In a column called "Won", "No" can mean lost or still open. If the file also has a "Closed" column or a deal stage, open leads are left out. If not, you get a warning.
+Who was lost is the hard part. "No" in a column called "Won" can mean lost or still open, and a HubSpot export marks customers in one column and turned-down leads in another. So the tool looks for a "Closed" column, a deal stage or a lead status, and leaves open leads out. If it matters and the file does not settle it, you are asked. To answer:
+
+```sh
+node dist/cli/main.js leads.csv --lost-column "Lead Status" --lost "unqualified,no response"
+```
+
+A lead that converted is not always a sale. If your outcome is "Converted", the report says so.
 
 ## What it tells you
 
@@ -55,10 +61,12 @@ On HubSpot, Beats Random can rebuild it from the property history:
 
 ```sh
 export HUBSPOT_TOKEN=...            # private app token with crm.objects.contacts.read
-node dist/cli/main.js pull hubspot --score-property hubspotscore --days 1 \
+node dist/cli/main.js pull hubspot --score-property <your_score_property> --days 1 \
   --lost-property hs_lead_status --lost unqualified --out leads.csv
 node dist/cli/main.js leads.csv
 ```
+
+The internal name of your score is in HubSpot under Settings, Properties. The old built-in score, `hubspotscore`, [stopped updating on 31 August 2025](https://www.weidert.com/blog/hubspot-lead-scoring-tutorial), so use the one your team set up since.
 
 You say which values mean lost. Every contact that is neither won nor lost is marked open and stays out of the result.
 
@@ -97,8 +105,8 @@ Each figure below comes from a command you can run.
 |---|---|---|
 | Statistics agree with scikit-learn, SciPy and a from-the-definition DeLong | AUC, ranges and p-values equal to 10 decimal places on six data sets | `npm test` |
 | A "95% range" holds the truth about 95% of the time | 94.1% to 95.0% in four simulations of 2,000 files | `npm test -- --silent=false --reporter=verbose` |
-| At the 30-win minimum, a useful score (65 in 100) is told apart from a coin | 76% of the time, against 40% with 10 wins | same |
-| Groups that behave the same are rarely called different | 3.2% to 7.0% of 1,000 invented files raise a false alarm, against an aim of 5% | `npm run bench:groups`, about 6 minutes |
+| At the 30-win minimum, a useful score (65 in 100) is told apart from a coin | 76% of the time with 600 losses, and about half the time (51%) with only 30. With 10 wins and 600 losses, 40% | same |
+| Groups that behave the same are rarely called different | 3.2% to 7.0% of 1,000 invented files raise a false alarm, against an aim of 5% | `npm run bench:groups`, 6 to 9 minutes |
 | Flags a real after-the-fact column | On 41,188 real bank sales calls, `duration` is the only one of 20 columns flagged | `npm run bench:bank` |
 | The browser refuses to send data from the page | fetch, beacon, form, and images from another site or its own host are all refused by the policy itself | `npm run build && npm run test:e2e` |
 
@@ -119,8 +127,9 @@ That same run shows a limit. The points table, learned from the first 70% of cal
 
 - **scikit-learn or a notebook** has all the statistics and more. Use it if you have an analyst. This is for the sales or operations lead who does not.
 - **[lead-scoring-lab](https://github.com/kunal-martech/lead-scoring-lab)** scores leads with its own model, then backtests that model. Beats Random checks the score you already have.
-- **Predictive scoring products** such as MadKudu build a new score for you and connect to your CRM. They answer a different question. Run this on theirs too.
-- **Your CRM's built-in reports** can show win rate by score. Check whether yours gives a range, uses the score from the day, or looks for leaks.
+- **Tools that build a score also grade it.** [Dynamics 365](https://learn.microsoft.com/en-us/dynamics365/sales/scoring-model-accuracy) shows the same measure used here, AUC, for its own model, checked on its most recent 20% of leads. Salesforce Einstein reports conversion rate by score. ¹ [MadKudu](https://help.madkudu.com/docs/recall-and-precision-how-is-the-performance-of-a-prediction-model-measured) reports how many conversions its top groups caught. If you only use one of them, start there. Beats Random is for any score, from any tool or a hand-made points table, and puts them on one scale. It adds a likely range and a check for columns that knew the answer. The two linked pages mention neither, though we did not try the products.
+
+¹ From search results of Salesforce's training site. We could not open the page.
 
 People often say that sales teams distrust lead scores. We looked for a rigorous study of how often scores fail and did not find one, so no such figure appears here.
 
@@ -130,5 +139,7 @@ People often say that sales teams distrust lead scores. We looked for a rigorous
 - [How the code is laid out](docs/architecture.md)
 - [Contributing](CONTRIBUTING.md), with [starter issues](docs/issues/)
 - [Security](SECURITY.md)
+
+Most of the code was written by an AI coding agent under direction. That is why the figures above come with commands.
 
 MIT licensed. The typefaces, Gabarito and Instrument Sans, are under the SIL Open Font License.

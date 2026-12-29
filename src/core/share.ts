@@ -69,7 +69,7 @@ export function toMarkdown(r: Report): string {
   if (!answered(r)) return finish(o, r);
   if (r.leaks.length) {
     o.push("", "## Columns that may know the answer already", "");
-    for (const l of r.leaks) o.push(`- **${cell(l.column)}** (${l.level === "leak" ? "very likely" : "check"}): ${l.reason}`);
+    for (const l of r.leaks) o.push(`- **${cell(l.column)}** (${{ leak: "very likely", check: "check", same: "the outcome again" }[l.level]}): ${l.reason}`);
   }
   if (r.challenger) {
     const c = r.challenger;
@@ -108,8 +108,9 @@ export function challengerText(r: Report): string {
 
 /** Which columns were read, dates included: a wrong date column changes which leads are too new to judge. */
 export function columnsText(r: Report): string {
-  const { score, outcome, created, closed } = r.columns;
-  return `Read ${listed([`"${score}" as the score`, `"${outcome}" as the outcome`, ...(created ? [`"${created}" as the date created`] : []), ...(closed ? [`"${closed}" as the date won or lost`] : [])])}.`;
+  const { score, outcome, lost, created, closed } = r.columns;
+  const converted = /convert/i.test(outcome ?? "") ? " So \"won\" here means converted, which may come before a sale." : "";
+  return `Read ${listed([`"${score}" as the score`, `"${outcome}" as the outcome`, ...(lost ? [`"${lost}" for who was lost`] : []), ...(created ? [`"${created}" as the date created`] : []), ...(closed ? [`"${closed}" as the date won or lost`] : [])])}.${converted}`;
 }
 
 /** Whether the score changed between older and newer leads. */

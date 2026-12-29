@@ -2,7 +2,7 @@
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { analyze, answered, columnValues, detectMapping, guessOutcome, InputError, isOpen, parseCsv, shareFacts, shareSvg, toMarkdown, type Mapping, type Table } from "../core/index.js";
+import { analyze, answered, columnValues, detectMapping, EVERYONE_ELSE, guessOutcome, InputError, isOpen, parseCsv, readOutcome, shareFacts, shareSvg, toMarkdown, type Mapping, type Table } from "../core/index.js";
 import { PullError, pullHubSpot } from "./hubspot.js";
 import { COLOR, PLAIN, render } from "./terminal.js";
 
@@ -16,6 +16,8 @@ const HELP = `
     --score <column>                     column names, when the guess is wrong
     --outcome <column>
     --won <a,b>  --lost <a,b>            which outcome values count
+    --lost-column <column>               where lost leads are marked, when not in the outcome.
+                                         "none" counts everyone who was not won as lost
     --created <column>  --closed <column>  --segment <column>
     --json                               full report as JSON
     --md <file>  --card <file.svg>       save a report or a share card
@@ -23,8 +25,9 @@ const HELP = `
     --seed <number>
 
   Rebuild past scores from HubSpot (read only)
-    HUBSPOT_TOKEN=... beatsrandom pull hubspot --score-property hubspotscore
+    HUBSPOT_TOKEN=... beatsrandom pull hubspot --score-property <your_score_property>
       --lost-property hs_lead_status --lost unqualified --out leads.csv
+    --score-property <name>              its internal name: Settings, Properties, your score, "</>"
     --days <n>                           score as it stood n days after creation (default 1)
     --outcome-property <name>            default lifecyclestage
     --won <a,b>                          default customer
@@ -48,7 +51,29 @@ function column(t: Table, name: string): number {
 /** The core asks for a choice in words that suit the web page too. This says how to make it here. */
 function flagFor(message: string): string {
   const m = /^No (score|outcome) column|marked as a (win|loss)/.exec(message);
-  return !m ? "" : m[1] ? ` Name it with --${m[1]} "column name".` : ` Name them with ${m[2] === "win" ? "--won" : "--lost"} "first value,second value".`;
+  return !m ? "" : m[1] ? ` Name it with --${m[1]} "column name".` : ` Name them with ${m[2] === "win" ? '--won "first value,second value".' : '--lost "first value,second value", and add --lost-column "column name" if they are in another column.'}`;
+}
+
+/** What --won, --lost and --lost-column say about who was won and who was lost. */
+function countAs(t: Table, now: Mapping, won?: string, lost?: string, lostColumn?: string): Partial<Mapping> {
+  if (!won && !lost && !lostColumn) return {};
+  const said = { won: won ? list(won) : now.won, rivals: [], weak: false, sure: Boolean(lost ?? lostColumn), ...(won ? { filledMeansWon: false } : {}) };
+  const ask = (c: number, values: string[], more = "") => new UsageError(`Say which values in "${t.headers[c]}" mean lost, with --lost. Values it holds: ${values.slice(0, 12).join(", ")}.${more}`);
+  if (lostColumn === "none") return { ...said, lostColumn: EVERYONE_ELSE };
+  const holds = new Set(now.outcome < 0 ? [] : columnValues(t, now.outcome).map((x) => x.trim().toLowerCase()));
+  // "--lost unqualified" means the status column when the outcome itself does not hold that value.
+  const elsewhere = lostColumn ? column(t, lostColumn) : lost && list(lost).some((x) => holds.has(x)) ? -1 : now.lostColumn ?? -1;
+  if (elsewhere >= 0) {
+    const g = guessOutcome(columnValues(t, elsewhere)), values = lost ? list(lost) : g.lost;
+    if (!values.length) throw ask(elsewhere, g.unknown);
+    return { ...said, lostColumn: elsewhere, lost: values };
+  }
+  const g = guessOutcome(now.outcome < 0 ? [] : columnValues(t, now.outcome));
+  // Only values that clearly mean lost, or the single other value there is. An open stage is not a loss.
+  const rest = g.unknown.filter((x) => !said.won.includes(x)), clear = g.lost.length ? g.lost : rest.length === 1 && !isOpen(rest[0]!) ? rest : [];
+  const values = lost ? list(lost) : clear.filter((x) => !said.won.includes(x));
+  if (now.outcome >= 0 && !values.length) throw ask(now.outcome, [...g.won, ...rest], " If lost leads are marked in another column, name it with --lost-column.");
+  return { ...said, filledMeansWon: false, lostColumn: -1, lost: values };
 }
 
 export interface Io { out(s: string): void; err(s: string): void; env: Record<string, string | undefined>; color: boolean; fetch?: typeof fetch }
@@ -58,7 +83,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
     const { values: v, positionals: pos } = parseArgs({
       args: argv, allowPositionals: true, options: {
         help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" }, json: { type: "boolean" },
-        score: { type: "string" }, outcome: { type: "string" }, won: { type: "string" }, lost: { type: "string" }, created: { type: "string" }, closed: { type: "string" }, segment: { type: "string" },
+        score: { type: "string" }, outcome: { type: "string" }, won: { type: "string" }, lost: { type: "string" }, "lost-column": { type: "string" }, created: { type: "string" }, closed: { type: "string" }, segment: { type: "string" },
         md: { type: "string" }, card: { type: "string" }, "fail-under": { type: "string" }, seed: { type: "string" },
         "score-property": { type: "string" }, "outcome-property": { type: "string" }, "lost-property": { type: "string" }, days: { type: "string" }, include: { type: "string" }, "created-after": { type: "string" }, out: { type: "string" }, "base-url": { type: "string" },
       },
@@ -70,7 +95,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
       if (pos[1] !== "hubspot") throw new UsageError("Only HubSpot is supported: beatsrandom pull hubspot");
       const token = io.env.HUBSPOT_TOKEN;
       if (!token) throw new UsageError("Set HUBSPOT_TOKEN to a private app token with crm.objects.contacts.read.");
-      if (!v["score-property"]) throw new UsageError("Say which property holds the score: --score-property hubspotscore");
+      if (!v["score-property"]) throw new UsageError("Say which property holds the score: --score-property <name>. Its internal name is in HubSpot under Settings, Properties.");
       if (!v.lost) throw new UsageError("Say which values mean lost, for example: --lost-property hs_lead_status --lost unqualified. Contacts that are neither won nor lost are marked open, not lost.");
       const days = Number(v.days ?? 1);
       if (!(days >= 0)) throw new UsageError("--days must be zero or more.");
@@ -105,20 +130,9 @@ export async function run(argv: string[], io: Io): Promise<number> {
     if (v.segment) m.segment = column(table, v.segment);
     if (v.outcome) {
       m.outcome = column(table, v.outcome);
-      const g = guessOutcome(columnValues(table, m.outcome));
-      Object.assign(m, { won: g.won, lost: g.lost, filledMeansWon: g.filledMeansWon });
+      Object.assign(m, readOutcome(table, m.outcome));
     }
-    if (v.won || v.lost) {
-      const o = m.outcome ?? found.outcome;
-      const g = guessOutcome(o < 0 ? [] : columnValues(table, o));
-      m.filledMeansWon = false; m.rivals = [];
-      m.won = v.won ? list(v.won) : m.won ?? found.won;
-      // Only values that clearly mean lost, or the single other value there is. An open stage is not a loss.
-      const rest = g.unknown.filter((x) => !m.won!.includes(x));
-      const lost = g.lost.length ? g.lost : rest.length === 1 && !isOpen(rest[0]!) ? rest : [];
-      m.lost = v.lost ? list(v.lost) : lost.filter((x) => !m.won!.includes(x));
-      if (o >= 0 && !m.lost.length) throw new UsageError(`Say which values in "${table.headers[o]}" mean lost, with --lost. Values it holds: ${[...g.won, ...rest].slice(0, 12).join(", ")}.`);
-    }
+    Object.assign(m, countAs(table, { ...found, ...m }, v.won, v.lost, v["lost-column"]));
     for (const k of ["score", "created", "outcomeDate", "segment"] as const) {
       // A column the person named must not also play a role we guessed.
       if (m[k] === undefined && Object.values(m).includes(found[k])) m[k] = -1;
@@ -142,7 +156,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
     else {
       if (isDemo) io.out("\n  Invented leads, for demonstration only.");
       io.out(render(report, io.color ? COLOR : PLAIN));
-      io.out(report.verdict.title.startsWith("Which column") ? "  Name the right columns with --score and --outcome, even if they are the ones above.\n" : "  Change these with --score, --outcome, --created and --closed.\n");
+      io.out(report.verdict.title === "Which leads were lost?" ? '  Name the values with --lost "a,b", and their column with --lost-column if it is not the outcome.\n  "--lost-column none" counts everyone else as lost.\n' : report.verdict.title.startsWith("Which column") ? "  Name the right columns with --score and --outcome, even if they are the ones above.\n" : "  Change these with --score, --outcome, --created and --closed.\n");
     }
     if (!answered(report)) return 3;
     if (floor !== null && report.result!.auc * 100 < floor) { io.err(`  Below the limit: ${(report.result!.auc * 100).toFixed(1)} in 100, and --fail-under is ${floor}.`); return 2; }

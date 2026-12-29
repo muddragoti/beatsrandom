@@ -19,6 +19,13 @@ export interface Mapping {
   lost: string[];
   /** Treat every filled outcome cell as a win and every blank one as a loss. */
   filledMeansWon: boolean;
+  /** The column that marks lost leads, when the outcome only knows wins. `lost` then holds values of this column.
+   * -1 when there is none, and EVERYONE_ELSE when a person said that all leads not won were lost. */
+  lostColumn?: number;
+  /** The outcome was picked by a name that can mean something else, such as "Booked". */
+  weak?: boolean;
+  /** A person has looked at the values that mean lost. A plain "no" stays in doubt until `lostColumn` says what it means. */
+  sure?: boolean;
   /** Other columns that could be the outcome, or the score. Leave them out, or empty, once a person has chosen. */
   rivals?: number[];
   scoreRivals?: number[];
@@ -62,7 +69,8 @@ export interface CapacityPoint {
 
 export interface Leak {
   column: string;
-  level: "leak" | "check";
+  /** "same" is the outcome in other words, such as a stage beside a yes or no. */
+  level: "leak" | "check" | "same";
   reason: string;
   /** Share of win/loss pairs this column alone ranks correctly, 0.5 to 1. */
   power: number;
@@ -116,7 +124,7 @@ export interface Report {
   losses: number;
   excluded: { reason: string; count: number }[];
   /** The names of the columns that were used. Null when there was none. */
-  columns: Record<"score" | "outcome" | "created" | "closed", string | null>;
+  columns: Record<"score" | "outcome" | "lost" | "created" | "closed", string | null>;
   scoreKind: ScoreKind;
   distinctScores: number;
   /** Null when there is nothing to compare, or when the file could be read in two ways that disagree. */

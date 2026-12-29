@@ -1,16 +1,31 @@
 import type { Mapping, Table } from "./types.js";
 import { dateShare, isBlank, readScores } from "./values.js";
 
+/** For `Mapping.lostColumn`: nothing marks lost leads, everyone who was not won counts as lost. */
+export const EVERYONE_ELSE = -2;
+
 const YES = ["1", "yes", "y", "true", "t"];
 const NO = ["0", "no", "n", "false", "f"];
 const WON = [...YES, "won", "win", "closedwon", "converted", "customer", "success", "purchased", "bought", "signed", "booked", "sale", "paid", "subscribed"];
 const LOST = [...NO, "lost", "loss", "closedlost", "not converted", "unqualified", "disqualified", "failure", "rejected", "dead", "no sale"];
-const OPEN = ["in progress", "pending", "new", "nurture", "nurturing", "contacted", "qualified"];
+/** These also stand at the front of longer values, as in "Closed Lost - No budget" or "Won (renewal)". */
+const WON_FIRST = /^won([^a-z]|$)/, LOST_FIRST = /^(lost|not converted|unqualified|disqualified|rejected)([^a-z]|$)/;
+/** Stages that come before an ending. The longer ones are the standard stages of HubSpot and Salesforce. */
+const OPEN = ["in progress", "pending", "new", "nurture", "nurturing", "contacted", "connected", "attempting", "attempted to contact", "qualified", "bad timing", "active", "discovery", "demo", "evaluation", "trial", "quote", "contract",
+  "appointment scheduled", "presentation scheduled", "decision maker bought in", "contract sent", "prospecting", "qualification", "needs analysis", "value proposition", "id decision makers", "perception analysis", "verbal commit"];
+const OPEN_FIRST = /^(open|working|qualified to|proposal|negotiation|demo (scheduled|booked|done|completed)|meeting (scheduled|booked|held))( |$)/;
 
 const SCORE_NAMES = /(^|[^a-z])(score|grade|rating|propensity|likelihood|probability|rank)([^a-z]|$)/;
-const OUTCOME_NAMES = /(^|[^a-z])(outcome|converted|conversion|won|win|result|customer|status|stage|closed_?won|y|target|subscribed|purchased)([^a-z]|$)/;
-/** Names that can mean a sale, but also a booked demo or a signed NDA. Used when the file has nothing clearer. */
-const MAYBE_OUTCOME = /(^|[^a-z])(sold|signed|bought|booked|sale|success|enrolled)([^a-z]|$)/;
+const OUTCOME_NAMES = /(^|[^a-z])(outcome|converted|conversion|won|win|result|customer|status|stage|closed_?won|purchased|sold|bought|sale)([^a-z]|$)/;
+/** Names that can mean a sale, but also a booked demo or a signed NDA. The tool asks before it uses one. */
+const MAYBE_OUTCOME = /(^|[^a-z])(signed|booked|success|enrolled|subscribed)([^a-z]|$)/;
+/** "Payment status" and "meeting outcome" say how something else ended. */
+const OTHER_SUBJECT = /(^|[^a-z])(payment|invoice|billing|e ?mail|call|meeting|demo|newsletter|trial|contract|credit|task|ticket|onboarding|sync|import|survey)([^a-z]|$)/;
+/** Scores, but about something other than how good a lead is. */
+const OTHER_SCORE = /(^|[^a-z])(nps|csat|ces|promoter|satisfaction)([^a-z]|$)/;
+/** "Rank 1" and "tier 1" are usually the best. */
+const RANK_NAMES = /(^|[^a-z])(rank|ranking|tier|priority)([^a-z]|$)/;
+const TIME_ZONE = /\((utc|gmt|[ecmp][sd]t|cet|cest|bst|ist|aest)[^)]*\)/g;
 /** "Existing customer" says what a lead was before, not how it ended. */
 const BEFORE = /(^|[^a-z])(existing|previous|former|current|past|prior)([^a-z]|$)/;
 /** Dates that say when something else happened, or was hoped for. "First conversion" is a form fill in HubSpot. */
@@ -28,11 +43,11 @@ const SEGMENT_NAMES = /segment|region|source|channel|industry|country|tier|size|
 const CLOSED_FLAG = /^((is|deal|opportunity|lead) )*(closed|lost|closed lost)( numeric)?$/;
 const STAGE_NAME = /^((lead|deal|opportunity|contact|sales|pipeline|lifecycle|current) )*(stage|status)$/;
 
-const norm = (s: string) => s.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_.-]+/g, " ").toLowerCase().trim();
-/** "Closed - Not Converted" and "closed_won" mean the same as "not converted" and "won". */
-const plain = (s: string) => s.trim().toLowerCase().replace(/(?<=[a-z])[\s_:/–-]+(?=[a-z])/g, " ").replace(/^closed (?=.)/, "");
+const norm = (s: string) => s.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_.-]+/g, " ").toLowerCase().replace(TIME_ZONE, "").trim();
+/** "Closed - Not Converted", "closed_won" and "7 - Closed Won" mean the same as "not converted" and "won". */
+const plain = (s: string) => s.trim().toLowerCase().replace(/^\d+[\s.):_-]*(?=[a-z])/, "").replace(/(?<=[a-z])[\s_:/–-]+(?=[a-z])/g, " ").replace(/^closed (?=.)/, "");
 /** True for a value that says the lead is still being worked, such as "Working - Contacted". */
-export const isOpen = (value: string): boolean => { const v = plain(value); return OPEN.includes(v) || /^(open|working)( |$)/.test(v); };
+export const isOpen = (value: string): boolean => { const v = plain(value); return OPEN.includes(v) || OPEN_FIRST.test(v); };
 
 export function columnValues(t: Table, i: number): string[] {
   return t.rows.map((r) => r[i] ?? "");
@@ -57,9 +72,9 @@ export function guessOutcome(values: string[]): OutcomeGuess {
   const blank = d.has("");
   // "Closed won (Sales Pipeline)": an ending that several values share names the pipeline, not the stage.
   const ending = (k: string) => /\s*\([^()]*\)$/.exec(k)?.[0] ?? "", shared = (e: string) => e !== "" && keys.filter((k) => ending(k) === e).length > 1;
-  const says = (k: string, list: string[]) => { const e = ending(k); return list.includes(plain(shared(e) ? k.slice(0, -e.length) : k)); };
-  const won = keys.filter((k) => says(k, WON));
-  const lost = keys.filter((k) => says(k, LOST));
+  const says = (k: string, list: string[], first: RegExp) => { const e = ending(k), v = plain(shared(e) ? k.slice(0, -e.length) : k); return list.includes(v) || first.test(v); };
+  const won = keys.filter((k) => says(k, WON, WON_FIRST));
+  const lost = keys.filter((k) => says(k, LOST, LOST_FIRST));
   const unknown = keys.filter((k) => !won.includes(k) && !lost.includes(k));
   const dates = keys.length > 0 && dateShare(keys) === 1;
   if (blank && ((won.length > 0 && lost.length === 0 && unknown.length === 0) || dates)) {
@@ -69,18 +84,53 @@ export function guessOutcome(values: string[]): OutcomeGuess {
   return { won, lost, unknown, filledMeansWon: false, byDate: false, confident: won.length > 0 && lost.length > 0 && unknown.every(isOpen) };
 }
 
+const cleaned = (header: string) => norm(header).replace(/[^a-z ]/g, "").trim();
+const isWord = (v: string) => !YES.includes(v) && !NO.includes(v);
+
+/** What a column says as the outcome. When it only knows wins, as HubSpot's lifecycle stage does, losses may be marked in a status column. */
+export function readOutcome(t: Table, column: number): Pick<Mapping, "outcome" | "won" | "lost" | "filledMeansWon"> & { lostColumn: number } {
+  const g = guessOutcome(columnValues(t, column)), out = { outcome: column, won: g.won, lost: g.lost, filledMeansWon: g.filledMeansWon, lostColumn: -1 };
+  if (g.filledMeansWon || g.lost.length || !g.won.length) return out;
+  for (const [i, h] of t.headers.entries()) {
+    if (i === column || !STAGE_NAME.test(cleaned(h))) continue;
+    const lost = guessOutcome(columnValues(t, i)).lost.filter(isWord);
+    if (lost.length) return { ...out, lost, lostColumn: i };
+  }
+  return out;
+}
+
+/** The lead's status, when it shows some leads as still being worked. */
+export function statusWithOpen(t: Table, not: number[]): number {
+  return t.headers.findIndex((h, i) => !not.includes(i) && STAGE_NAME.test(cleaned(h)) && [...distinct(columnValues(t, i)).keys()].some(isOpen));
+}
+
+/** True when two columns name mostly the same leads as won. */
+function sameWins(t: Table, a: number, b: number): boolean {
+  const wins = (c: number) => { const g = guessOutcome(columnValues(t, c)), won = new Set(g.won); return t.rows.map((r) => { const v = r[c] ?? ""; return g.filledMeansWon ? !isBlank(v) : won.has(v.trim().toLowerCase()); }); };
+  const x = wins(a), y = wins(b);
+  let both = 0, either = 0;
+  x.forEach((v, i) => { if (v && y[i]) both++; if (v || y[i]) either++; });
+  return both >= 0.8 * either;
+}
+
+/** Ranks at or below this rest on a name that can mean something else. */
+const WEAK = 5;
+/** A column that has a word for won, but none for lost. */
+const ONLY_WINS = 6;
+
 /** How strongly a column looks like the outcome. Zero means it does not. */
 function outcomeRank(header: string, values: string[]): number {
   const g = guessOutcome(values), name = norm(header), stage = /(^|[^a-z])(stage|status)([^a-z]|$)/.test(name);
   if (g.byDate) return WON_DATE_NAMES.test(name) && !OTHER_DATES.test(name) && !stage ? 7 : 0;
   if (BEFORE.test(name)) return 0;
+  if (OTHER_SUBJECT.test(name) && (OUTCOME_NAMES.test(name) || MAYBE_OUTCOME.test(name))) return g.filledMeansWon || (g.won.length > 0 && g.lost.length > 0) ? WEAK - 1 : 0;
   const clear = OUTCOME_NAMES.test(name), named = clear || MAYBE_OUTCOME.test(name), flag = g.won.every((w) => YES.includes(w)), words = g.won.length > 0 && g.lost.length > 0;
   // Without a telling name, only a column that itself says won, lost or converted will do. A yes or no could be about anything.
   if (!named) return words && [...g.won, ...g.lost].some((v) => /won|win|lost|loss|converted/.test(v)) ? 13 : 0;
-  if (g.filledMeansWon) return 8;
-  if (words && !flag) return 14 + (g.confident ? 0.5 : 0);
-  if (words && g.confident) return clear ? 12 : 10;
-  return g.won.length > 0 ? 6 : 0;
+  if (g.filledMeansWon) return clear ? 8 : WEAK;
+  if (words && !flag) return clear ? 14 + (g.confident ? 0.5 : 0) : WEAK;
+  if (words && g.confident) return clear ? 12 : WEAK;
+  return g.won.length > 0 && clear ? ONLY_WINS : 0;
 }
 
 /** A win or two filed under the wrong stage does not change what a column is about. */
@@ -101,7 +151,7 @@ export function openColumn(t: Table, not: number[], won: (row: number) => boolea
     for (const [k, n] of wins) if (lostOnly ? !decided.has(k) : decided.has(k) || (k !== "" && n >= NEARLY_ALL * all.get(k)!)) fits += n;
     return total > 0 && fits >= NEARLY_ALL * total;
   };
-  const names = t.headers.map((h) => norm(h).replace(/[^a-z ]/g, "").trim());
+  const names = t.headers.map(cleaned);
   const find = (name: RegExp, ok: (values: string[]) => boolean, fits: (values: string[], name: string) => boolean) =>
     names.findIndex((h, i) => { if (not.includes(i) || !name.test(h)) return false; const v = columnValues(t, i); return ok(v) && fits(v, h); });
   const ended = (v: string[]) => { const g = guessOutcome(v); return new Set([...g.won, ...g.lost, "closed"]); };
@@ -112,9 +162,15 @@ export function openColumn(t: Table, not: number[], won: (row: number) => boolea
 }
 /** True for a header such as "Lead Score" or "HubSpot lead score". Nothing else has to be asked then. */
 export const isLeadScore = (header: string): boolean => /(^|[^a-z])lead score([^a-z]|$)/.test(norm(header));
+/** True for a rank or a tier, where 1 is often the best. */
+export const isRank = (header: string): boolean => RANK_NAMES.test(norm(header));
+/** True for any column that sounds like a score, so that one score is not built from another. */
+export const isScoreName = (header: string): boolean => SCORE_NAMES.test(norm(header));
+/** True for a column that also says how leads ended. */
+export const tellsOutcome = (t: Table, column: number): boolean => outcomeRank(t.headers[column]!, columnValues(t, column)) > WEAK;
 export const isNo = (value: string): boolean => NO.includes(value.trim().toLowerCase());
 /** True when losses are only marked by a plain "no" or a blank. */
-export const saysOnlyNo = (map: Mapping): boolean => map.filledMeansWon || map.lost.every(isNo);
+export const saysOnlyNo = (map: Mapping): boolean => (map.lostColumn ?? -1) === -1 && (map.filledMeansWon || map.lost.every(isNo));
 
 /** Enough cells to tell what a column holds. In a file sorted by date, the first rows may be blank. */
 function firstFilled(values: string[], max = 2000): string[] {
@@ -143,23 +199,26 @@ export function detectMapping(t: Table): Mapping {
   const ranks = t.headers.map((h, i) => outcomeRank(h, columnValues(t, i)));
   const top = Math.max(0, ...ranks), outcome = top > 0 ? ranks.indexOf(top) : -1;
   // Other columns that could be the outcome too. The report checks whether they would change the answer.
-  const rivals = ranks.flatMap((r, i) => (top > 0 && i !== outcome && r >= Math.min(12, top) ? [i] : []));
+  // One that only knows wins cannot be read alone, but it must not name other winners than a yes or no does.
+  const flagged = top > ONLY_WINS && top < 13;
+  const rivals = ranks.flatMap((r, i) => (top > 0 && i !== outcome && (r >= Math.min(12, top) || (flagged && r === ONLY_WINS && !sameWins(t, outcome, i))) ? [i] : []));
   if (outcome >= 0) taken.add(outcome);
 
-  const scores = find((n) => (SCORE_NAMES.test(n) ? 1 + Number(/score/.test(n)) + Number(/lead/.test(n)) : 0), (v) =>
+  const scores = find((n) => (SCORE_NAMES.test(n) && !OTHER_SCORE.test(n) ? 1 + Number(/score/.test(n)) + Number(/lead/.test(n)) : 0), (v) =>
     v.length > 0 && dateShare(v) <= 0.5 && readScores(v, t.delimiter).values.filter((x) => !Number.isNaN(x)).length / v.length > 0.8);
   const score = best(scores), scoreRivals = scores.slice(1).map((c) => c.i);
-  const g = outcome >= 0 ? guessOutcome(columnValues(t, outcome)) : { won: [], lost: [], filledMeansWon: false, byDate: false };
+  const read = outcome >= 0 ? readOutcome(t, outcome) : { outcome, won: [], lost: [], filledMeansWon: false, lostColumn: -1 };
+  const byDate = outcome >= 0 && guessOutcome(columnValues(t, outcome)).byDate;
   const closes = best(find((n) => (OTHER_DATES.test(n) ? 0 : CLOSED_NAMES.test(n) ? (/clos|won/.test(n) ? 3 : 2) : CLOSED_BARE.test(n) ? 1 : 0), dates));
-  const outcomeDate = closes < 0 && g.byDate ? outcome : closes;
+  const outcomeDate = closes < 0 && byDate ? outcome : closes;
   const created = best(find((n) => {
     if (OTHER_DATES.test(n)) return 0;
     if (NOT_THE_LEAD.test(n)) return /creat/.test(n) ? 1 : 0;
-    if (/creat/.test(n)) return 4;
+    if (/creat/.test(n)) return /(^|[^a-z])(account|company|owner|user|list)([^a-z]|$)/.test(n) ? 1 : 4;
     if (/^(lead )?date$|became a lead/.test(n)) return 3;
     return ARRIVED_NAMES.test(n) ? 2 : !CLOSED_NAMES.test(n) && !WON_DATE_NAMES.test(n) && /(^|[^a-z])(date|time|timestamp)([^a-z]|$)/.test(n) ? 1 : 0;
   }, dates));
   const segment = best(find((n) => Number(SEGMENT_NAMES.test(n)), (_, all) => { const n = distinct(all.slice(0, 2000), 31).size; return n >= 2 && n <= 30; }));
 
-  return { score, outcome, created, outcomeDate, segment, rivals, scoreRivals, won: g.won, lost: g.lost, filledMeansWon: g.filledMeansWon };
+  return { score, created, outcomeDate, segment, rivals, scoreRivals, ...read, weak: top > 0 && top <= WEAK };
 }

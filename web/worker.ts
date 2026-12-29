@@ -1,12 +1,12 @@
-import { analyze, columnValues, detectMapping, distinct, guessOutcome, InputError, parseCsv, type Mapping, type Report, type Table } from "../src/core/index.js";
+import { analyze, columnValues, detectMapping, distinct, guessOutcome, InputError, parseCsv, readOutcome, type Mapping, type Report, type Table } from "../src/core/index.js";
 
 export type Ask =
   | { id: number; do: "load"; file: File | string }
   | { id: number; do: "analyze"; mapping: Mapping }
-  | { id: number; do: "outcome"; column: number };
+  | { id: number; do: "outcome" | "lost"; column: number };
 export interface OutcomeValues { counts: [string, number][]; many: boolean; won: string[]; lost: string[]; filledMeansWon: boolean }
 export type Answer = { id: number } & (
-  | { ok: true; headers: string[]; mapping: Mapping; outcome: OutcomeValues; report: Report | null; problem: string | null; weeks: number | null }
+  | { ok: true; headers: string[]; mapping: Mapping; outcome: OutcomeValues; lostIn: OutcomeValues; report: Report | null; problem: string | null; weeks: number | null }
   | { ok: false; problem: string });
 
 let table: Table | null = null;
@@ -18,7 +18,7 @@ function outcomeOf(t: Table, column: number): OutcomeValues {
 }
 
 function answer(id: number, t: Table, mapping: Mapping): Answer {
-  const base = { id, ok: true as const, headers: t.headers, mapping, outcome: outcomeOf(t, mapping.outcome) };
+  const base = { id, ok: true as const, headers: t.headers, mapping, outcome: outcomeOf(t, mapping.outcome), lostIn: outcomeOf(t, mapping.lostColumn ?? -1) };
   try {
     const report = analyze(t, { mapping });
     return { ...base, report, problem: null, weeks: report.weeks };
@@ -36,10 +36,11 @@ self.onmessage = async (m: MessageEvent<Ask>) => {
       table = parseCsv(typeof q.file === "string" ? q.file : await q.file.text());
       a = answer(q.id, table, detectMapping(table));
     } else if (!table) a = { id: q.id, ok: false, problem: "Choose a file first." };
-    else if (q.do === "outcome") {
-      const o = outcomeOf(table, q.column);
-      a = { id: q.id, ok: true, headers: table.headers, mapping: { ...detectMapping(table), outcome: q.column }, outcome: o, report: null, problem: null, weeks: null };
-    } else a = answer(q.id, table, q.mapping);
+    else if (q.do === "analyze") a = answer(q.id, table, q.mapping);
+    else {
+      const mapping = { ...detectMapping(table), ...(q.do === "lost" ? { lostColumn: q.column } : q.column < 0 ? { outcome: -1, won: [], lost: [], filledMeansWon: false, lostColumn: -1 } : readOutcome(table, q.column)) };
+      a = { id: q.id, ok: true, headers: table.headers, mapping, outcome: outcomeOf(table, mapping.outcome), lostIn: outcomeOf(table, mapping.lostColumn ?? -1), report: null, problem: null, weeks: null };
+    }
   } catch (e) {
     a = { id: q.id, ok: false, problem: e instanceof InputError ? e.message : "This file could not be read. Save it as a CSV from your spreadsheet and try again." };
   }

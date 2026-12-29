@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { auc, compareIndependent, comparePaired, midranks } from "../src/core/auc.js";
 import { bands, calibration, capacityAt, capacityCurve } from "../src/core/lift.js";
 import { holm, twoSidedP, wilson } from "../src/core/math.js";
-import { MIN_WINS } from "../src/core/verdict.js";
+import { MIN_LOSSES, MIN_WINS } from "../src/core/verdict.js";
 import { normals } from "./helpers.js";
 
 interface Case { name: string; score: number[]; other: number[]; won: number[]; auc_sklearn: number; se: number; low: number; high: number; difference: number; difference_se: number; p: number }
@@ -133,7 +133,7 @@ function simulate(target: number, wins: number, losses: number, runs: number, se
 }
 
 describe("simulation, 2,000 runs each", () => {
-  it.each([[0.5, 30, 300], [0.65, 30, 300], [0.65, 100, 100], [0.8, 40, 400]])("the 95%% interval covers a true AUC of %f with %i wins and %i losses", (t, w, l) => {
+  it.each([[0.5, 30, 300], [0.65, 30, 300], [0.65, 100, 100], [0.8, 40, 400]])("covers a true AUC of %f with %i wins and %i losses about 95 times in 100", (t, w, l) => {
     const { cover } = simulate(t, w, l, 2000, 99);
     console.log(`coverage at AUC ${t}, ${w} wins, ${l} losses: ${(cover * 100).toFixed(1)}%`);
     expect(cover).toBeGreaterThan(0.925); expect(cover).toBeLessThan(0.975);
@@ -141,7 +141,8 @@ describe("simulation, 2,000 runs each", () => {
   it("backs the minimum: a 0.65 score is usually told apart from a coin at the minimum number of wins", () => {
     const { detect } = simulate(0.65, MIN_WINS, 600, 2000, 5);
     const few = simulate(0.65, 10, 600, 2000, 5).detect;
-    console.log(`power at AUC 0.65: ${MIN_WINS} wins ${(detect * 100).toFixed(1)}%, 10 wins ${(few * 100).toFixed(1)}%`);
-    expect(detect).toBeGreaterThan(0.7); expect(few).toBeLessThan(0.5);
+    const even = simulate(0.65, MIN_WINS, MIN_LOSSES, 2000, 5).detect;
+    console.log(`power at AUC 0.65 with 600 losses: ${MIN_WINS} wins ${(detect * 100).toFixed(1)}%, 10 wins ${(few * 100).toFixed(1)}%. With ${MIN_LOSSES} losses: ${MIN_WINS} wins ${(even * 100).toFixed(1)}%`);
+    expect(detect).toBeGreaterThan(0.7); expect(few).toBeLessThan(0.5); expect(even).toBeGreaterThan(0.45); expect(even).toBeLessThan(0.6);
   });
 });

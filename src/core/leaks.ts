@@ -36,7 +36,7 @@ export function columnPower(f: Field, won: ArrayLike<number>): number {
 }
 
 /** Finds columns that could only be known after the deal was decided. */
-export function findLeaks(fields: Field[], won: Uint8Array, outcomeDate: Float64Array | null): Leak[] {
+export function findLeaks(fields: Field[], won: Uint8Array, outcomeDate: Float64Array | null, restates: ReadonlySet<string> = new Set()): Leak[] {
   const n = won.length;
   let wins = 0;
   for (let i = 0; i < n; i++) wins += won[i]!;
@@ -74,5 +74,7 @@ export function findLeaks(fields: Field[], won: Uint8Array, outcomeDate: Float64
       });
     }
   }
-  return out.sort((a, b) => (a.level === b.level ? b.power - a.power : a.level === "leak" ? -1 : 1));
+  const order = { leak: 0, check: 1, same: 2 };
+  return out.map((l): Leak => (l.level === "leak" && restates.has(l.column) ? { ...l, level: "same", reason: "It says how the lead ended, like the outcome does. That is expected, and it was not used. A score must not use it either." } : l))
+    .sort((a, b) => order[a.level] - order[b.level] || b.power - a.power);
 }

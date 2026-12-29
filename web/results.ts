@@ -34,7 +34,7 @@ const progress = (label: string, have: number, need: number) => h("div", { class
 
 function leaks(r: Report): HTMLElement {
   return block("Columns that may know the answer already", "These look like they were filled in after the deal was decided. If your score uses one, its result means nothing for new leads.",
-    h("ul", { class: "leaks" }, r.leaks.map((l) => h("li", null, h("span", { class: `flag ${l.level}` }, l.level === "leak" ? "Very likely" : "Check"), h("div", null, h("strong", null, l.column), h("p", null, l.reason))))));
+    h("ul", { class: "leaks" }, r.leaks.map((l) => h("li", null, h("span", { class: `flag ${l.level}` }, { leak: "Very likely", check: "Check", same: "Expected" }[l.level]), h("div", null, h("strong", null, l.column), h("p", null, l.reason))))));
 }
 
 function capacity(r: Report, c: Context): HTMLElement {

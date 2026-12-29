@@ -246,6 +246,23 @@ describe("questions the person has to answer", () => {
   });
 });
 
+describe("--lost-column", () => {
+  const f = join(mkdtempSync(join(tmpdir(), "br-")), "hubspot.csv");
+  // Contacts in progress score as high as customers.
+  writeFileSync(f, "HubSpot Score,Became a Customer Date,Lead Status\n" + Array.from({ length: 600 }, (_, i) => `${(i * 37) % 60 + (i % 3 === 1 ? 0 : 30)},${i % 3 ? "" : "2026-02-03"},${i % 3 === 1 ? "UNQUALIFIED" : i % 2 ? "OPEN_DEAL" : "IN_PROGRESS"}`).join("\n"));
+  const json = async (...args: string[]) => JSON.parse((await cli([f, "--json", ...args])).out) as { losses: number; columns: { lost: string | null }; verdict: { kind: string } };
+  it("answers the question about who was lost", async () => {
+    const r = await cli([f]);
+    expect(r.code).toBe(3); expect(r.out).toContain("Which leads were lost?"); expect(r.out).toContain("--lost-column");
+    expect(await json("--lost-column", "Lead Status")).toMatchObject({ losses: 200, columns: { lost: "Lead Status" } });
+    expect(await json("--lost-column", "lead status", "--lost", "unqualified,in_progress")).toMatchObject({ losses: 300 });
+    const none = await json("--lost-column", "none"); expect(none).toMatchObject({ losses: 400, columns: { lost: null } }); expect(none.verdict.kind).not.toBe("unclear");
+  });
+  it("asks for the values when none of them clearly means lost", async () => {
+    const r = await cli([f, "--lost-column", "Became a Customer Date"]); expect(r.code).toBe(1); expect(r.err).toContain("mean lost, with --lost");
+  });
+});
+
 describe("--won on its own", () => {
   const life = (name: string, stages: string[]) => { const f = join(mkdtempSync(join(tmpdir(), "br-")), name); writeFileSync(f, "lead_score,lifecycle_stage\n" + Array.from({ length: 400 }, (_, i) => `${(i * 37) % 101},${stages[i % stages.length]}`).join("\n")); return f; };
   it("does not turn open stages into losses", async () => {

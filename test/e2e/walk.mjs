@@ -1,0 +1,171 @@
+// Walks the production build in a real browser: every example, every action, four widths, light and dark.
+// Needs `npm run build:web` first and Chrome installed (or CHROME_PATH).
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
+import { launchOptions, serve } from "./server.mjs";
+
+const out = fileURLToPath(new URL("./out/", import.meta.url));
+mkdirSync(out, { recursive: true });
+const site = await serve();
+const browser = await chromium.launch(launchOptions);
+let failed = 0, passed = 0;
+const check = (name, ok, more = "") => { if (ok) passed++; else { failed++; console.log(`FAIL ${name} ${more}`); } };
+
+async function open(width, theme, extra = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height: width < 500 ? 812 : 900 }, colorScheme: theme, acceptDownloads: true, ...extra });
+  const page = await ctx.newPage();
+  const noise = [];
+  page.on("console", (m) => { if (["error", "warning"].includes(m.type())) noise.push(m.text()); });
+  page.on("pageerror", (e) => noise.push(String(e)));
+  await page.goto(site.url);
+  await page.waitForSelector("h1");
+  return { ctx, page, noise };
+}
+/** Anything wider than the window, any clipped text, any control too small to tap. */
+const layout = (page) => page.evaluate(() => {
+  const bad = [], w = document.documentElement.clientWidth;
+  if (document.documentElement.scrollWidth > w) bad.push(`page is ${document.documentElement.scrollWidth} wide in ${w}`);
+  for (const e of document.querySelectorAll("main *, header *")) {
+    if (e.closest(".scroll, .sr, svg, details:not([open]) > :not(summary)")) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width && (r.right > w + 1 || r.left < -1)) bad.push(`${e.tagName}.${e.className} runs from ${Math.round(r.left)} to ${Math.round(r.right)}`);
+    if (e.children.length === 0 && e.textContent && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== "visible") bad.push(`clipped: ${e.textContent.slice(0, 40)}`);
+    if (e.matches("button, select, summary, input[type=range]") && r.height && r.height < 22) bad.push(`small target: ${e.textContent.slice(0, 40)}`);
+  }
+  return [...new Set(bad)].slice(0, 5);
+});
+
+const EXPECT = { "working-score": "Yes, it beats a coin", "coin-flip-score": "No better than a coin flip", "backwards-score": "Your score is backwards", "leaky-score": "Suspiciously good" };
+for (const width of [375, 768, 1366, 1920]) for (const theme of ["light", "dark"]) {
+  const at = `${width} ${theme}`;
+  const { ctx, page, noise } = await open(width, theme);
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: `${out}start-${width}-${theme}.png`, fullPage: true });
+  let bad = await layout(page); check(`${at} start layout`, !bad.length, bad.join("; "));
+  for (const [key, title] of Object.entries(EXPECT)) {
+    await page.click(`[data-example="${key}"]`);
+    await page.waitForSelector(".verdict h1");
+    check(`${at} ${key}`, (await page.textContent(".verdict h1")) === title, await page.textContent(".verdict h1"));
+    for (const d of await page.$$("details > summary")) await d.click();
+    await page.waitForTimeout(1200);
+    bad = await layout(page); check(`${at} ${key} layout`, !bad.length, bad.join("; "));
+    for (const d of await page.$$("details[open] > summary")) await d.click();
+    await page.screenshot({ path: `${out}${key}-${width}-${theme}.png`, fullPage: true });
+    await page.click("text=Check another file");
+  }
+  check(`${at} console`, noise.length === 0, noise.slice(0, 3).join(" | "));
+  await ctx.close();
+}
+
+// Every action, once, at desktop width.
+{
+  const { ctx, page, noise } = await open(1366, "light");
+  await page.click('[data-example="working-score"]');
+  await page.waitForSelector(".verdict h1");
+  const say = () => page.textContent(".say");
+  const before = await say();
+  await page.focus("#reach"); for (let i = 0; i < 10; i++) await page.keyboard.press("ArrowRight");
+  check("slider by keyboard changes the answer", (await say()) !== before && (await page.inputValue("#reach")) === "30");
+  await page.locator(".capacity").scrollIntoViewIfNeeded();
+  const box = await page.locator(".capacity").boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + 80);
+  check("chart tooltip", (await page.textContent("#tip")).includes("leads worked"));
+  await page.mouse.click(box.x + box.width / 2, box.y + 80);
+  check("clicking the chart moves the slider", Math.abs(Number(await page.inputValue("#reach")) - 47) < 6, await page.inputValue("#reach"));
+  await page.hover(".bar >> nth=0"); check("bar tooltip", (await page.textContent("#tip")).includes("Likely win rate"));
+
+  for (const [button, file, test] of [
+    ["Download card", "lead-score-check.png", (b) => b.readUInt32BE(16) === 2400 && b.length > 60_000],
+    ["Card as SVG", "lead-score-check.svg", (b) => b.toString().includes("Does our lead score") && !b.toString().includes("lead_score")],
+    ["Full report", "lead-score-check.md", (b) => b.toString().startsWith("# Does our lead score")],
+    ["Data as JSON", "lead-score-check.json", (b) => JSON.parse(b.toString()).version === 1]]) {
+    const [d] = await Promise.all([page.waitForEvent("download"), page.click(`button:text-is("${button}")`)]);
+    const path = `${out}${file}`; await d.saveAs(path);
+    check(button, d.suggestedFilename() === file && test(readFileSync(path)));
+  }
+
+  await page.click(".columns > summary");
+  await page.selectOption('[data-role="score"]', { label: "employees" });
+  await page.click("text=Check these columns");
+  await page.waitForFunction(() => document.querySelector(".columns summary")?.textContent.includes('"employees"'));
+  check("another score column gives another answer", (await page.textContent(".score-line strong")) !== "74");
+  await page.click(".columns > summary");
+  await page.selectOption('[data-role="outcome"]', { label: "demo_request" });
+  await page.waitForFunction(() => document.querySelector(".each")?.textContent.includes("yes"));
+  await page.click("text=Check these columns");
+  await page.waitForFunction(() => document.querySelector(".columns summary")?.textContent.includes('"demo_request"'));
+  check("another outcome column works", true);
+
+  const was = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.click("#theme"); const now = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.reload(); await page.waitForSelector("h1");
+  check("theme button works and is remembered", was !== now && now === await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
+  check("actions console", noise.length === 0, noise.slice(0, 3).join(" | "));
+  await ctx.close();
+}
+
+// Files: a real upload, a small file, a wrong file, unknown columns, and a large file.
+{
+  const { ctx, page, noise } = await open(1366, "light");
+  const give = (name, text) => page.setInputFiles("#file", { name, mimeType: "text/csv", buffer: Buffer.from(text) });
+  const again = () => page.click("text=Check another file");
+  await give("small.csv", "score,won\n" + Array.from({ length: 40 }, (_, i) => `${i},${i % 4 ? "no" : "yes"}`).join("\n"));
+  await page.waitForSelector(".verdict h1");
+  check("small file is refused a verdict", (await page.textContent(".verdict h1")) === "Not enough results yet" && !(await page.$(".score-line")));
+  await page.screenshot({ path: `${out}not-enough.png`, fullPage: true });
+  let bad = await layout(page); check("not enough layout", !bad.length, bad.join("; "));
+  await again();
+  await give("book.xlsx", "PK\u0003\u0004zzzz"); await page.waitForSelector(".problem");
+  check("Excel file is explained", (await page.textContent(".problem")).includes("Excel"));
+  await page.screenshot({ path: `${out}error.png` });
+  await give("odd.csv", "colour,shape\n" + Array.from({ length: 50 }, (_, i) => `${"red blue".split(" ")[i % 2]},round`).join("\n"));
+  await page.waitForSelector(".columns[open] .problem");
+  check("unknown columns ask for a choice", true);
+  await page.screenshot({ path: `${out}choose.png` });
+  await again();
+  const names = Array.from({ length: 100_000 }, (_, i) => `person${i}@example.invalid,${(i * 7919) % 101},${(i * 104729) % 10 < 2 ? "Won" : "Lost"},2025-${String(1 + (i % 12)).padStart(2, "0")}-01`);
+  const t0 = Date.now();
+  await give("big.csv", "email,lead_score,status,created_date\n" + names.join("\n"));
+  await page.waitForSelector(".busy", { timeout: 5000 });
+  const alive = await page.evaluate(() => new Promise((r) => { const t = performance.now(); requestAnimationFrame(() => requestAnimationFrame(() => r(performance.now() - t))); }));
+  await page.waitForSelector(".verdict h1", { timeout: 60_000 });
+  console.log(`100,000 rows: ${((Date.now() - t0) / 1000).toFixed(1)} s, page answered in ${Math.round(alive)} ms while working`);
+  check("page stays responsive on a large file", alive < 200, `${alive} ms`);
+  check("files console", noise.length === 0, noise.slice(0, 3).join(" | "));
+  await ctx.close();
+}
+
+// The privacy promise.
+{
+  const { ctx, page } = await open(1366, "light");
+  await page.click('[data-example="leaky-score"]'); await page.waitForSelector(".verdict h1");
+  const n = site.hits.length;
+  const tries = await page.evaluate(async () => {
+    const r = {};
+    r.fetch = await fetch("/leak?x=1").then(() => "sent", () => "blocked");
+    r.beacon = await new Promise((res) => { document.addEventListener("securitypolicyviolation", () => res("blocked"), { once: true }); navigator.sendBeacon("/leak?x=2", "x"); setTimeout(() => res("sent"), 500); });
+    r.image = await new Promise((res) => { const i = new Image(); i.onload = () => res("sent"); i.onerror = () => res("blocked"); i.src = "https://example.invalid/leak.png"; });
+    r.form = await new Promise((res) => { document.addEventListener("securitypolicyviolation", () => res("blocked"), { once: true }); const f = document.createElement("form"); f.action = "/leak"; f.method = "post"; document.body.append(f); f.submit(); setTimeout(() => res("sent"), 500); });
+    return r;
+  });
+  check("the browser blocks every way out", Object.values(tries).every((v) => v === "blocked"), JSON.stringify(tries));
+  check("nothing reached the server", !site.hits.slice(n).some((p) => p.includes("leak")), site.hits.slice(n).join());
+  await ctx.close();
+}
+
+// Keyboard only, and reduced motion.
+{
+  const { ctx, page } = await open(1366, "light", { reducedMotion: "reduce" });
+  check("no animation when reduced motion is asked for", await page.evaluate(() => document.getAnimations().length === 0));
+  await page.keyboard.press("Tab"); check("skip link comes first", (await page.evaluate(() => document.activeElement.className)) === "skip");
+  for (let i = 0; i < 12 && !(await page.evaluate(() => document.activeElement?.dataset?.example)); i++) await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter"); await page.waitForSelector(".verdict h1");
+  check("an example opens by keyboard, and focus moves to the result", (await page.evaluate(() => document.activeElement.id)) === "main");
+  await ctx.close();
+}
+
+await browser.close(); site.close();
+writeFileSync(`${out}result.txt`, `${passed} passed, ${failed} failed\n`);
+console.log(`${passed} passed, ${failed} failed`);
+process.exitCode = failed ? 1 : 0;

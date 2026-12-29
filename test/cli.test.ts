@@ -20,6 +20,10 @@ describe("command line", () => {
     expect((await cli([file("coin-flip"), "--fail-under", "60"])).code).toBe(2);
     expect((await cli([file("working"), "--fail-under", "0.6"])).code).toBe(0);
   });
+  it("does not count open leads as lost when only --won is given", async () => {
+    const r = JSON.parse((await cli([file("working"), "--outcome", "status", "--won", "won", "--json"])).out) as { excluded: unknown[]; leads: number };
+    expect(r.leads).toBe(1746); expect(r.excluded).toHaveLength(1);
+  });
   it("prints JSON that parses, and nothing else", async () => { expect(JSON.parse((await cli([file("working"), "--json"])).out)).toMatchObject({ version: 1 }); });
   it("saves a report and a card", async () => {
     const d = mkdtempSync(join(tmpdir(), "br-"));

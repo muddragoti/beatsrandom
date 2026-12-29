@@ -40,9 +40,10 @@ function make(file, seed, story) {
   writeFileSync(here(file), [cols.join(","), ...rows.map((x) => cols.map((c) => x[c]).join(","))].join("\n") + "\n");
 }
 
-// The seeds pick typical draws of each story. Over 60 seeds the coin-flip recipe averages 49.6 in 100.
+// Seeds were chosen to be typical draws of each story, without a chance trend or odd group in the useless score.
+// Over 60 seeds the coin-flip recipe averages 49.6 in 100, so its result comes from the recipe and not the seed.
 make("working-score.csv", 11, { score: ({ fit, normal, clamp }) => clamp(48 + 15 * fit + 11 * normal()) });
-make("coin-flip-score.csv", 28, { score: ({ pages, emails, normal, clamp }) => clamp(12 + 3.4 * pages + 5.2 * emails + 5 * normal()) });
+make("coin-flip-score.csv", 45, { score: ({ pages, emails, normal, clamp }) => clamp(12 + 3.4 * pages + 5.2 * emails + 5 * normal()) });
 make("backwards-score.csv", 33, { score: ({ fit, normal }) => Math.min(5, Math.max(1, Math.round(3.1 - 0.95 * fit + 0.75 * normal()))) });
 make("leaky-score.csv", 44, {
   score: ({ fit, normal, status, clamp }) => clamp(34 + 9 * fit + 9 * normal() + (status === "Won" ? 46 : 0)),

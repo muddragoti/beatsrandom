@@ -49,7 +49,7 @@ export function findLeaks(fields: Field[], won: Uint8Array, outcomeDate: Float64
     const fillPower = 0.5 + Math.abs(w - l) / 2;
     if (Math.max(w, l) >= 0.9 && Math.min(w, l) <= 0.1) {
       const side = w > l ? "won" : "lost";
-      out.push({ column: f.name, level: "leak", power: fillPower, reason: `Filled in for ${pc(Math.max(w, l))} of ${side} leads and only ${pc(Math.min(w, l))} of the others. It looks like something recorded once the lead was ${side}.` });
+      out.push({ column: f.name, level: "leak", power: fillPower, reason: `Filled in for ${pc(Math.max(w, l))} of ${side} leads and ${Math.min(w, l) === 0 ? "none" : `only ${pc(Math.min(w, l))}`} of the others. It looks like something recorded once the lead was ${side}.` });
       continue;
     }
     if (f.kind === "date" && outcomeDate) {

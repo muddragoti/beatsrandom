@@ -19,7 +19,8 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const int = (n: number) => n.toLocaleString("en-US");
 
 /** A 1200 by 630 picture for posts and slides. `fontFace` may carry an embedded @font-face rule. */
-export function shareSvg(f: ShareFacts, fontFace = ""): string {
+export function shareSvg(f: ShareFacts, options: { fontFace?: string; invented?: boolean } = {}): string {
+  const { fontFace = "", invented = false } = options;
   const coins: string[] = [];
   for (let i = 0; i < 100; i++) {
     const x = 716 + (i % 10) * 44, y = 97 + Math.floor(i / 10) * 44;
@@ -27,19 +28,18 @@ export function shareSvg(f: ShareFacts, fontFace = ""): string {
       ? `<circle cx="${x}" cy="${y}" r="17" fill="#2447d6"/>`
       : `<circle cx="${x}" cy="${y}" r="15.5" fill="none" stroke="#b9c0d4" stroke-width="3"/>`);
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="${esc(f.title)}. The score picks the winner ${f.picks} times in 100. A coin gets 50.">
-<style>${fontFace}text{font-family:Gabarito,"Segoe UI",system-ui,sans-serif;fill:#16203f}.m{fill:#55607f}</style>
-<rect width="1200" height="630" fill="#fff"/><rect x="664" width="536" height="630" fill="#eef1fa"/>
-<text x="64" y="104" font-size="30" font-weight="500" class="m">Does our lead score beat a coin flip?</text>
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" font-family="Gabarito, 'Segoe UI', system-ui, sans-serif" fill="#16203f" role="img" aria-label="${esc(f.title)}. The score picks the winner ${f.picks} times in 100. A coin gets 50.">
+${fontFace ? `<style>${fontFace}</style>\n` : ""}<rect width="1200" height="630" fill="#fff"/><rect x="664" width="536" height="630" fill="#eef1fa"/>
+<text x="64" y="104" font-size="30" font-weight="500" fill="#55607f">Does our lead score beat a coin flip?</text>
 <text x="64" y="176" font-size="50" font-weight="700">${esc(f.title)}</text>
-<text x="58" y="372" font-size="196" font-weight="700" style="fill:#2447d6">${f.picks}</text>
+<text x="58" y="372" font-size="196" font-weight="700" fill="#2447d6">${f.picks}</text>
 <text x="64" y="426" font-size="30" font-weight="500">winners picked in 100 tries. A coin gets 50.</text>
-<text x="64" y="470" font-size="24" class="m">Likely range ${f.low} to ${f.high}, from ${int(f.leads)} leads and ${int(f.wins)} wins</text>
-<text x="64" y="506" font-size="24" class="m">Calling the best-scored 20% finds ${f.topFifth}% of wins. Random finds 20%.</text>
-<text x="64" y="574" font-size="26" font-weight="700">beatsrandom</text>
+<text x="64" y="470" font-size="24" fill="#55607f">Likely range ${f.low} to ${f.high}, from ${int(f.leads)} leads and ${int(f.wins)} wins</text>
+<text x="64" y="506" font-size="24" fill="#55607f">The best-scored 20% of leads hold ${f.topFifth}% of wins</text>
+<text x="64" y="574" font-size="26" font-weight="700">beatsrandom</text>${invented ? `\n<text x="232" y="574" font-size="24" fill="#8f4216" font-weight="500">Invented example data</text>` : ""}
 ${coins.join("")}
 <line x1="690" x2="1138" y1="295" y2="295" stroke="#b5561f" stroke-width="4" stroke-dasharray="10 7"/>
-<text x="716" y="566" font-size="24" style="fill:#8f4216" font-weight="500">Dashed line: where a coin would stop</text>
+<text x="716" y="566" font-size="24" fill="#8f4216" font-weight="500">Dashed line: where a coin would stop</text>
 </svg>`;
 }
 

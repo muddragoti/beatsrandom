@@ -44,7 +44,7 @@ export function render(r: Report, p: Paint): string {
     o.push("", `  ${p.bold("A simple points table, tested on leads it never saw")}`,
       fold(`Your score ${picks(c.score.auc)}, points table ${picks(c.challenger.auc)}. ${challengerText(r)} It uses ${c.rules.map((x) => x.column).join(", ")}.`));
   }
-  if (r.maturity && r.maturity.immatureLeads > 0) o.push("", fold(`${int(r.maturity.immatureLeads)} leads are younger than the ${int(r.maturity.p90Days)} days most wins need, so some may still be won.`));
+  if (r.maturity && r.maturity.immatureLeads > 0) o.push("", fold(`${int(r.maturity.immatureLeads)} leads are younger than the ${int(r.maturity.p90Days)} days most wins need. Their results are not settled yet.`));
   for (const w of r.warnings) o.push("", fold(`Note: ${w}`));
   o.push("", p.dim(fold("Was this score read on the day each lead arrived, or today? A score that keeps rising after a sale always looks good.")), "");
   return o.join("\n");

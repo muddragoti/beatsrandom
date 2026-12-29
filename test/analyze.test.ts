@@ -105,7 +105,7 @@ describe("the share card", () => {
   });
   it("draws one filled coin per right pick", () => {
     const f = shareFacts(r)!;
-    expect(shareSvg(f).match(/fill="#2447d6"\/>/g)).toHaveLength(f.picks);
+    expect(shareSvg(f).match(/<circle [^>]*fill="#2447d6"\/>/g)).toHaveLength(f.picks);
   });
   it("the full report never repeats names or emails", () => {
     const all = JSON.stringify(r) + toMarkdown(r);

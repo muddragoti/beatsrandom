@@ -90,7 +90,7 @@ export function analyze(table: Table, options: Options = {}): Report {
     bands: band.bands, bandsAre: band.are,
     capacity: result ? capacityCurve(score, won, options.seed, options.resamples) : [],
     calibration: enough ? maybeCalibrate(score, won, scores.kind, table.headers[map.score]!) : null,
-    cohorts, cohortTrend: trend, maturity,
+    cohorts, cohortTrend: trend, maturity, weeks: weeksIn(created),
     segments: map.segment >= 0 && enough ? bySegment(score, won, keep.map((i) => table.rows[i]![map.segment] ?? "")) : [],
     leaks,
     challenger: typeof challenger === "string" ? null : challenger,
@@ -107,6 +107,14 @@ function maybeCalibrate(score: Float64Array, won: Uint8Array, kind: string, head
   if (max <= 1 && !whole) return calibration(score, won);
   if (max <= 100 && max > 1 && (kind === "percent" || named)) return calibration(score.map((s) => s / 100), won);
   return null;
+}
+
+function weeksIn(created: Float64Array | null): number | null {
+  if (!created) return null;
+  let a = Infinity, b = -Infinity;
+  for (const t of created) if (!Number.isNaN(t)) { a = Math.min(a, t); b = Math.max(b, t); }
+  const weeks = (b - a) / DAY / 7;
+  return weeks >= 2 ? weeks : null;
 }
 
 const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

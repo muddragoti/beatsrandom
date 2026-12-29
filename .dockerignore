@@ -1,0 +1,6 @@
+node_modules
+dist
+dist-web
+bench/data
+test/e2e/out
+.git

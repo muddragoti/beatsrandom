@@ -98,7 +98,10 @@ export async function run(argv: string[], io: Io): Promise<number> {
     }
     if (v.won || v.lost) {
       const o = m.outcome ?? found.outcome;
-      const all = o < 0 ? [] : [...new Set(columnValues(table, o).map((x) => x.trim().toLowerCase()).filter(Boolean))];
+      const cells = o < 0 ? [] : columnValues(table, o);
+      const known = guessOutcome(cells).lost;
+      // Prefer values that clearly mean lost, so that "open" is not counted as a loss. Otherwise use all the rest.
+      const all = known.length ? known : [...new Set(cells.map((x) => x.trim().toLowerCase()).filter(Boolean))];
       m.filledMeansWon = false;
       m.won = v.won ? list(v.won) : m.won ?? found.won;
       m.lost = v.lost ? list(v.lost) : all.filter((x) => !m.won!.includes(x));
@@ -120,7 +123,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
     if (v.md) writeFileSync(v.md, toMarkdown(report));
     if (v.card) {
       const f = shareFacts(report);
-      if (f) writeFileSync(v.card, shareSvg(f)); else io.err("  No card was saved, because there are not enough results to share.");
+      if (f) writeFileSync(v.card, shareSvg(f, { invented: isDemo })); else io.err("  No card was saved, because there are not enough results to share.");
     }
     if (v.json) io.out(JSON.stringify(report, null, 2));
     else {

@@ -114,6 +114,8 @@ export interface Report {
   cohorts: Cohort[];
   cohortTrend: { early: AucResult; late: AucResult; pValue: number } | null;
   maturity: Maturity | null;
+  /** Weeks between the first and last created date. */
+  weeks: number | null;
   segments: Segment[];
   leaks: Leak[];
   challenger: Challenger | null;

@@ -127,9 +127,10 @@ export async function pullHubSpot(o: PullOptions): Promise<PullResult> {
       const outcomes = (h[o.outcomeProperty] ?? []).map((v) => ({ won: won.has((v.value ?? "").trim().toLowerCase()), t: Date.parse(v.timestamp) })).sort((a, b) => a.t - b.t);
       const firstWin = outcomes.find((v) => v.won);
       if (firstWin && firstWin.t <= when) { dropped.decidedAlready++; continue; }
+      const outcomeCut = !firstWin && outcomes.length >= HISTORY_LIMIT;
       const score = valueAt(h[o.scoreProperty], when);
       const others = extra.map((p) => valueAt(h[p], when));
-      if (!score.known) { dropped.historyCut++; continue; }
+      if (!score.known || outcomeCut) { dropped.historyCut++; continue; }
       lines.push([
         c.id, new Date(created).toISOString().slice(0, 10), score.value, firstWin ? "Yes" : "No", firstWin ? new Date(firstWin.t).toISOString().slice(0, 10) : "",
         ...others.map((v) => (v.known ? v.value : "")),

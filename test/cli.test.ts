@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:http";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -94,14 +94,14 @@ describe("HubSpot pull, against a local stand-in server", () => {
     await new Promise<void>((r) => { server!.listen(0, "127.0.0.1", r); });
     const { port } = server.address() as { port: number };
     const waits: number[] = [];
-    const opts: PullOptions = { token: "pat-secret-123", scoreProperty: "hubspotscore", outcomeProperty: "lifecyclestage", won: ["customer"], days: 1, baseUrl: `http://127.0.0.1:${port}`, now: T0 + 400 * DAY, sleep: (ms) => { waits.push(ms); return Promise.resolve(); } };
+    const opts: PullOptions = { token: "pat-secret-123", scoreProperty: "hubspotscore", outcomeProperty: "lifecyclestage", won: ["customer"], lost: ["disqualified"], days: 1, baseUrl: `http://127.0.0.1:${port}`, now: T0 + 400 * DAY, sleep: (ms) => { waits.push(ms); return Promise.resolve(); } };
     return { opts, log, waits };
   }
 
   it("pages through everything and uses the score from day one, not the one raised by the sale", async () => {
     const { opts, log } = await start();
     const r = await pullHubSpot(opts);
-    expect(r.dropped).toEqual({ tooNew: 1, decidedAlready: 1, historyCut: 1, noCreateDate: 0 });
+    expect(r.dropped).toEqual({ tooNew: 1, decidedAlready: 1, historyCut: 1, noCreateDate: 0, merged: 0, notReturned: 0 });
     expect(r.kept).toBe(227);
     expect(r.csv).not.toContain(",99,");
     expect(r.csv.split("\n")[1]).toBe("1,2026-01-01,0,Yes,2026-01-21");
@@ -127,6 +127,72 @@ describe("HubSpot pull, against a local stand-in server", () => {
     await expect(pullHubSpot(opts)).rejects.toThrow("after 6 tries");
   });
   it("will not send a token over plain http", async () => {
-    await expect(pullHubSpot({ token: "x", scoreProperty: "a", outcomeProperty: "b", won: [], days: 1, baseUrl: "http://example.com" })).rejects.toThrow("https");
+    await expect(pullHubSpot({ token: "x", scoreProperty: "a", outcomeProperty: "b", won: [], lost: [], days: 1, baseUrl: "http://example.com" })).rejects.toThrow("https");
+  });
+});
+
+describe("HubSpot pull, contacts it must not misjudge", () => {
+  interface Fake { id: string; properties: Record<string, string>; propertiesWithHistory: Record<string, { value: string; timestamp: string }[]> }
+  const one = (id: number, created: number, stages: [string, number][], more: { props?: Record<string, string>; history?: Fake["propertiesWithHistory"] } = {}): Fake =>
+    ({ id: String(id), properties: { createdate: iso(created), ...more.props }, propertiesWithHistory: { s: [v(String(id % 50), created)], stage: stages.map(([x, d]) => v(x, d)), ...more.history } });
+  const pull = (all: Fake[], o: Partial<PullOptions> = {}, reply?: (ids: string[], call: number) => Response | null) => {
+    let call = 0;
+    const json = (x: unknown) => new Response(JSON.stringify(x));
+    return pullHubSpot({ token: "t", scoreProperty: "s", outcomeProperty: "stage", won: ["customer"], lost: ["disqualified"], days: 1, now: T0 + 200 * DAY, sleep: () => Promise.resolve(), ...o,
+      fetch: ((_: string, init: { body?: string }) => {
+        if (!init.body) return Promise.resolve(json({ results: all.map(({ id, properties }) => ({ id, properties })) }));
+        const ids = (JSON.parse(init.body) as { inputs: { id: string }[] }).inputs.map((i) => i.id);
+        return Promise.resolve(reply?.(ids, ++call) ?? json({ results: ids.map((i) => all.find((c) => c.id === i)) }));
+      }) as unknown as typeof fetch });
+  };
+  const states = (csv: string) => csv.trim().split("\n").slice(1).map((l) => l.split(",")[3]);
+
+  it("marks a contact that is neither won nor lost as open, never as lost", async () => {
+    const r = await pull([one(1, 150, [["lead", 150], ["opportunity", 151]]), one(2, 150, [["lead", 150], ["disqualified", 160]]), one(3, 150, [["lead", 150], ["customer", 170]]), one(4, 150, [["lead", 150], ["disqualified", 160], ["lead", 170]])]);
+    expect(states(r.csv)).toEqual(["Open", "No", "Yes", "Open"]);
+    expect(r.open).toBe(2); expect(r.csv).toContain("2,2026-05-31,2,No,2026-06-10");
+  });
+  it("reads lost from another property when asked", async () => {
+    const r = await pull([one(1, 10, [["lead", 10]], { history: { hs_lead_status: [v("UNQUALIFIED", 20), v("NEW", 10)] } })], { lost: ["unqualified"], lostProperty: "hs_lead_status" });
+    expect(states(r.csv)).toEqual(["No"]);
+  });
+  it("will not start without knowing what lost looks like", async () => {
+    const r = await cli(["pull", "hubspot", "--score-property", "s", "--base-url", "http://127.0.0.1:9"], { HUBSPOT_TOKEN: "x" });
+    expect(r.code).toBe(1); expect(r.err).toContain("--lost");
+  });
+  it("treats early losses like early wins, so waiting longer does not favour losses", async () => {
+    const all = Array.from({ length: 100 }, (_, i) => one(i, 10, [["lead", 10], [i % 2 ? "customer" : "disqualified", 11 + Math.floor(i / 2)]]));
+    const r = await pull(all, { days: 30 });
+    const s = states(r.csv);
+    expect(s.filter((x) => x === "Yes").length).toBe(s.filter((x) => x === "No").length);
+    expect(r.dropped.decidedAlready).toBe(60);
+  });
+  it("leaves out an extra column whose past is often gone, and counts it", async () => {
+    const all = Array.from({ length: 200 }, (_, i) => one(i, 10, [["lead", 10], [i % 4 ? "disqualified" : "customer", 40]], { history: { visits: i % 4 ? [v("3", 10)] : Array.from({ length: HISTORY_LIMIT }, (_, k) => v(String(k), 15 + k / 10)) } }));
+    const r = await pull(all, { include: ["visits"] });
+    expect(r.unknown).toEqual([{ property: "visits", contacts: 50, leftOut: true }]);
+    expect(r.csv.split("\n")[0]).not.toContain("visits");
+  });
+  it("tries again when an answer breaks off half way", async () => {
+    const broken = { ok: true, status: 200, json: () => Promise.reject(new TypeError("terminated")) } as unknown as Response;
+    expect((await pull([one(1, 10, [["lead", 10]])], {}, (_, call) => (call === 1 ? broken : null))).kept).toBe(1);
+    await expect(pull([one(1, 10, [["lead", 10]])], {}, () => broken)).rejects.toThrow("after 6 tries");
+  });
+  it("counts contacts HubSpot did not send back, and contacts made by a merge", async () => {
+    const all = [one(1, 10, [["lead", 10]]), one(2, 10, [["lead", 10]]), one(3, 10, [["lead", 10]], { props: { hs_merged_object_ids: "77;78" } })];
+    const r = await pull(all, {}, (ids) => new Response(JSON.stringify({ results: all.filter((c) => ids.includes(c.id) && c.id !== "2") }), { status: 207 }));
+    expect(r.kept).toBe(1); expect(r.dropped).toMatchObject({ notReturned: 1, merged: 1 });
+  });
+});
+
+describe("--won on its own", () => {
+  const life = (name: string, stages: string[]) => { const f = join(mkdtempSync(join(tmpdir(), "br-")), name); writeFileSync(f, "lead_score,lifecycle_stage\n" + Array.from({ length: 400 }, (_, i) => `${(i * 37) % 101},${stages[i % stages.length]}`).join("\n")); return f; };
+  it("does not turn open stages into losses", async () => {
+    const r = await cli([life("a.csv", ["customer", "lead", "opportunity"]), "--won", "customer"]);
+    expect(r.code).toBe(1); expect(r.err).toContain("--lost");
+  });
+  it("accepts the only other value as lost", async () => {
+    const r = JSON.parse((await cli([life("b.csv", ["gold", "bronze"]), "--outcome", "lifecycle_stage", "--won", "gold", "--json"])).out) as { losses: number };
+    expect(r.losses).toBe(200);
   });
 });

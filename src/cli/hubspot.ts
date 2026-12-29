@@ -8,6 +8,10 @@ export interface PullOptions {
   scoreProperty: string;
   outcomeProperty: string;
   won: string[];
+  /** Values that mean lost. A contact with neither a won nor a lost value is written as "Open". */
+  lost: string[];
+  /** Where the lost values live, when that is not the outcome property. */
+  lostProperty?: string;
   days: number;
   include?: string[];
   createdAfter?: number;
@@ -21,14 +25,22 @@ export interface PullOptions {
 export interface PullResult {
   csv: string;
   kept: number;
-  dropped: { tooNew: number; decidedAlready: number; historyCut: number; noCreateDate: number };
+  open: number;
+  dropped: { tooNew: number; decidedAlready: number; historyCut: number; noCreateDate: number; merged: number; notReturned: number };
+  /** Extra properties whose value on the day is gone for some contacts. */
+  unknown: { property: string; contacts: number; leftOut: boolean }[];
 }
 
 interface Version { value: string; timestamp: string }
 interface Contact { id: string; createdAt?: string; properties?: Record<string, string | null>; propertiesWithHistory?: Record<string, Version[]> }
 
-/** HubSpot keeps a limited number of past values per contact property. At this length the oldest may be missing. */
+/**
+ * HubSpot keeps up to 45 past values per contact property. At this length the oldest may be missing.
+ * https://knowledge.hubspot.com/properties/export-property-history
+ */
 export const HISTORY_LIMIT = 45;
+/** An extra column is left out when its past value is gone for more than this share of contacts. A judgement call. */
+const MANY_UNKNOWN = 0.05;
 const DAY = 86_400_000;
 
 export class PullError extends Error {}
@@ -61,18 +73,18 @@ async function request(o: PullOptions, path: string, body?: unknown): Promise<un
         headers: { authorization: `Bearer ${o.token}`, ...(body ? { "content-type": "application/json" } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
+      if (res.ok) return await res.json(); // inside the try, because an answer can break off half way
     } catch {
-      if (attempt >= 5) throw new PullError("HubSpot could not be reached after 6 tries. Check your connection and try again.");
+      if (attempt >= 5) throw new PullError("HubSpot could not be reached, or its answer broke off, after 6 tries. Check your connection and try again.");
     }
-    if (res?.ok) return res.json();
-    if (res && res.status !== 429 && res.status < 500) {
+    if (res && !res.ok && res.status !== 429 && res.status < 500) {
       if (res.status === 401) throw new PullError("HubSpot rejected the token. Check HUBSPOT_TOKEN.");
       if (res.status === 403) throw new PullError("The token is missing a permission. It needs crm.objects.contacts.read.");
       const detail = ((await res.json().catch(() => ({}))) as { message?: string }).message ?? "no detail given";
       throw Object.assign(new PullError(`HubSpot answered ${res.status}: ${detail.replaceAll(o.token, "[token]").slice(0, 300)}`), { status: res.status });
     }
-    if (attempt >= 5) throw new PullError(`HubSpot kept answering ${res?.status} after 6 tries. Wait a few minutes and try again.`);
-    const wait = Number(res?.headers.get("retry-after"));
+    if (res && !res.ok && attempt >= 5) throw new PullError(`HubSpot kept answering ${res.status} after 6 tries. Wait a few minutes and try again.`);
+    const wait = res && !res.ok ? Number(res.headers.get("retry-after")) : 0;
     await sleep(wait > 0 ? Math.min(wait, 60) * 1000 : 1000 * 2 ** attempt);
   }
 }
@@ -85,18 +97,21 @@ const quote = (s: string): string => {
 export async function pullHubSpot(o: PullOptions): Promise<PullResult> {
   const now = o.now ?? Date.now();
   const extra = o.include ?? [];
-  const history = [...new Set([o.scoreProperty, o.outcomeProperty, ...extra])];
-  const won = new Set(o.won.map((v) => v.trim().toLowerCase()));
-  const dropped = { tooNew: 0, decidedAlready: 0, historyCut: 0, noCreateDate: 0 };
-  const lines = [["contact_id", "created_date", "score", "won", "won_date", ...extra].map(quote).join(",")];
-  let size = 100, seen = 0;
+  const lostProperty = o.lostProperty ?? o.outcomeProperty;
+  const history = [...new Set([o.scoreProperty, o.outcomeProperty, lostProperty, ...extra])];
+  const among = (list: string[]) => { const s = new Set(list.map((v) => v.trim().toLowerCase())); return (value: string | undefined) => s.has((value ?? "").trim().toLowerCase()); };
+  const isWon = among(o.won), isLost = among(o.lost);
+  const dropped = { tooNew: 0, decidedAlready: 0, historyCut: 0, noCreateDate: 0, merged: 0, notReturned: 0 };
+  const rows: { cells: string[]; others: AsOf[] }[] = [];
+  const date = (t: number) => new Date(t).toISOString().slice(0, 10);
+  let size = 100, seen = 0, open = 0;
 
   const readBatch = async (ids: string[]): Promise<Contact[]> => {
     const out: Contact[] = [];
     for (let i = 0; i < ids.length;) {
       const inputs = ids.slice(i, i + size).map((id) => ({ id }));
       try {
-        const page = (await request(o, "/crm/v3/objects/contacts/batch/read", { inputs, properties: ["createdate"], propertiesWithHistory: history })) as { results: Contact[] };
+        const page = (await request(o, "/crm/v3/objects/contacts/batch/read", { inputs, properties: ["createdate", "hs_merged_object_ids"], propertiesWithHistory: history })) as { results: Contact[] };
         out.push(...page.results);
         i += inputs.length;
       } catch (e) {
@@ -120,26 +135,37 @@ export async function pullHubSpot(o: PullOptions): Promise<PullResult> {
       if (created + o.days * DAY > now) { dropped.tooNew++; continue; }
       wanted.push(c.id);
     }
-    for (const c of await readBatch(wanted)) {
+    const got = new Map((await readBatch(wanted)).filter(Boolean).map((c) => [c.id, c]));
+    for (const id of wanted) {
+      const c = got.get(id);
+      if (!c) { dropped.notReturned++; continue; }
+      // A merge joins the histories of two contacts, so the score on a past day could belong to either.
+      if (c.properties?.hs_merged_object_ids) { dropped.merged++; continue; }
       const created = Date.parse(c.properties?.createdate ?? c.createdAt ?? "");
       const when = created + o.days * DAY;
       const h = c.propertiesWithHistory ?? {};
-      const outcomes = (h[o.outcomeProperty] ?? []).map((v) => ({ won: won.has((v.value ?? "").trim().toLowerCase()), t: Date.parse(v.timestamp) })).sort((a, b) => a.t - b.t);
-      const firstWin = outcomes.find((v) => v.won);
-      if (firstWin && firstWin.t <= when) { dropped.decidedAlready++; continue; }
-      const outcomeCut = !firstWin && outcomes.length >= HISTORY_LIMIT;
-      const score = valueAt(h[o.scoreProperty], when);
-      const others = extra.map((p) => valueAt(h[p], when));
-      if (!score.known || outcomeCut) { dropped.historyCut++; continue; }
-      lines.push([
-        c.id, new Date(created).toISOString().slice(0, 10), score.value, firstWin ? "Yes" : "No", firstWin ? new Date(firstWin.t).toISOString().slice(0, 10) : "",
-        ...others.map((v) => (v.known ? v.value : "")),
-      ].map(quote).join(","));
+      const past = (name: string) => (h[name] ?? []).map((v) => ({ value: v.value ?? "", t: Date.parse(v.timestamp) })).filter((v) => !Number.isNaN(v.t)).sort((x, y) => x.t - y.t);
+      const firstWin = past(o.outcomeProperty).find((v) => isWon(v.value));
+      const outcome = valueAt(h[o.outcomeProperty], when), lost = valueAt(h[lostProperty], when), score = valueAt(h[o.scoreProperty], when);
+      // Won or lost by that day: the same rule for both, or a longer wait would drop wins and keep losses.
+      if ((firstWin && firstWin.t <= when) || (lost.known && isLost(lost.value))) { dropped.decidedAlready++; continue; }
+      if (!score.known || !outcome.known || !lost.known) { dropped.historyCut++; continue; }
+      const stages = past(lostProperty);
+      let lostSince: number | null = null; // start of the latest unbroken run of lost values, if it is lost now
+      for (const v of stages) lostSince = isLost(v.value) ? lostSince ?? v.t : null;
+      const state = firstWin ? "Yes" : lostSince !== null ? "No" : "Open";
+      if (state === "Open") open++;
+      const closed = firstWin?.t ?? lostSince;
+      rows.push({ cells: [id, date(created), score.value, state, closed === null ? "" : date(closed)], others: extra.map((p) => valueAt(h[p], when)) });
     }
     seen += page.results.length;
     o.onProgress?.(seen);
     after = page.paging?.next?.after;
   } while (after);
 
-  return { csv: lines.join("\n") + "\n", kept: lines.length - 1, dropped };
+  // Busy contacts lose their oldest values first, and won ones are busy. Many blanks would then give the outcome away.
+  const unknown = extra.map((property, k) => { const contacts = rows.filter((r) => !r.others[k]!.known).length; return { property, contacts, leftOut: contacts > rows.length * MANY_UNKNOWN }; });
+  const columns = extra.map((_, k) => k).filter((k) => !unknown[k]!.leftOut);
+  const lines = [["contact_id", "created_date", "score", "won", "closed_date", ...columns.map((k) => extra[k]!)], ...rows.map((r) => [...r.cells, ...columns.map((k) => { const v = r.others[k]!; return v.known ? v.value : ""; })])];
+  return { csv: lines.map((l) => l.map(quote).join(",")).join("\n") + "\n", kept: rows.length, open, dropped, unknown: unknown.filter((u) => u.contacts > 0) };
 }

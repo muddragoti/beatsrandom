@@ -2,7 +2,7 @@
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { analyze, columnValues, detectMapping, guessOutcome, InputError, parseCsv, shareFacts, shareSvg, toMarkdown, type Mapping, type Table } from "../core/index.js";
+import { analyze, answered, columnValues, detectMapping, guessOutcome, InputError, OPEN, parseCsv, shareFacts, shareSvg, toMarkdown, type Mapping, type Table } from "../core/index.js";
 import { PullError, pullHubSpot } from "./hubspot.js";
 import { COLOR, PLAIN, render } from "./terminal.js";
 
@@ -23,14 +23,17 @@ const HELP = `
     --seed <number>
 
   Rebuild past scores from HubSpot (read only)
-    HUBSPOT_TOKEN=... beatsrandom pull hubspot --score-property hubspotscore --out leads.csv
+    HUBSPOT_TOKEN=... beatsrandom pull hubspot --score-property hubspotscore
+      --lost-property hs_lead_status --lost unqualified --out leads.csv
     --days <n>                           score as it stood n days after creation (default 1)
     --outcome-property <name>            default lifecyclestage
     --won <a,b>                          default customer
+    --lost <a,b>                         values that mean lost. All other contacts are marked open
+    --lost-property <name>               where those values are, when not in the outcome property
     --include <a,b>                      other properties, as they stood that day
     --created-after <yyyy-mm-dd>
 
-  Exit codes: 0 fine, 1 problem with the input, 2 below --fail-under, 3 not enough results.
+  Exit codes: 0 fine, 1 problem with the input, 2 below --fail-under, 3 no verdict possible.
 `;
 
 const list = (s: string) => s.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
@@ -51,7 +54,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
         help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" }, json: { type: "boolean" },
         score: { type: "string" }, outcome: { type: "string" }, won: { type: "string" }, lost: { type: "string" }, created: { type: "string" }, closed: { type: "string" }, segment: { type: "string" },
         md: { type: "string" }, card: { type: "string" }, "fail-under": { type: "string" }, seed: { type: "string" },
-        "score-property": { type: "string" }, "outcome-property": { type: "string" }, days: { type: "string" }, include: { type: "string" }, "created-after": { type: "string" }, out: { type: "string" }, "base-url": { type: "string" },
+        "score-property": { type: "string" }, "outcome-property": { type: "string" }, "lost-property": { type: "string" }, days: { type: "string" }, include: { type: "string" }, "created-after": { type: "string" }, out: { type: "string" }, "base-url": { type: "string" },
       },
     });
     if (v.version) { io.out((JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string }).version); return 0; }
@@ -62,18 +65,21 @@ export async function run(argv: string[], io: Io): Promise<number> {
       const token = io.env.HUBSPOT_TOKEN;
       if (!token) throw new UsageError("Set HUBSPOT_TOKEN to a private app token with crm.objects.contacts.read.");
       if (!v["score-property"]) throw new UsageError("Say which property holds the score: --score-property hubspotscore");
+      if (!v.lost) throw new UsageError("Say which values mean lost, for example: --lost-property hs_lead_status --lost unqualified. Contacts that are neither won nor lost are marked open, not lost.");
       const days = Number(v.days ?? 1);
       if (!(days >= 0)) throw new UsageError("--days must be zero or more.");
       const createdAfter = v["created-after"] ? Date.parse(v["created-after"]) : undefined;
       if (Number.isNaN(createdAfter)) throw new UsageError("--created-after must be a date such as 2026-01-31.");
       const r = await pullHubSpot({
-        token, scoreProperty: v["score-property"], outcomeProperty: v["outcome-property"] ?? "lifecyclestage", won: v.won ? list(v.won) : ["customer"], days,
+        token, scoreProperty: v["score-property"], outcomeProperty: v["outcome-property"] ?? "lifecyclestage", won: v.won ? list(v.won) : ["customer"], lost: list(v.lost), days,
+        ...(v["lost-property"] ? { lostProperty: v["lost-property"] } : {}),
         ...(v.include ? { include: v.include.split(",").map((x) => x.trim()).filter(Boolean) } : {}), ...(createdAfter !== undefined ? { createdAfter } : {}),
         ...(v["base-url"] ? { baseUrl: v["base-url"] } : {}), ...(io.fetch ? { fetch: io.fetch } : {}),
         onProgress: (n) => { if (n % 1000 === 0) io.err(`  ${n.toLocaleString("en-US")} contacts read`); },
       });
       const d = r.dropped;
-      io.err(`  ${r.kept.toLocaleString("en-US")} contacts kept. Left out: ${d.tooNew} created less than ${days} days ago, ${d.decidedAlready} won before that day, ${d.historyCut} whose score history no longer reaches back that far, ${d.noCreateDate} with no creation date.`);
+      io.err(`  ${r.kept.toLocaleString("en-US")} contacts kept, ${r.open.toLocaleString("en-US")} of them still open. Left out: ${d.tooNew} created less than ${days} days ago, ${d.decidedAlready} won or lost before that day, ${d.historyCut} whose history no longer reaches back that far, ${d.merged} made by merging contacts, ${d.noCreateDate} with no creation date, ${d.notReturned} that HubSpot listed but did not send.`);
+      for (const u of r.unknown) io.err(`  ${u.property}: the value on that day is gone for ${u.contacts.toLocaleString("en-US")} contacts, so ${u.leftOut ? "the column was left out" : "those cells are blank"}.`);
       if (v.out) { writeFileSync(v.out, r.csv); io.err(`  Saved to ${v.out}. Next: beatsrandom ${v.out}`); } else io.out(r.csv.trimEnd());
       return 0;
     }
@@ -98,13 +104,14 @@ export async function run(argv: string[], io: Io): Promise<number> {
     }
     if (v.won || v.lost) {
       const o = m.outcome ?? found.outcome;
-      const cells = o < 0 ? [] : columnValues(table, o);
-      const known = guessOutcome(cells).lost;
-      // Prefer values that clearly mean lost, so that "open" is not counted as a loss. Otherwise use all the rest.
-      const all = known.length ? known : [...new Set(cells.map((x) => x.trim().toLowerCase()).filter(Boolean))];
-      m.filledMeansWon = false;
+      const g = guessOutcome(o < 0 ? [] : columnValues(table, o));
+      m.filledMeansWon = false; m.rival = -1;
       m.won = v.won ? list(v.won) : m.won ?? found.won;
-      m.lost = v.lost ? list(v.lost) : all.filter((x) => !m.won!.includes(x));
+      // Only values that clearly mean lost, or the single other value there is. An open stage is not a loss.
+      const rest = g.unknown.filter((x) => !m.won!.includes(x));
+      const lost = g.lost.length ? g.lost : rest.length === 1 && !OPEN.includes(rest[0]!) ? rest : [];
+      m.lost = v.lost ? list(v.lost) : lost.filter((x) => !m.won!.includes(x));
+      if (o >= 0 && !m.lost.length) throw new UsageError(`Say which values in "${table.headers[o]}" mean lost, with --lost. Values it holds: ${[...g.won, ...rest].slice(0, 12).join(", ")}.`);
     }
     for (const k of ["score", "created", "outcomeDate", "segment"] as const) {
       // A column the person named must not also play a role we guessed.
@@ -123,7 +130,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
     if (v.md) writeFileSync(v.md, toMarkdown(report));
     if (v.card) {
       const f = shareFacts(report);
-      if (f) writeFileSync(v.card, shareSvg(f, { invented: isDemo })); else io.err("  No card was saved, because there are not enough results to share.");
+      if (f) writeFileSync(v.card, shareSvg(f, { invented: isDemo })); else io.err("  No card was saved, because there is no verdict to share.");
     }
     if (v.json) io.out(JSON.stringify(report, null, 2));
     else {
@@ -132,7 +139,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
       io.out(render(report, io.color ? COLOR : PLAIN));
       io.out(`  Read "${name(used.score)}" as the score and "${name(used.outcome)}" as the outcome. Change them with --score and --outcome.\n`);
     }
-    if (report.verdict.kind === "not-enough-data") return 3;
+    if (!answered(report)) return 3;
     if (floor !== null && report.result!.auc * 100 < floor) { io.err(`  Below the limit: ${(report.result!.auc * 100).toFixed(1)} in 100, and --fail-under is ${floor}.`); return 2; }
     return 0;
   } catch (e) {

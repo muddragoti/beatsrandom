@@ -1,0 +1,1801 @@
+lead_id,created_date,lead_source,region,industry,seniority,employees,demo_request,pages_viewed,emails_opened,lead_score,status,close_date
+L-10001,2025-09-01,Webinar,Europe,Financial services,Manager,9,Yes,2,2,34,Lost,2025-09-14
+L-10002,2025-09-01,Website form,North America,Software,Manager,35,Yes,1,2,51,Lost,2025-10-08
+L-10003,2025-09-01,Website form,North America,Healthcare,Vice president,218,No,2,3,48,Lost,2025-10-11
+L-10004,2025-09-01,Website form,North America,Healthcare,Manager,89,No,9,4,16,Won,2025-09-23
+L-10005,2025-09-01,Webinar,North America,Software,Director,120,No,2,7,58,Lost,2025-09-28
+L-10006,2025-09-02,Webinar,North America,Retail,Director,22,No,1,1,27,Lost,2025-10-07
+L-10007,2025-09-02,Website form,North America,Healthcare,Manager,400,No,7,13,67,Lost,2025-09-19
+L-10008,2025-09-02,Paid search,Europe,Retail,Director,176,No,1,10,55,Lost,2025-09-22
+L-10009,2025-09-02,Paid search,Europe,Financial services,Individual,47,Yes,2,0,46,Lost,2025-10-05
+L-10010,2025-09-03,Event,Europe,Healthcare,Manager,104,No,4,0,53,Won,2025-09-11
+L-10011,2025-09-03,Referral,Asia Pacific,Software,Individual,26,No,8,0,21,Lost,2025-09-26
+L-10012,2025-09-03,Website form,Europe,Manufacturing,Vice president,38,Yes,2,3,74,Lost,2025-10-07
+L-10013,2025-09-03,Website form,Asia Pacific,Software,Manager,92,No,4,5,49,Lost,2025-10-02
+L-10014,2025-09-04,Paid search,Europe,Financial services,Director,23,No,4,0,60,Lost,2025-10-05
+L-10015,2025-09-04,Webinar,Asia Pacific,Software,Manager,106,No,4,2,26,Lost,2025-09-13
+L-10016,2025-09-04,Website form,North America,Software,Individual,5,No,5,0,11,Lost,2025-10-24
+L-10017,2025-09-04,Website form,North America,Software,Vice president,20,No,2,3,37,Lost,2025-11-04
+L-10018,2025-09-05,Webinar,North America,Software,Manager,139,No,4,2,27,Lost,2025-09-23
+L-10019,2025-09-05,Paid search,Asia Pacific,Manufacturing,Director,162,No,8,10,53,Lost,2025-10-17
+L-10020,2025-09-05,Webinar,Europe,Retail,Manager,73,No,10,5,45,Lost,2025-10-09
+L-10021,2025-09-05,Paid search,North America,Software,Individual,139,No,2,1,7,Lost,2025-09-21
+L-10022,2025-09-05,Event,Europe,Manufacturing,Individual,1149,No,2,3,59,Lost,2025-10-03
+L-10023,2025-09-06,Event,North America,Software,Manager,173,Yes,3,9,61,Lost,2025-09-23
+L-10024,2025-09-06,Website form,North America,Financial services,Director,25,No,6,0,49,Lost,2025-10-18
+L-10025,2025-09-06,Website form,Asia Pacific,Healthcare,Individual,401,Yes,1,0,79,Won,2025-10-06
+L-10026,2025-09-06,Event,Asia Pacific,Software,Individual,159,Yes,3,5,51,Lost,2025-09-17
+L-10027,2025-09-07,Paid search,Europe,Manufacturing,Director,32,No,2,4,46,Won,2025-11-03
+L-10028,2025-09-07,Event,Europe,Software,Vice president,46,No,4,0,56,Lost,2025-11-20
+L-10029,2025-09-07,Webinar,Europe,Manufacturing,Individual,200,No,3,3,32,Lost,2025-09-29
+L-10030,2025-09-07,Referral,North America,Manufacturing,Individual,49,No,3,0,48,Lost,2025-10-11
+L-10031,2025-09-08,Website form,North America,Manufacturing,Manager,357,No,3,4,64,Lost,2025-09-22
+L-10032,2025-09-08,Website form,Asia Pacific,Software,Individual,680,Yes,3,2,54,Won,2025-10-04
+L-10033,2025-09-08,Website form,Asia Pacific,Retail,Manager,80,Yes,5,11,43,Won,2025-10-01
+L-10034,2025-09-08,Webinar,North America,Financial services,Manager,335,No,10,1,54,Lost,2025-09-30
+L-10035,2025-09-09,Website form,Asia Pacific,Retail,Individual,29,Yes,3,0,53,Lost,2025-10-27
+L-10036,2025-09-09,Webinar,North America,Software,Director,356,No,4,0,59,Won,2025-10-14
+L-10037,2025-09-09,Paid search,Europe,Healthcare,Individual,79,Yes,2,1,47,Lost,2025-09-20
+L-10038,2025-09-09,Website form,Europe,Financial services,Individual,74,No,2,2,40,Lost,2025-11-15
+L-10039,2025-09-09,Website form,Europe,Manufacturing,Director,5,Yes,3,2,64,Lost,2025-10-23
+L-10040,2025-09-10,Paid search,North America,Healthcare,Director,73,No,5,6,39,Lost,2025-11-10
+L-10041,2025-09-10,Paid search,Europe,Manufacturing,Vice president,101,No,1,5,47,Lost,2025-11-26
+L-10042,2025-09-10,Paid search,North America,Financial services,Manager,266,Yes,4,3,77,Lost,2025-10-20
+L-10043,2025-09-10,Webinar,North America,Software,Individual,129,No,9,0,35,Lost,2025-11-15
+L-10044,2025-09-11,Website form,North America,Software,Manager,5,No,3,2,6,Lost,2025-10-24
+L-10045,2025-09-11,Website form,North America,Manufacturing,Manager,1095,Yes,3,3,93,Lost,2025-10-30
+L-10046,2025-09-11,Referral,Europe,Software,Individual,81,No,1,3,46,Lost,2025-09-28
+L-10047,2025-09-11,Website form,Europe,Retail,Director,4,Yes,3,5,57,Lost,2025-10-13
+L-10048,2025-09-12,Webinar,Europe,Financial services,Vice president,272,No,2,12,56,Lost,2025-10-27
+L-10049,2025-09-12,Website form,Europe,Financial services,Vice president,66,Yes,3,0,82,Lost,2025-10-16
+L-10050,2025-09-12,Paid search,Asia Pacific,Healthcare,Individual,218,No,11,2,66,Lost,2025-11-05
+L-10051,2025-09-12,Website form,Asia Pacific,Manufacturing,Manager,942,No,6,1,78,Won,2025-10-13
+L-10052,2025-09-13,Website form,North America,Manufacturing,Vice president,33,No,8,3,34,Lost,2025-10-06
+L-10053,2025-09-13,Website form,North America,Manufacturing,Individual,152,No,3,0,44,Lost,2025-10-05
+L-10054,2025-09-13,Referral,North America,Software,Vice president,196,No,4,7,92,Lost,2025-10-26
+L-10055,2025-09-13,Event,North America,Manufacturing,Individual,212,Yes,1,1,63,Won,2025-10-06
+L-10056,2025-09-13,Webinar,North America,Manufacturing,Individual,709,No,5,7,52,Won,2026-02-12
+L-10057,2025-09-14,Website form,North America,Healthcare,Manager,25,No,2,6,56,Lost,2025-10-24
+L-10058,2025-09-14,Website form,Europe,Software,Director,51,No,5,10,52,Lost,2026-01-16
+L-10059,2025-09-14,Webinar,Europe,Software,Individual,43,No,5,0,7,Lost,2025-10-18
+L-10060,2025-09-14,Referral,Asia Pacific,Healthcare,Manager,527,Yes,10,2,88,Lost,2025-11-03
+L-10061,2025-09-15,Website form,Europe,Software,Director,292,Yes,2,0,59,Lost,2025-10-31
+L-10062,2025-09-15,Event,Asia Pacific,Healthcare,Director,26,No,2,5,33,Lost,2025-10-10
+L-10063,2025-09-15,Event,North America,Healthcare,Manager,168,Yes,11,1,60,Lost,2025-11-08
+L-10064,2025-09-15,Event,Europe,Healthcare,Individual,31,No,2,26,15,Lost,2025-10-11
+L-10065,2025-09-16,Website form,Europe,Manufacturing,Director,9,Yes,2,0,46,Lost,2025-10-26
+L-10066,2025-09-16,Website form,Europe,Manufacturing,Director,1732,No,10,2,80,Won,2025-10-17
+L-10067,2025-09-16,Webinar,North America,Manufacturing,Manager,118,No,3,2,56,Lost,2025-10-23
+L-10068,2025-09-16,Webinar,North America,Software,Individual,137,Yes,5,9,49,Won,2025-10-12
+L-10069,2025-09-17,Event,North America,Financial services,Manager,32,No,4,12,67,Lost,2025-11-21
+L-10070,2025-09-17,Website form,Asia Pacific,Software,Individual,8,No,5,0,41,Lost,2025-10-26
+L-10071,2025-09-17,Webinar,Europe,Healthcare,Director,86,No,7,5,47,Lost,2025-10-05
+L-10072,2025-09-17,Webinar,Asia Pacific,Software,Manager,298,No,2,1,46,Lost,2025-10-23
+L-10073,2025-09-18,Webinar,Europe,Software,Individual,693,No,2,8,59,Lost,2025-10-29
+L-10074,2025-09-18,Website form,Asia Pacific,Financial services,Individual,244,No,7,0,34,Lost,2025-10-08
+L-10075,2025-09-18,Webinar,North America,Software,Individual,181,No,7,1,25,Lost,2025-10-15
+L-10076,2025-09-18,Paid search,Europe,Healthcare,Individual,8,No,1,10,6,Lost,2025-10-21
+L-10077,2025-09-18,Paid search,North America,Retail,Individual,42,No,2,0,42,Lost,2025-10-25
+L-10078,2025-09-19,Website form,Asia Pacific,Healthcare,Vice president,49,No,3,2,41,Lost,2025-11-16
+L-10079,2025-09-19,Referral,Asia Pacific,Retail,Director,913,No,4,0,71,Won,2025-10-09
+L-10080,2025-09-19,Referral,North America,Software,Individual,106,No,1,3,31,Lost,2025-10-07
+L-10081,2025-09-19,Website form,Asia Pacific,Manufacturing,Individual,23,Yes,4,1,60,Lost,2025-10-07
+L-10082,2025-09-20,Paid search,Asia Pacific,Software,Director,274,No,1,0,62,Lost,2025-12-20
+L-10083,2025-09-20,Referral,Asia Pacific,Manufacturing,Individual,231,No,2,3,47,Lost,2025-11-28
+L-10084,2025-09-20,Website form,North America,Healthcare,Manager,666,No,3,1,65,Lost,2026-01-06
+L-10085,2025-09-20,Website form,North America,Healthcare,Individual,22,No,5,0,15,Lost,2025-10-05
+L-10086,2025-09-21,Website form,North America,Software,Vice president,204,No,4,4,60,Lost,2025-10-22
+L-10087,2025-09-21,Webinar,North America,Retail,Individual,70,No,1,2,13,Lost,2026-02-28
+L-10088,2025-09-21,Website form,Europe,Manufacturing,Individual,9,Yes,6,2,52,Lost,2025-12-14
+L-10089,2025-09-21,Paid search,North America,Software,Individual,121,No,4,1,40,Lost,2025-10-21
+L-10090,2025-09-22,Website form,Europe,Manufacturing,Director,298,No,2,2,70,Lost,2025-10-18
+L-10091,2025-09-22,Website form,Europe,Manufacturing,Individual,158,No,2,0,57,Lost,2025-11-03
+L-10092,2025-09-22,Webinar,North America,Healthcare,Vice president,61,Yes,5,4,75,Lost,2025-10-01
+L-10093,2025-09-22,Paid search,North America,Software,Vice president,103,No,1,2,62,Won,2025-11-05
+L-10094,2025-09-22,Website form,North America,Retail,Vice president,101,No,3,0,59,Lost,2025-12-08
+L-10095,2025-09-23,Event,Europe,Financial services,Manager,637,No,9,3,57,Lost,2025-10-21
+L-10096,2025-09-23,Referral,Europe,Retail,Individual,239,No,3,3,43,Lost,2026-02-17
+L-10097,2025-09-23,Website form,Europe,Financial services,Director,862,No,5,1,65,Lost,2025-11-02
+L-10098,2025-09-23,Webinar,Europe,Software,Individual,741,No,4,8,20,Lost,2025-10-20
+L-10099,2025-09-24,Referral,Asia Pacific,Software,Manager,129,No,3,1,53,Won,2025-10-16
+L-10100,2025-09-24,Webinar,Europe,Retail,Individual,354,No,2,2,31,Lost,2025-10-24
+L-10101,2025-09-24,Paid search,Asia Pacific,Software,Manager,412,No,4,1,60,Lost,2025-11-29
+L-10102,2025-09-24,Website form,North America,Retail,Director,70,Yes,2,1,88,Lost,2025-10-23
+L-10103,2025-09-25,Webinar,Europe,Healthcare,Director,16,No,6,5,25,Lost,2025-10-27
+L-10104,2025-09-25,Paid search,Europe,Software,Individual,92,No,9,0,25,Lost,2025-10-14
+L-10105,2025-09-25,Webinar,Europe,Financial services,Director,430,No,2,1,51,Won,2025-11-08
+L-10106,2025-09-25,Paid search,North America,Manufacturing,Vice president,24,No,3,0,44,Lost,2025-10-12
+L-10107,2025-09-26,Paid search,North America,Retail,Individual,79,No,4,3,24,Lost,2025-10-19
+L-10108,2025-09-26,Website form,Asia Pacific,Manufacturing,Vice president,36,No,1,4,41,Lost,2025-11-07
+L-10109,2025-09-26,Webinar,Asia Pacific,Retail,Individual,14,No,12,8,14,Lost,2025-11-01
+L-10110,2025-09-26,Webinar,Europe,Software,Individual,4,No,3,2,10,Lost,2025-12-19
+L-10111,2025-09-26,Website form,North America,Software,Manager,25,No,2,3,25,Lost,2025-11-24
+L-10112,2025-09-27,Referral,Asia Pacific,Financial services,Manager,528,No,4,0,87,Lost,2025-10-26
+L-10113,2025-09-27,Event,North America,Healthcare,Individual,369,No,3,3,59,Lost,2025-11-06
+L-10114,2025-09-27,Website form,North America,Software,Individual,15,Yes,14,4,46,Lost,2025-10-28
+L-10115,2025-09-27,Paid search,Asia Pacific,Software,Manager,50,No,5,3,23,Lost,2025-11-07
+L-10116,2025-09-28,Event,Asia Pacific,Healthcare,Individual,36,No,5,11,40,Lost,2025-10-10
+L-10117,2025-09-28,Webinar,North America,Software,Director,35,No,3,1,22,Lost,2025-10-18
+L-10118,2025-09-28,Website form,North America,Financial services,Individual,59,No,3,5,31,Lost,2025-10-18
+L-10119,2025-09-28,Webinar,North America,Software,Manager,80,No,5,12,46,Lost,2025-11-25
+L-10120,2025-09-29,Event,North America,Healthcare,Individual,41,No,1,14,29,Lost,2025-10-28
+L-10121,2025-09-29,Website form,North America,Software,Manager,136,No,8,1,53,Won,2025-10-27
+L-10122,2025-09-29,Website form,Asia Pacific,Financial services,Individual,199,No,5,8,35,Lost,2025-10-15
+L-10123,2025-09-29,Website form,North America,Financial services,Individual,41,No,1,6,31,Lost,2025-10-24
+L-10124,2025-09-30,Website form,Europe,Retail,Vice president,435,No,3,0,76,Lost,2025-10-19
+L-10125,2025-09-30,Website form,Europe,Software,Manager,805,No,1,4,75,Won,2025-11-05
+L-10126,2025-09-30,Webinar,North America,Software,Director,25,No,2,8,27,Lost,2025-10-21
+L-10127,2025-09-30,Webinar,Europe,Financial services,Vice president,12,No,1,1,24,Won,2025-10-11
+L-10128,2025-09-30,Webinar,Europe,Financial services,Manager,41,No,2,5,19,Lost,2025-11-06
+L-10129,2025-10-01,Website form,North America,Retail,Manager,11,No,3,2,36,Lost,2025-12-11
+L-10130,2025-10-01,Event,North America,Software,Individual,129,No,4,4,49,Lost,2025-11-04
+L-10131,2025-10-01,Event,Europe,Manufacturing,Individual,44,No,3,1,39,Won,2025-11-15
+L-10132,2025-10-01,Event,North America,Software,Manager,59,No,4,0,24,Lost,2025-10-29
+L-10133,2025-10-02,Paid search,North America,Manufacturing,Manager,59,No,2,6,33,Lost,2025-11-05
+L-10134,2025-10-02,Website form,Europe,Financial services,Director,38,No,5,2,72,Lost,2025-10-28
+L-10135,2025-10-02,Webinar,North America,Software,Individual,1248,Yes,2,2,62,Won,2025-10-19
+L-10136,2025-10-02,Paid search,Asia Pacific,Healthcare,Vice president,322,Yes,2,1,84,Lost,2025-10-18
+L-10137,2025-10-03,Website form,North America,Manufacturing,Individual,108,No,1,0,12,Lost,2025-10-25
+L-10138,2025-10-03,Paid search,North America,Retail,Individual,580,No,1,1,34,Lost,2025-10-26
+L-10139,2025-10-03,Webinar,Europe,Manufacturing,Vice president,112,No,3,2,55,Lost,2025-11-19
+L-10140,2025-10-03,Website form,Asia Pacific,Software,Individual,77,No,4,4,42,Lost,2025-10-15
+L-10141,2025-10-04,Webinar,Europe,Healthcare,Director,4,No,2,1,27,Lost,2025-10-14
+L-10142,2025-10-04,Website form,North America,Financial services,Individual,225,No,5,2,27,Lost,2025-11-05
+L-10143,2025-10-04,Paid search,North America,Manufacturing,Manager,260,No,1,1,52,Lost,2025-11-01
+L-10144,2025-10-04,Paid search,Europe,Manufacturing,Individual,42,No,2,1,33,Lost,2025-10-25
+L-10145,2025-10-05,Event,Asia Pacific,Healthcare,Individual,11,No,2,6,0,Lost,2025-11-22
+L-10146,2025-10-05,Website form,North America,Manufacturing,Individual,1482,No,6,2,62,Lost,2025-11-18
+L-10147,2025-10-05,Webinar,North America,Retail,Vice president,346,No,3,1,55,Lost,2025-11-11
+L-10148,2025-10-05,Paid search,North America,Software,Individual,148,No,5,4,49,Lost,2025-10-23
+L-10149,2025-10-05,Webinar,North America,Software,Manager,145,Yes,5,2,56,Lost,2025-10-27
+L-10150,2025-10-06,Paid search,North America,Retail,Individual,266,No,4,9,30,Lost,2025-10-27
+L-10151,2025-10-06,Website form,North America,Financial services,Individual,213,No,13,1,34,Lost,2025-10-30
+L-10152,2025-10-06,Website form,North America,Financial services,Individual,553,No,1,0,64,Lost,2025-10-24
+L-10153,2025-10-06,Webinar,Europe,Manufacturing,Individual,104,No,1,0,24,Lost,2025-11-08
+L-10154,2025-10-07,Paid search,Asia Pacific,Retail,Individual,390,No,5,1,49,Lost,2025-11-28
+L-10155,2025-10-07,Paid search,North America,Retail,Vice president,372,No,6,5,60,Won,2025-10-22
+L-10156,2025-10-07,Website form,Asia Pacific,Healthcare,Vice president,473,Yes,5,1,84,Won,2025-12-03
+L-10157,2025-10-07,Paid search,Europe,Manufacturing,Individual,17,No,3,1,19,Lost,2025-12-03
+L-10158,2025-10-08,Webinar,Asia Pacific,Healthcare,Director,69,No,1,5,50,Lost,2025-11-29
+L-10159,2025-10-08,Event,Asia Pacific,Financial services,Vice president,50,No,2,2,35,Lost,2025-10-31
+L-10160,2025-10-08,Website form,North America,Software,Individual,325,No,2,2,56,Won,2025-12-13
+L-10161,2025-10-08,Website form,Europe,Manufacturing,Manager,58,Yes,3,3,61,Won,2025-12-07
+L-10162,2025-10-09,Paid search,North America,Retail,Manager,18,No,6,9,29,Lost,2026-03-13
+L-10163,2025-10-09,Event,North America,Healthcare,Individual,114,No,5,3,15,Lost,2025-12-22
+L-10164,2025-10-09,Paid search,North America,Financial services,Individual,143,Yes,4,0,46,Lost,2025-11-13
+L-10165,2025-10-09,Paid search,Asia Pacific,Healthcare,Manager,283,No,5,1,59,Lost,2025-11-16
+L-10166,2025-10-09,Website form,North America,Healthcare,Manager,35,No,3,7,28,Lost,2025-10-31
+L-10167,2025-10-10,Website form,Europe,Manufacturing,Manager,83,Yes,3,0,39,Lost,2025-11-15
+L-10168,2025-10-10,Referral,Europe,Healthcare,Director,27,No,2,0,51,Lost,2025-10-31
+L-10169,2025-10-10,Referral,North America,Software,Director,11,No,1,0,45,Lost,2025-10-23
+L-10170,2025-10-10,Website form,Europe,Financial services,Individual,250,No,3,9,31,Lost,2025-12-03
+L-10171,2025-10-11,Website form,Europe,Healthcare,Director,223,No,1,0,59,Lost,2025-10-28
+L-10172,2025-10-11,Paid search,Europe,Manufacturing,Director,203,No,5,5,51,Won,2025-11-07
+L-10173,2025-10-11,Webinar,North America,Financial services,Individual,498,Yes,2,0,74,Won,2025-11-22
+L-10174,2025-10-11,Referral,North America,Software,Director,1225,No,10,4,74,Won,2025-12-08
+L-10175,2025-10-12,Webinar,Europe,Retail,Individual,360,No,15,3,44,Lost,2025-11-08
+L-10176,2025-10-12,Webinar,Europe,Manufacturing,Individual,383,No,2,6,44,Lost,2025-12-03
+L-10177,2025-10-12,Website form,North America,Retail,Individual,1193,No,2,2,41,Lost,2025-11-10
+L-10178,2025-10-12,Paid search,Europe,Financial services,Vice president,71,No,1,0,56,Lost,2025-10-20
+L-10179,2025-10-13,Event,Asia Pacific,Financial services,Individual,294,No,6,7,45,Lost,2025-10-21
+L-10180,2025-10-13,Website form,Europe,Manufacturing,Individual,2404,No,2,0,57,Lost,2025-11-17
+L-10181,2025-10-13,Website form,Asia Pacific,Software,Individual,9,Yes,6,7,49,Lost,2025-11-20
+L-10182,2025-10-13,Website form,Europe,Manufacturing,Individual,7,Yes,3,2,35,Lost,2025-12-12
+L-10183,2025-10-13,Website form,Europe,Manufacturing,Individual,2194,No,3,0,66,Lost,2025-11-09
+L-10184,2025-10-14,Website form,Europe,Financial services,Individual,171,No,6,1,30,Lost,2025-11-08
+L-10185,2025-10-14,Website form,North America,Retail,Individual,58,No,15,0,47,Lost,2025-11-19
+L-10186,2025-10-14,Website form,North America,Healthcare,Director,153,No,1,2,53,Lost,2025-11-29
+L-10187,2025-10-14,Website form,North America,Software,Manager,1092,No,3,0,61,Won,2025-11-24
+L-10188,2025-10-15,Referral,North America,Healthcare,Individual,27,No,4,1,22,Lost,2026-04-02
+L-10189,2025-10-15,Webinar,Europe,Software,Manager,15,No,2,2,19,Lost,2025-11-03
+L-10190,2025-10-15,Paid search,North America,Retail,Individual,283,No,6,6,47,Lost,2025-11-01
+L-10191,2025-10-15,Event,North America,Manufacturing,Director,375,No,3,1,82,Lost,2025-10-30
+L-10192,2025-10-16,Website form,North America,Financial services,Director,438,Yes,13,2,80,Won,2026-04-17
+L-10193,2025-10-16,Website form,North America,Software,Individual,144,No,3,0,50,Lost,2025-11-11
+L-10194,2025-10-16,Website form,North America,Manufacturing,Manager,72,Yes,5,3,55,Lost,2025-11-05
+L-10195,2025-10-16,Webinar,North America,Software,Vice president,27,Yes,6,6,80,Lost,2025-12-07
+L-10196,2025-10-17,Webinar,North America,Healthcare,Director,466,No,7,4,44,Won,2025-11-24
+L-10197,2025-10-17,Webinar,Asia Pacific,Manufacturing,Individual,44,Yes,2,4,49,Lost,2025-12-27
+L-10198,2025-10-17,Website form,North America,Manufacturing,Individual,69,Yes,4,0,50,Lost,2025-12-24
+L-10199,2025-10-17,Event,Europe,Retail,Individual,5,No,2,6,30,Lost,2025-11-18
+L-10200,2025-10-17,Website form,Europe,Software,Manager,12,No,4,10,24,Lost,2025-11-16
+L-10201,2025-10-18,Website form,Europe,Manufacturing,Manager,39,No,12,1,42,Lost,2026-01-27
+L-10202,2025-10-18,Paid search,Europe,Manufacturing,Manager,690,No,1,3,74,Lost,2025-11-02
+L-10203,2025-10-18,Webinar,Europe,Software,Individual,49,No,5,1,19,Lost,2025-11-27
+L-10204,2025-10-18,Event,Europe,Software,Manager,165,No,1,2,41,Lost,2025-11-22
+L-10205,2025-10-19,Paid search,North America,Software,Individual,235,No,15,8,30,Lost,2025-11-04
+L-10206,2025-10-19,Website form,Asia Pacific,Retail,Director,166,No,15,4,71,Won,2025-11-03
+L-10207,2025-10-19,Event,North America,Software,Manager,24,No,2,5,27,Lost,2025-12-16
+L-10208,2025-10-19,Website form,North America,Manufacturing,Director,213,Yes,1,0,73,Won,2025-11-27
+L-10209,2025-10-20,Webinar,North America,Retail,Vice president,65,No,2,2,55,Lost,2025-12-02
+L-10210,2025-10-20,Website form,North America,Software,Individual,418,Yes,4,4,79,Lost,2025-11-01
+L-10211,2025-10-20,Website form,Asia Pacific,Financial services,Individual,288,No,2,1,30,Won,2025-11-24
+L-10212,2025-10-20,Referral,North America,Financial services,Individual,56,No,3,2,18,Lost,2025-12-05
+L-10213,2025-10-21,Paid search,North America,Manufacturing,Individual,1364,No,2,0,45,Lost,2025-11-09
+L-10214,2025-10-21,Webinar,North America,Software,Manager,614,No,10,0,45,Lost,2025-11-16
+L-10215,2025-10-21,Paid search,North America,Healthcare,Individual,190,No,9,3,39,Lost,2025-11-17
+L-10216,2025-10-21,Webinar,Asia Pacific,Healthcare,Manager,34,Yes,5,1,62,Lost,2025-12-15
+L-10217,2025-10-22,Website form,North America,Healthcare,Individual,156,No,6,7,65,Won,2025-11-30
+L-10218,2025-10-22,Webinar,Europe,Healthcare,Manager,102,No,1,5,34,Lost,2025-12-05
+L-10219,2025-10-22,Webinar,Asia Pacific,Retail,Individual,52,No,17,21,31,Lost,2025-11-11
+L-10220,2025-10-22,Paid search,North America,Healthcare,Director,65,No,1,5,41,Lost,2025-11-11
+L-10221,2025-10-22,Website form,Europe,Manufacturing,Director,111,Yes,5,3,73,Lost,2025-11-23
+L-10222,2025-10-23,Website form,Asia Pacific,Software,Manager,89,Yes,3,1,63,Won,2025-11-11
+L-10223,2025-10-23,Website form,North America,Financial services,Director,100,Yes,1,6,69,Lost,2025-11-26
+L-10224,2025-10-23,Event,North America,Software,Manager,91,No,9,0,38,Lost,2025-11-22
+L-10225,2025-10-23,Paid search,North America,Manufacturing,Manager,94,No,4,3,61,Lost,2025-11-18
+L-10226,2025-10-24,Webinar,Europe,Manufacturing,Manager,49,No,7,2,30,Lost,2025-11-10
+L-10227,2025-10-24,Website form,Asia Pacific,Retail,Vice president,368,No,1,3,71,Lost,2025-12-03
+L-10228,2025-10-24,Website form,Europe,Healthcare,Individual,1017,Yes,26,0,57,Lost,2025-11-26
+L-10229,2025-10-24,Event,Europe,Software,Director,173,No,3,9,74,Lost,2025-12-10
+L-10230,2025-10-25,Referral,Europe,Manufacturing,Manager,159,No,3,2,72,Lost,2025-11-04
+L-10231,2025-10-25,Webinar,Asia Pacific,Healthcare,Director,61,No,5,0,45,Lost,2025-11-04
+L-10232,2025-10-25,Referral,Europe,Manufacturing,Individual,832,No,1,3,81,Lost,2025-11-30
+L-10233,2025-10-25,Webinar,Europe,Software,Manager,133,No,1,9,44,Lost,2025-12-25
+L-10234,2025-10-26,Webinar,Europe,Software,Individual,108,No,4,1,22,Lost,2025-11-20
+L-10235,2025-10-26,Paid search,North America,Healthcare,Director,796,Yes,7,2,84,Won,2026-01-17
+L-10236,2025-10-26,Website form,Europe,Retail,Vice president,62,No,6,4,36,Lost,2025-11-22
+L-10237,2025-10-26,Event,Europe,Financial services,Vice president,38,No,4,8,55,Lost,2025-11-10
+L-10238,2025-10-26,Paid search,Europe,Healthcare,Director,826,No,17,0,69,Won,2025-11-22
+L-10239,2025-10-27,Website form,North America,Manufacturing,Individual,103,No,2,2,39,Lost,2025-11-24
+L-10240,2025-10-27,Referral,Europe,Healthcare,Individual,151,No,3,4,50,Lost,2025-11-05
+L-10241,2025-10-27,Website form,North America,Software,Individual,576,No,5,0,42,Lost,2025-12-14
+L-10242,2025-10-27,Website form,Europe,Manufacturing,Individual,148,No,1,3,52,Lost,2025-11-15
+L-10243,2025-10-28,Website form,Asia Pacific,Retail,Manager,7,Yes,4,3,61,Lost,2025-11-30
+L-10244,2025-10-28,Website form,North America,Software,Individual,11,No,5,1,18,Lost,2025-11-25
+L-10245,2025-10-28,Referral,Europe,Software,Manager,101,Yes,6,2,97,Lost,2025-11-26
+L-10246,2025-10-28,Referral,North America,Healthcare,Manager,73,No,4,5,61,Lost,2025-11-27
+L-10247,2025-10-29,Website form,Europe,Software,Vice president,4,Yes,2,0,74,Lost,2025-11-18
+L-10248,2025-10-29,Paid search,North America,Financial services,Director,196,No,2,0,40,Lost,2025-11-07
+L-10249,2025-10-29,Event,Europe,Retail,Manager,5740,No,14,1,53,Lost,2025-11-19
+L-10250,2025-10-29,Paid search,Asia Pacific,Healthcare,Vice president,11,No,3,8,41,Lost,2025-11-24
+L-10251,2025-10-30,Paid search,North America,Healthcare,Manager,93,No,15,10,33,Lost,2025-11-30
+L-10252,2025-10-30,Referral,Asia Pacific,Software,Individual,1175,No,2,10,86,Lost,2026-02-08
+L-10253,2025-10-30,Website form,North America,Financial services,Individual,171,No,2,0,49,Lost,2025-11-29
+L-10254,2025-10-30,Event,North America,Software,Individual,827,No,1,1,33,Lost,2026-03-05
+L-10255,2025-10-30,Website form,Europe,Software,Individual,608,No,3,13,60,Lost,2026-01-08
+L-10256,2025-10-31,Website form,North America,Healthcare,Individual,59,Yes,2,3,54,Lost,2025-12-02
+L-10257,2025-10-31,Paid search,Europe,Financial services,Manager,686,No,8,2,53,Lost,2026-01-03
+L-10258,2025-10-31,Event,North America,Financial services,Director,53,No,12,7,57,Lost,2026-01-10
+L-10259,2025-10-31,Paid search,North America,Healthcare,Individual,303,No,5,5,28,Lost,2025-11-10
+L-10260,2025-11-01,Website form,North America,Manufacturing,Manager,24,No,6,2,21,Lost,2025-11-28
+L-10261,2025-11-01,Event,Europe,Retail,Director,217,No,5,3,51,Won,2025-11-19
+L-10262,2025-11-01,Paid search,North America,Software,Director,316,No,3,5,55,Lost,2025-12-13
+L-10263,2025-11-01,Referral,North America,Financial services,Manager,417,No,7,5,73,Won,2026-03-30
+L-10264,2025-11-02,Paid search,Europe,Software,Individual,1432,Yes,5,4,54,Lost,2025-11-26
+L-10265,2025-11-02,Website form,Europe,Manufacturing,Manager,870,No,7,0,66,Won,2025-12-16
+L-10266,2025-11-02,Website form,North America,Retail,Vice president,23,Yes,4,3,71,Won,2025-12-15
+L-10267,2025-11-02,Paid search,Europe,Retail,Individual,79,No,3,1,49,Lost,2025-12-30
+L-10268,2025-11-03,Paid search,Asia Pacific,Manufacturing,Director,101,No,3,1,32,Lost,2025-12-01
+L-10269,2025-11-03,Webinar,North America,Retail,Manager,233,No,11,2,49,Won,2025-12-08
+L-10270,2025-11-03,Referral,North America,Healthcare,Individual,71,No,7,0,52,Lost,2025-11-20
+L-10271,2025-11-03,Webinar,Europe,Software,Vice president,244,No,12,5,48,Won,2025-12-16
+L-10272,2025-11-03,Event,North America,Healthcare,Individual,212,No,3,3,22,Lost,2025-11-20
+L-10273,2025-11-04,Event,North America,Software,Manager,212,No,1,1,35,Won,2025-12-13
+L-10274,2025-11-04,Website form,Asia Pacific,Software,Individual,279,Yes,3,2,70,Won,2025-12-07
+L-10275,2025-11-04,Website form,Asia Pacific,Healthcare,Individual,134,No,1,5,51,Lost,2025-11-29
+L-10276,2025-11-04,Website form,North America,Manufacturing,Individual,191,Yes,2,1,51,Lost,2025-12-06
+L-10277,2025-11-05,Referral,Europe,Retail,Vice president,539,No,13,1,83,Won,2025-12-04
+L-10278,2025-11-05,Webinar,Europe,Software,Individual,150,No,1,0,27,Lost,2026-01-03
+L-10279,2025-11-05,Event,Asia Pacific,Software,Manager,339,No,2,1,50,Lost,2026-01-10
+L-10280,2025-11-05,Website form,North America,Financial services,Manager,83,Yes,3,1,56,Lost,2026-02-07
+L-10281,2025-11-06,Website form,North America,Retail,Manager,17,No,6,0,28,Lost,2025-12-07
+L-10282,2025-11-06,Paid search,Asia Pacific,Manufacturing,Manager,241,No,5,2,57,Lost,2026-03-23
+L-10283,2025-11-06,Paid search,North America,Software,Individual,224,No,2,0,42,Lost,2026-01-17
+L-10284,2025-11-06,Webinar,Europe,Retail,Manager,18,No,1,2,32,Lost,2025-12-26
+L-10285,2025-11-07,Paid search,North America,Manufacturing,Director,41,No,2,0,35,Lost,2026-01-27
+L-10286,2025-11-07,Event,North America,Software,Director,6,No,3,15,31,Lost,2025-12-02
+L-10287,2025-11-07,Website form,Europe,Retail,Director,140,Yes,4,7,76,Lost,2025-11-23
+L-10288,2025-11-07,Event,Europe,Software,Manager,16,Yes,2,0,37,Lost,2025-12-13
+L-10289,2025-11-08,Event,Europe,Financial services,Individual,299,No,1,0,43,Lost,2025-12-09
+L-10290,2025-11-08,Website form,North America,Retail,Manager,51,No,2,0,56,Lost,2025-12-11
+L-10291,2025-11-08,Website form,North America,Software,Director,114,Yes,4,0,82,Lost,2026-01-08
+L-10292,2025-11-08,Website form,North America,Healthcare,Individual,798,Yes,4,3,79,Won,2026-02-11
+L-10293,2025-11-08,Website form,North America,Retail,Individual,97,Yes,2,0,56,Lost,2025-12-07
+L-10294,2025-11-09,Webinar,Asia Pacific,Software,Manager,37,No,12,4,18,Lost,2025-11-29
+L-10295,2025-11-09,Paid search,North America,Software,Director,14,No,8,1,20,Lost,2025-11-20
+L-10296,2025-11-09,Website form,North America,Software,Vice president,66,Yes,3,3,86,Won,2025-12-27
+L-10297,2025-11-09,Website form,North America,Healthcare,Individual,32,No,3,2,31,Lost,2026-01-15
+L-10298,2025-11-10,Paid search,Asia Pacific,Manufacturing,Manager,112,No,21,0,33,Lost,2025-12-06
+L-10299,2025-11-10,Website form,Europe,Manufacturing,Vice president,313,No,2,9,73,Lost,2025-11-24
+L-10300,2025-11-10,Paid search,Europe,Software,Manager,202,No,3,2,43,Lost,2025-12-19
+L-10301,2025-11-10,Paid search,Europe,Manufacturing,Individual,338,No,9,6,31,Lost,2025-12-26
+L-10302,2025-11-11,Paid search,North America,Healthcare,Manager,1143,Yes,4,0,78,Lost,2025-12-01
+L-10303,2025-11-11,Event,North America,Manufacturing,Individual,318,No,5,2,39,Lost,2025-11-20
+L-10304,2025-11-11,Webinar,North America,Software,Vice president,437,No,6,0,62,Lost,2025-12-19
+L-10305,2025-11-11,Paid search,Europe,Retail,Director,109,No,2,2,56,Lost,2025-12-11
+L-10306,2025-11-12,Paid search,Asia Pacific,Software,Individual,308,No,2,1,65,Lost,2025-12-14
+L-10307,2025-11-12,Webinar,Europe,Retail,Individual,76,Yes,1,4,35,Won,2026-01-12
+L-10308,2025-11-12,Webinar,Europe,Financial services,Director,2629,No,2,0,45,Lost,2025-12-29
+L-10309,2025-11-12,Website form,North America,Healthcare,Individual,1625,No,2,7,50,Lost,2025-11-23
+L-10310,2025-11-12,Webinar,Europe,Healthcare,Manager,480,No,2,0,56,Lost,2026-01-07
+L-10311,2025-11-13,Event,Asia Pacific,Software,Individual,77,No,5,12,37,Lost,2025-12-12
+L-10312,2025-11-13,Website form,North America,Healthcare,Individual,64,No,2,0,32,Lost,2025-11-30
+L-10313,2025-11-13,Webinar,North America,Retail,Director,56,No,4,3,29,Lost,2026-01-22
+L-10314,2025-11-13,Webinar,North America,Retail,Manager,125,No,7,2,39,Lost,2025-12-10
+L-10315,2025-11-14,Website form,Asia Pacific,Healthcare,Manager,501,Yes,2,1,85,Won,2026-01-10
+L-10316,2025-11-14,Event,Asia Pacific,Healthcare,Manager,46,No,1,2,50,Lost,2025-12-17
+L-10317,2025-11-14,Paid search,Europe,Software,Vice president,728,No,4,7,69,Lost,2026-02-07
+L-10318,2025-11-14,Website form,North America,Healthcare,Manager,70,No,1,6,51,Lost,2025-12-08
+L-10319,2025-11-15,Paid search,Asia Pacific,Retail,Manager,85,No,6,3,47,Won,2026-01-01
+L-10320,2025-11-15,Website form,Asia Pacific,Software,Director,54,No,12,6,42,Lost,2025-12-11
+L-10321,2025-11-15,Referral,Europe,Financial services,Director,41,No,7,0,65,Lost,2026-01-08
+L-10322,2025-11-15,Referral,North America,Software,Manager,12,No,7,1,33,Lost,2025-12-01
+L-10323,2025-11-16,Webinar,North America,Financial services,Manager,178,No,3,0,19,Lost,2025-12-01
+L-10324,2025-11-16,Referral,North America,Healthcare,Director,2513,No,3,1,81,Lost,2026-01-02
+L-10325,2025-11-16,Website form,North America,Manufacturing,Manager,156,Yes,2,0,78,Lost,2025-12-04
+L-10326,2025-11-16,Website form,Europe,Retail,Individual,13,Yes,3,6,53,Lost,2026-01-13
+L-10327,2025-11-16,Webinar,Europe,Manufacturing,Director,73,No,3,9,50,Lost,2025-12-25
+L-10328,2025-11-17,Website form,North America,Software,Individual,9,No,3,16,21,Lost,2026-04-04
+L-10329,2025-11-17,Paid search,Europe,Financial services,Individual,22,No,1,3,49,Lost,2025-12-28
+L-10330,2025-11-17,Website form,North America,Retail,Vice president,462,Yes,1,6,89,Lost,2025-12-14
+L-10331,2025-11-17,Webinar,North America,Financial services,Individual,187,No,5,2,22,Lost,2025-12-19
+L-10332,2025-11-18,Paid search,Europe,Financial services,Individual,1429,No,2,7,37,Lost,2026-01-19
+L-10333,2025-11-18,Website form,Asia Pacific,Financial services,Individual,76,No,3,8,16,Lost,2026-03-09
+L-10334,2025-11-18,Event,North America,Software,Individual,183,No,6,6,25,Lost,2025-12-15
+L-10335,2025-11-18,Webinar,Europe,Manufacturing,Individual,11,No,3,0,4,Lost,2025-12-01
+L-10336,2025-11-19,Website form,North America,Financial services,Director,48,Yes,5,4,56,Lost,2026-03-10
+L-10337,2025-11-19,Referral,North America,Software,Director,157,No,3,1,73,Won,2026-02-16
+L-10338,2025-11-19,Website form,Asia Pacific,Financial services,Manager,42,No,3,13,25,Lost,2025-11-29
+L-10339,2025-11-19,Website form,Europe,Software,Individual,68,No,5,0,25,Lost,2025-12-05
+L-10340,2025-11-20,Webinar,North America,Software,Director,56,No,3,6,53,Won,2025-12-10
+L-10341,2025-11-20,Webinar,North America,Healthcare,Manager,508,No,2,5,47,Won,2026-02-13
+L-10342,2025-11-20,Paid search,Asia Pacific,Retail,Individual,137,No,10,0,35,Lost,2025-11-30
+L-10343,2025-11-20,Referral,Asia Pacific,Manufacturing,Individual,160,No,1,4,66,Lost,2025-12-09
+L-10344,2025-11-20,Paid search,North America,Manufacturing,Individual,38,Yes,2,6,54,Lost,2025-12-08
+L-10345,2025-11-21,Website form,North America,Manufacturing,Vice president,223,Yes,4,8,99,Lost,2025-12-16
+L-10346,2025-11-21,Paid search,North America,Financial services,Individual,171,No,3,1,25,Lost,2025-12-05
+L-10347,2025-11-21,Paid search,North America,Manufacturing,Director,99,No,2,4,41,Lost,2025-12-09
+L-10348,2025-11-21,Webinar,North America,Healthcare,Manager,41,No,3,6,17,Lost,2026-01-01
+L-10349,2025-11-22,Website form,North America,Financial services,Individual,42,Yes,4,2,38,Lost,2025-12-26
+L-10350,2025-11-22,Webinar,Asia Pacific,Software,Manager,433,No,6,0,48,Lost,2026-02-03
+L-10351,2025-11-22,Event,North America,Software,Manager,56,No,3,1,25,Won,2026-01-24
+L-10352,2025-11-22,Paid search,North America,Healthcare,Vice president,539,No,10,0,65,Won,2025-12-17
+L-10353,2025-11-23,Website form,North America,Manufacturing,Manager,23,Yes,2,0,56,Lost,2025-12-26
+L-10354,2025-11-23,Referral,North America,Software,Manager,18,No,2,3,55,Lost,2025-12-19
+L-10355,2025-11-23,Website form,Europe,Manufacturing,Manager,33,Yes,3,2,54,Lost,2026-01-11
+L-10356,2025-11-23,Webinar,Europe,Manufacturing,Manager,241,No,3,17,45,Lost,2026-02-17
+L-10357,2025-11-24,Event,Asia Pacific,Retail,Individual,17,No,2,3,16,Lost,2025-12-14
+L-10358,2025-11-24,Webinar,Europe,Retail,Individual,8,No,3,5,5,Lost,2025-12-20
+L-10359,2025-11-24,Referral,North America,Healthcare,Individual,32,No,8,6,32,Lost,2025-12-23
+L-10360,2025-11-24,Webinar,Europe,Healthcare,Director,14,No,1,0,21,Lost,2025-12-07
+L-10361,2025-11-25,Paid search,North America,Retail,Individual,85,No,3,1,44,Lost,2026-02-10
+L-10362,2025-11-25,Website form,North America,Manufacturing,Individual,174,No,3,4,45,Lost,2026-01-06
+L-10363,2025-11-25,Referral,Europe,Healthcare,Director,623,No,2,5,75,Won,2025-12-19
+L-10364,2025-11-25,Website form,Europe,Software,Manager,547,No,10,4,58,Lost,2026-01-03
+L-10365,2025-11-25,Webinar,Asia Pacific,Retail,Manager,563,Yes,13,2,86,Won,2025-12-12
+L-10366,2025-11-26,Website form,Europe,Healthcare,Director,87,No,1,5,49,Won,2026-02-06
+L-10367,2025-11-26,Webinar,North America,Manufacturing,Director,43,No,11,1,36,Lost,2025-12-23
+L-10368,2025-11-26,Event,Europe,Software,Individual,2764,No,1,1,35,Lost,2026-01-04
+L-10369,2025-11-26,Referral,North America,Financial services,Individual,239,No,3,0,46,Lost,2025-12-16
+L-10370,2025-11-27,Paid search,North America,Healthcare,Director,131,No,2,1,54,Lost,2025-12-21
+L-10371,2025-11-27,Webinar,North America,Software,Individual,148,No,2,1,9,Lost,2025-12-22
+L-10372,2025-11-27,Referral,North America,Retail,Individual,247,No,2,1,30,Lost,2025-12-16
+L-10373,2025-11-27,Website form,North America,Healthcare,Manager,32,Yes,1,1,56,Lost,2026-02-08
+L-10374,2025-11-28,Website form,North America,Retail,Vice president,72,Yes,1,1,77,Lost,2025-12-20
+L-10375,2025-11-28,Paid search,North America,Manufacturing,Manager,31,No,3,1,31,Lost,2025-12-23
+L-10376,2025-11-28,Paid search,North America,Manufacturing,Vice president,336,No,5,0,68,Lost,2025-12-26
+L-10377,2025-11-28,Event,Europe,Software,Vice president,96,Yes,2,0,69,Lost,2025-12-10
+L-10378,2025-11-29,Event,North America,Retail,Manager,9,No,4,0,33,Lost,2025-12-23
+L-10379,2025-11-29,Referral,Europe,Healthcare,Individual,24,No,5,1,47,Lost,2026-01-09
+L-10380,2025-11-29,Paid search,North America,Manufacturing,Individual,154,No,1,0,29,Lost,2025-12-29
+L-10381,2025-11-29,Paid search,Europe,Software,Director,54,No,10,3,55,Lost,2026-01-25
+L-10382,2025-11-29,Website form,Europe,Manufacturing,Manager,242,No,9,2,51,Lost,2026-01-02
+L-10383,2025-11-30,Website form,Europe,Financial services,Vice president,114,No,3,0,60,Lost,2025-12-31
+L-10384,2025-11-30,Webinar,Asia Pacific,Financial services,Manager,19,No,3,2,0,Lost,2025-12-17
+L-10385,2025-11-30,Paid search,Asia Pacific,Healthcare,Individual,21,Yes,3,8,30,Lost,2025-12-28
+L-10386,2025-11-30,Website form,Asia Pacific,Manufacturing,Individual,99,Yes,8,1,54,Lost,2026-02-24
+L-10387,2025-12-01,Website form,Asia Pacific,Software,Manager,1052,Yes,4,3,73,Lost,2026-01-25
+L-10388,2025-12-01,Website form,North America,Software,Manager,26,No,8,8,54,Lost,2026-02-15
+L-10389,2025-12-01,Event,Asia Pacific,Financial services,Manager,45,No,10,9,43,Lost,2025-12-31
+L-10390,2025-12-01,Referral,Europe,Healthcare,Manager,245,No,4,7,46,Lost,2026-01-28
+L-10391,2025-12-02,Webinar,North America,Healthcare,Individual,452,No,8,1,47,Lost,2025-12-15
+L-10392,2025-12-02,Website form,North America,Manufacturing,Director,67,Yes,4,4,49,Lost,2025-12-13
+L-10393,2025-12-02,Paid search,North America,Financial services,Manager,223,No,15,10,64,Lost,2025-12-25
+L-10394,2025-12-02,Webinar,Asia Pacific,Healthcare,Manager,97,No,3,2,44,Lost,2025-12-31
+L-10395,2025-12-03,Webinar,Asia Pacific,Software,Individual,58,No,1,1,20,Lost,2026-01-19
+L-10396,2025-12-03,Website form,Europe,Retail,Individual,142,Yes,3,3,48,Lost,2025-12-23
+L-10397,2025-12-03,Website form,North America,Software,Director,240,Yes,3,3,87,Won,2026-01-08
+L-10398,2025-12-03,Website form,North America,Software,Manager,73,Yes,4,5,48,Won,2026-01-24
+L-10399,2025-12-03,Webinar,North America,Financial services,Director,916,No,2,7,68,Won,2026-01-04
+L-10400,2025-12-04,Paid search,North America,Retail,Manager,493,No,2,4,56,Won,2026-01-09
+L-10401,2025-12-04,Paid search,Europe,Software,Vice president,46,No,4,0,65,Lost,2025-12-23
+L-10402,2025-12-04,Webinar,Europe,Financial services,Manager,103,No,6,1,41,Lost,2025-12-27
+L-10403,2025-12-04,Webinar,Europe,Financial services,Director,87,No,4,3,57,Lost,2025-12-24
+L-10404,2025-12-05,Paid search,North America,Manufacturing,Director,193,Yes,13,10,77,Lost,2026-01-20
+L-10405,2025-12-05,Webinar,North America,Manufacturing,Director,107,No,3,5,45,Lost,2026-01-23
+L-10406,2025-12-05,Webinar,Europe,Healthcare,Director,19,No,6,1,51,Lost,2026-01-09
+L-10407,2025-12-05,Paid search,North America,Retail,Individual,56,No,3,4,19,Lost,2026-01-08
+L-10408,2025-12-06,Webinar,North America,Retail,Manager,120,Yes,3,5,71,Lost,2025-12-23
+L-10409,2025-12-06,Webinar,North America,Software,Vice president,15,No,2,2,52,Lost,2026-01-01
+L-10410,2025-12-06,Webinar,North America,Software,Individual,164,No,3,7,20,Lost,2025-12-23
+L-10411,2025-12-06,Website form,North America,Manufacturing,Manager,73,No,7,7,46,Lost,2026-01-08
+L-10412,2025-12-07,Paid search,Europe,Retail,Manager,94,No,7,2,49,Lost,2026-01-14
+L-10413,2025-12-07,Website form,North America,Healthcare,Manager,29,No,4,1,45,Lost,2026-01-01
+L-10414,2025-12-07,Paid search,Europe,Retail,Individual,46,No,3,5,5,Lost,2025-12-25
+L-10415,2025-12-07,Referral,North America,Software,Individual,108,No,8,2,61,Lost,2026-01-10
+L-10416,2025-12-07,Referral,Europe,Software,Manager,114,No,1,0,45,Lost,2026-01-19
+L-10417,2025-12-08,Website form,North America,Retail,Individual,39,No,2,1,52,Lost,2026-02-04
+L-10418,2025-12-08,Paid search,North America,Manufacturing,Manager,148,Yes,3,0,88,Lost,2026-01-03
+L-10419,2025-12-08,Website form,North America,Manufacturing,Individual,107,Yes,1,2,56,Won,2026-01-13
+L-10420,2025-12-08,Webinar,North America,Manufacturing,Manager,134,No,7,5,39,Lost,2026-01-16
+L-10421,2025-12-09,Website form,North America,Manufacturing,Individual,23,Yes,3,4,52,Lost,2026-01-07
+L-10422,2025-12-09,Paid search,North America,Software,Individual,12,No,3,3,34,Won,2026-01-31
+L-10423,2025-12-09,Website form,Asia Pacific,Retail,Manager,70,No,7,4,48,Lost,2025-12-27
+L-10424,2025-12-09,Website form,Europe,Financial services,Individual,69,No,1,8,41,Lost,2025-12-27
+L-10425,2025-12-10,Website form,North America,Financial services,Manager,27,Yes,1,1,37,Lost,2026-01-06
+L-10426,2025-12-10,Webinar,Europe,Software,Individual,102,Yes,2,2,59,Lost,2026-01-05
+L-10427,2025-12-10,Event,Asia Pacific,Software,Director,367,Yes,5,1,92,Won,2026-01-07
+L-10428,2025-12-10,Paid search,Asia Pacific,Healthcare,Manager,499,Yes,8,0,90,Won,2026-01-07
+L-10429,2025-12-11,Website form,North America,Healthcare,Manager,1848,No,3,10,73,Lost,2026-01-09
+L-10430,2025-12-11,Paid search,Asia Pacific,Retail,Manager,20,No,5,0,17,Lost,2026-01-18
+L-10431,2025-12-11,Webinar,Europe,Healthcare,Director,1345,No,3,0,58,Won,2026-03-23
+L-10432,2025-12-11,Referral,North America,Manufacturing,Manager,217,No,3,1,61,Lost,2026-01-08
+L-10433,2025-12-12,Paid search,North America,Retail,Individual,99,No,4,3,34,Lost,2026-01-12
+L-10434,2025-12-12,Website form,North America,Retail,Manager,675,Yes,3,2,79,Won,2026-01-17
+L-10435,2025-12-12,Website form,North America,Retail,Individual,177,Yes,3,1,59,Won,2026-01-15
+L-10436,2025-12-12,Referral,North America,Manufacturing,Director,526,Yes,2,14,88,Won,2026-01-06
+L-10437,2025-12-12,Paid search,North America,Financial services,Manager,6,No,2,0,24,Lost,2025-12-27
+L-10438,2025-12-13,Paid search,Asia Pacific,Healthcare,Manager,5796,No,13,3,65,Lost,2025-12-30
+L-10439,2025-12-13,Webinar,North America,Software,Vice president,200,Yes,3,16,91,Lost,2026-01-23
+L-10440,2025-12-13,Webinar,Asia Pacific,Manufacturing,Manager,491,No,1,1,66,Lost,2026-01-03
+L-10441,2025-12-13,Event,Asia Pacific,Healthcare,Individual,3284,No,4,3,47,Lost,2025-12-24
+L-10442,2025-12-14,Paid search,Europe,Manufacturing,Manager,105,Yes,3,6,78,Lost,2026-02-06
+L-10443,2025-12-14,Referral,Europe,Retail,Manager,57,No,4,2,72,Won,2026-04-25
+L-10444,2025-12-14,Website form,North America,Financial services,Director,5,Yes,6,4,68,Lost,2026-01-29
+L-10445,2025-12-14,Website form,Asia Pacific,Financial services,Individual,796,No,8,0,39,Lost,2026-01-13
+L-10446,2025-12-15,Referral,Europe,Manufacturing,Individual,104,No,3,1,48,Lost,2026-01-06
+L-10447,2025-12-15,Website form,North America,Healthcare,Individual,90,No,4,9,32,Lost,2026-02-12
+L-10448,2025-12-15,Event,Europe,Manufacturing,Manager,169,No,2,4,73,Lost,2026-01-20
+L-10449,2025-12-15,Webinar,North America,Software,Manager,228,No,7,6,42,Lost,2026-02-06
+L-10450,2025-12-16,Event,North America,Software,Manager,286,No,20,8,53,Lost,2026-01-04
+L-10451,2025-12-16,Website form,North America,Financial services,Individual,203,No,9,0,33,Won,2026-01-04
+L-10452,2025-12-16,Paid search,Europe,Software,Manager,1484,No,4,4,66,Won,2026-01-09
+L-10453,2025-12-16,Webinar,Asia Pacific,Manufacturing,Manager,260,Yes,3,2,51,Lost,2026-04-07
+L-10454,2025-12-16,Paid search,North America,Software,Individual,49,No,5,2,28,Lost,2025-12-31
+L-10455,2025-12-17,Webinar,Europe,Healthcare,Director,47,No,1,4,31,Lost,2026-01-18
+L-10456,2025-12-17,Website form,Europe,Healthcare,Manager,138,No,4,7,30,Lost,2026-02-14
+L-10457,2025-12-17,Website form,Europe,Retail,Manager,132,No,3,2,49,Lost,2026-01-12
+L-10458,2025-12-17,Paid search,Europe,Manufacturing,Vice president,42,No,2,4,35,Lost,2026-02-25
+L-10459,2025-12-18,Referral,North America,Software,Director,471,No,5,9,63,Won,2026-01-15
+L-10460,2025-12-18,Webinar,North America,Software,Manager,136,Yes,3,5,59,Lost,2026-02-01
+L-10461,2025-12-18,Paid search,Asia Pacific,Software,Director,29,No,2,3,37,Lost,2026-01-19
+L-10462,2025-12-18,Event,North America,Financial services,Manager,212,No,6,7,43,Lost,2026-01-20
+L-10463,2025-12-19,Paid search,Europe,Software,Vice president,32,No,3,0,41,Lost,2026-02-16
+L-10464,2025-12-19,Webinar,North America,Financial services,Individual,1104,No,4,1,47,Lost,2026-01-14
+L-10465,2025-12-19,Webinar,Europe,Healthcare,Individual,58,Yes,2,4,41,Lost,2026-01-19
+L-10466,2025-12-19,Paid search,North America,Financial services,Individual,104,No,7,0,15,Lost,2026-02-09
+L-10467,2025-12-20,Website form,Europe,Financial services,Director,72,No,1,3,58,Lost,2026-01-19
+L-10468,2025-12-20,Paid search,Europe,Retail,Director,57,No,4,1,60,Lost,2026-01-23
+L-10469,2025-12-20,Paid search,North America,Manufacturing,Manager,32,No,32,6,37,Lost,2026-01-20
+L-10470,2025-12-20,Website form,Europe,Financial services,Individual,210,No,6,5,40,Lost,2026-02-01
+L-10471,2025-12-20,Webinar,North America,Healthcare,Manager,93,No,4,1,32,Lost,2026-02-01
+L-10472,2025-12-21,Referral,North America,Manufacturing,Individual,96,No,2,4,41,Lost,2026-01-07
+L-10473,2025-12-21,Paid search,Asia Pacific,Retail,Individual,112,No,3,9,47,Lost,2026-01-13
+L-10474,2025-12-21,Paid search,North America,Retail,Manager,305,No,1,3,66,Lost,2026-01-18
+L-10475,2025-12-21,Website form,Europe,Manufacturing,Individual,98,No,3,4,27,Lost,2026-02-20
+L-10476,2025-12-22,Referral,North America,Financial services,Vice president,653,No,1,3,85,Won,2026-03-01
+L-10477,2025-12-22,Webinar,North America,Software,Individual,5,Yes,19,3,42,Lost,2026-01-22
+L-10478,2025-12-22,Event,North America,Manufacturing,Individual,60,No,8,2,21,Lost,2026-02-16
+L-10479,2025-12-22,Website form,Asia Pacific,Software,Individual,65,Yes,1,8,51,Lost,2026-03-17
+L-10480,2025-12-23,Webinar,North America,Financial services,Director,5,No,3,5,12,Lost,2026-02-11
+L-10481,2025-12-23,Paid search,North America,Financial services,Manager,550,No,3,5,42,Lost,2026-03-12
+L-10482,2025-12-23,Webinar,North America,Manufacturing,Individual,75,No,3,7,40,Lost,2026-01-26
+L-10483,2025-12-23,Paid search,Europe,Software,Vice president,14,No,1,2,20,Lost,2026-01-10
+L-10484,2025-12-24,Webinar,North America,Financial services,Manager,132,No,6,6,50,Lost,2026-01-23
+L-10485,2025-12-24,Website form,Europe,Software,Director,205,Yes,3,1,63,Lost,2026-01-30
+L-10486,2025-12-24,Event,North America,Financial services,Individual,202,No,10,14,48,Lost,2026-01-06
+L-10487,2025-12-24,Website form,Europe,Software,Director,989,No,7,9,58,Lost,2026-01-18
+L-10488,2025-12-24,Webinar,Europe,Retail,Manager,27,No,2,2,23,Lost,2026-01-14
+L-10489,2025-12-25,Webinar,Asia Pacific,Financial services,Director,200,Yes,1,0,66,Won,2026-01-19
+L-10490,2025-12-25,Webinar,North America,Retail,Manager,302,No,2,3,47,Lost,2026-01-06
+L-10491,2025-12-25,Event,North America,Financial services,Individual,293,No,8,4,40,Lost,2026-02-17
+L-10492,2025-12-25,Website form,North America,Retail,Manager,88,Yes,3,0,51,Won,2026-01-28
+L-10493,2025-12-26,Website form,North America,Software,Individual,20,No,6,4,22,Lost,2026-01-12
+L-10494,2025-12-26,Paid search,Europe,Software,Individual,20,No,4,0,38,Lost,2026-01-19
+L-10495,2025-12-26,Event,Europe,Software,Individual,59,No,1,0,31,Lost,2026-02-08
+L-10496,2025-12-26,Event,Asia Pacific,Financial services,Individual,190,No,3,3,39,Lost,2026-01-18
+L-10497,2025-12-27,Paid search,North America,Financial services,Individual,7,No,1,3,19,Lost,2026-01-16
+L-10498,2025-12-27,Webinar,Asia Pacific,Software,Individual,78,No,3,4,20,Lost,2026-02-20
+L-10499,2025-12-27,Event,Europe,Manufacturing,Director,649,No,4,0,78,Lost,2026-01-27
+L-10500,2025-12-27,Website form,North America,Software,Individual,2096,Yes,6,8,69,Won,2026-02-07
+L-10501,2025-12-28,Website form,North America,Manufacturing,Manager,130,No,1,2,44,Lost,2026-02-07
+L-10502,2025-12-28,Website form,Europe,Software,Individual,438,Yes,8,2,61,Lost,2026-02-09
+L-10503,2025-12-28,Paid search,Europe,Manufacturing,Vice president,87,No,5,4,50,Lost,2026-01-14
+L-10504,2025-12-28,Website form,Europe,Manufacturing,Manager,159,Yes,22,22,68,Lost,2026-03-14
+L-10505,2025-12-29,Webinar,North America,Software,Individual,239,No,8,0,30,Lost,2026-01-23
+L-10506,2025-12-29,Paid search,North America,Software,Director,100,No,2,0,45,Lost,2026-01-31
+L-10507,2025-12-29,Website form,Europe,Retail,Individual,1025,No,6,6,76,Lost,2026-02-02
+L-10508,2025-12-29,Website form,North America,Retail,Manager,332,Yes,7,9,96,Won,2026-02-03
+L-10509,2025-12-29,Website form,Europe,Retail,Director,43,Yes,1,4,49,Lost,2026-02-01
+L-10510,2025-12-30,Referral,Europe,Software,Manager,94,No,2,2,51,Won,2026-02-22
+L-10511,2025-12-30,Website form,Europe,Financial services,Individual,16,No,5,4,27,Lost,2026-03-15
+L-10512,2025-12-30,Webinar,Europe,Software,Manager,348,Yes,4,0,48,Won,2026-02-23
+L-10513,2025-12-30,Website form,North America,Manufacturing,Individual,87,Yes,2,2,54,Lost,2026-02-15
+L-10514,2025-12-31,Referral,Europe,Software,Individual,286,No,1,1,47,Lost,2026-04-18
+L-10515,2025-12-31,Referral,Europe,Software,Individual,357,No,3,8,46,Lost,2026-01-26
+L-10516,2025-12-31,Website form,Europe,Financial services,Manager,50,Yes,2,5,69,Lost,2026-01-15
+L-10517,2025-12-31,Paid search,North America,Financial services,Vice president,32,No,1,0,45,Lost,2026-01-24
+L-10518,2026-01-01,Webinar,Europe,Financial services,Director,75,No,6,5,47,Won,2026-03-01
+L-10519,2026-01-01,Event,Asia Pacific,Healthcare,Manager,47,No,1,15,42,Lost,2026-01-25
+L-10520,2026-01-01,Website form,Europe,Software,Manager,13,No,5,1,36,Lost,2026-02-08
+L-10521,2026-01-01,Website form,North America,Manufacturing,Director,25,No,3,7,47,Lost,2026-02-28
+L-10522,2026-01-02,Webinar,Europe,Software,Manager,706,No,3,2,29,Lost,2026-02-09
+L-10523,2026-01-02,Website form,North America,Retail,Individual,17,No,9,0,21,Lost,2026-01-25
+L-10524,2026-01-02,Event,Europe,Healthcare,Vice president,9,No,2,2,63,Lost,2026-01-11
+L-10525,2026-01-02,Event,Asia Pacific,Financial services,Director,63,No,3,0,32,Lost,2026-01-17
+L-10526,2026-01-02,Website form,Asia Pacific,Software,Director,88,Yes,5,4,61,Lost,2026-02-15
+L-10527,2026-01-03,Event,North America,Manufacturing,Manager,82,No,2,1,44,Lost,2026-03-10
+L-10528,2026-01-03,Event,North America,Software,Manager,92,No,4,4,36,Lost,2026-02-07
+L-10529,2026-01-03,Webinar,North America,Retail,Manager,64,Yes,6,4,54,Lost,2026-02-05
+L-10530,2026-01-03,Webinar,Europe,Retail,Individual,26,No,2,2,24,Lost,2026-01-27
+L-10531,2026-01-04,Webinar,North America,Manufacturing,Manager,263,No,4,1,55,Lost,2026-01-24
+L-10532,2026-01-04,Paid search,Europe,Software,Director,32,No,4,5,33,Lost,2026-02-26
+L-10533,2026-01-04,Website form,Asia Pacific,Retail,Individual,14,Yes,1,3,43,Won,2026-02-04
+L-10534,2026-01-04,Website form,North America,Retail,Individual,171,No,12,4,45,Lost,2026-02-11
+L-10535,2026-01-05,Website form,Asia Pacific,Financial services,Director,28,Yes,1,3,62,Lost,2026-02-13
+L-10536,2026-01-05,Event,Europe,Manufacturing,Individual,157,No,3,0,31,Lost,2026-02-03
+L-10537,2026-01-05,Event,North America,Healthcare,Vice president,312,No,1,0,69,Lost,2026-02-28
+L-10538,2026-01-05,Paid search,North America,Financial services,Director,96,Yes,6,1,88,Lost,2026-01-30
+L-10539,2026-01-06,Webinar,Asia Pacific,Financial services,Vice president,33,No,2,1,52,Lost,2026-01-29
+L-10540,2026-01-06,Event,Europe,Software,Individual,350,No,3,2,53,Lost,2026-02-17
+L-10541,2026-01-06,Website form,North America,Financial services,Individual,57,Yes,6,16,53,Lost,2026-02-20
+L-10542,2026-01-06,Website form,North America,Software,Manager,17,No,6,1,39,Won,2026-01-20
+L-10543,2026-01-06,Website form,Europe,Retail,Manager,17,No,1,0,25,Lost,2026-01-25
+L-10544,2026-01-07,Paid search,Europe,Software,Vice president,77,Yes,4,8,68,Won,2026-01-20
+L-10545,2026-01-07,Webinar,Asia Pacific,Healthcare,Individual,45,No,3,8,0,Lost,2026-01-17
+L-10546,2026-01-07,Website form,Asia Pacific,Retail,Director,143,No,3,1,45,Lost,2026-01-24
+L-10547,2026-01-07,Paid search,Europe,Manufacturing,Director,10,No,2,18,22,Lost,2026-01-30
+L-10548,2026-01-08,Event,Europe,Manufacturing,Vice president,50,No,4,0,57,Lost,2026-03-04
+L-10549,2026-01-08,Paid search,North America,Manufacturing,Individual,11,No,2,2,28,Lost,2026-01-27
+L-10550,2026-01-08,Event,North America,Software,Manager,890,No,3,14,57,Lost,2026-01-21
+L-10551,2026-01-08,Webinar,Europe,Manufacturing,Individual,90,No,4,0,34,Lost,2026-01-30
+L-10552,2026-01-09,Website form,North America,Retail,Individual,883,No,4,7,63,Lost,2026-02-20
+L-10553,2026-01-09,Website form,North America,Healthcare,Director,28,No,5,4,33,Lost,2026-02-17
+L-10554,2026-01-09,Referral,Asia Pacific,Software,Director,174,No,5,0,64,Won,2026-02-08
+L-10555,2026-01-09,Paid search,Europe,Financial services,Director,58,No,6,2,37,Lost,2026-01-31
+L-10556,2026-01-10,Webinar,Asia Pacific,Financial services,Manager,684,No,15,0,35,Won,2026-01-23
+L-10557,2026-01-10,Paid search,Europe,Financial services,Manager,42,No,5,1,28,Lost,2026-01-25
+L-10558,2026-01-10,Paid search,North America,Manufacturing,Individual,49,No,5,5,9,Lost,2026-04-08
+L-10559,2026-01-10,Website form,North America,Healthcare,Vice president,37,No,8,9,23,Lost,2026-02-01
+L-10560,2026-01-10,Webinar,North America,Manufacturing,Individual,14,No,2,1,0,Lost,2026-01-21
+L-10561,2026-01-11,Paid search,Europe,Software,Individual,126,No,4,1,50,Lost,2026-01-27
+L-10562,2026-01-11,Website form,North America,Financial services,Vice president,59,Yes,12,3,82,Lost,2026-03-07
+L-10563,2026-01-11,Event,North America,Manufacturing,Manager,550,Yes,2,0,86,Won,2026-02-12
+L-10564,2026-01-11,Referral,North America,Manufacturing,Individual,80,Yes,7,5,52,Lost,2026-04-30
+L-10565,2026-01-12,Website form,North America,Financial services,Manager,85,No,2,4,52,Lost,2026-02-15
+L-10566,2026-01-12,Paid search,North America,Software,Manager,44,No,10,11,34,Lost,2026-02-07
+L-10567,2026-01-12,Website form,Asia Pacific,Healthcare,Individual,106,No,3,6,40,Lost,2026-02-01
+L-10568,2026-01-12,Event,North America,Software,Manager,25,No,8,6,34,Lost,2026-05-06
+L-10569,2026-01-13,Webinar,North America,Manufacturing,Manager,1893,No,1,5,64,Lost,2026-03-03
+L-10570,2026-01-13,Webinar,North America,Software,Manager,344,No,3,1,37,Lost,2026-02-18
+L-10571,2026-01-13,Paid search,North America,Financial services,Manager,13,Yes,3,0,23,Lost,2026-02-23
+L-10572,2026-01-13,Website form,Europe,Financial services,Director,29,No,3,2,62,Lost,2026-01-26
+L-10573,2026-01-14,Website form,North America,Software,Manager,34,Yes,5,0,56,Lost,2026-02-08
+L-10574,2026-01-14,Website form,North America,Software,Individual,277,No,2,5,46,Lost,2026-03-15
+L-10575,2026-01-14,Website form,Europe,Manufacturing,Director,838,Yes,3,0,66,Won,2026-02-14
+L-10576,2026-01-14,Website form,North America,Healthcare,Director,28,Yes,4,1,49,Lost,2026-02-12
+L-10577,2026-01-15,Webinar,Europe,Software,Manager,60,Yes,10,2,52,Lost,2026-03-31
+L-10578,2026-01-15,Website form,North America,Software,Vice president,116,No,1,5,55,Lost,2026-02-07
+L-10579,2026-01-15,Webinar,Asia Pacific,Software,Manager,70,No,1,7,26,Lost,2026-02-17
+L-10580,2026-01-15,Event,Europe,Software,Manager,23,Yes,2,3,64,Lost,2026-02-12
+L-10581,2026-01-15,Website form,North America,Manufacturing,Manager,20,No,4,13,48,Lost,2026-02-14
+L-10582,2026-01-16,Paid search,North America,Software,Individual,93,No,1,0,50,Lost,2026-02-20
+L-10583,2026-01-16,Website form,Asia Pacific,Manufacturing,Manager,36,No,4,16,20,Lost,2026-03-07
+L-10584,2026-01-16,Website form,Europe,Software,Individual,61,No,6,1,15,Lost,2026-02-23
+L-10585,2026-01-16,Paid search,North America,Software,Manager,246,No,4,2,41,Lost,2026-03-15
+L-10586,2026-01-17,Website form,Asia Pacific,Manufacturing,Vice president,204,No,3,0,69,Won,2026-02-24
+L-10587,2026-01-17,Event,Europe,Software,Vice president,28,No,10,12,52,Lost,2026-02-07
+L-10588,2026-01-17,Webinar,Europe,Healthcare,Individual,92,No,5,1,35,Lost,2026-02-02
+L-10589,2026-01-17,Paid search,North America,Financial services,Individual,38,No,3,1,25,Lost,2026-02-15
+L-10590,2026-01-18,Website form,North America,Software,Director,115,No,2,0,63,Lost,2026-02-14
+L-10591,2026-01-18,Event,Europe,Retail,Vice president,51,No,6,4,58,Lost,2026-02-17
+L-10592,2026-01-18,Website form,Asia Pacific,Retail,Manager,965,Yes,5,1,69,Won,2026-02-16
+L-10593,2026-01-18,Webinar,North America,Financial services,Individual,11,No,4,9,17,Lost,2026-02-17
+L-10594,2026-01-19,Website form,Asia Pacific,Financial services,Individual,86,No,2,0,26,Lost,2026-03-14
+L-10595,2026-01-19,Event,North America,Retail,Vice president,15,No,2,1,22,Lost,2026-02-14
+L-10596,2026-01-19,Referral,North America,Financial services,Director,26,No,3,1,34,Lost,2026-02-14
+L-10597,2026-01-19,Paid search,North America,Manufacturing,Individual,501,No,1,0,56,Lost,2026-02-02
+L-10598,2026-01-19,Website form,North America,Financial services,Individual,1039,No,3,5,38,Lost,2026-03-30
+L-10599,2026-01-20,Website form,North America,Manufacturing,Individual,66,No,2,1,24,Lost,2026-02-03
+L-10600,2026-01-20,Website form,North America,Retail,Individual,45,Yes,3,1,78,Lost,2026-02-14
+L-10601,2026-01-20,Paid search,North America,Manufacturing,Individual,82,No,2,10,35,Won,2026-02-02
+L-10602,2026-01-20,Event,North America,Healthcare,Director,10,No,1,0,42,Won,2026-02-19
+L-10603,2026-01-21,Webinar,Europe,Software,Individual,2316,No,3,3,40,Lost,2026-03-07
+L-10604,2026-01-21,Webinar,Asia Pacific,Retail,Director,268,Yes,4,2,60,Lost,2026-02-14
+L-10605,2026-01-21,Webinar,North America,Software,Director,21,No,2,2,41,Lost,2026-03-28
+L-10606,2026-01-21,Webinar,North America,Healthcare,Director,44,No,1,1,41,Lost,2026-01-30
+L-10607,2026-01-22,Website form,Europe,Healthcare,Vice president,152,No,9,0,69,Lost,2026-03-04
+L-10608,2026-01-22,Website form,Europe,Manufacturing,Manager,213,No,3,9,59,Lost,2026-03-01
+L-10609,2026-01-22,Webinar,Europe,Software,Manager,98,No,2,0,14,Lost,2026-02-22
+L-10610,2026-01-22,Paid search,Europe,Software,Manager,74,Yes,2,2,77,Lost,2026-04-08
+L-10611,2026-01-23,Website form,Asia Pacific,Manufacturing,Manager,90,No,14,2,49,Lost,2026-05-01
+L-10612,2026-01-23,Webinar,Asia Pacific,Software,Director,41,No,1,5,64,Lost,2026-03-31
+L-10613,2026-01-23,Webinar,Asia Pacific,Financial services,Individual,35,No,1,3,13,Lost,2026-02-12
+L-10614,2026-01-23,Event,Europe,Healthcare,Manager,676,No,4,3,52,Lost,2026-03-13
+L-10615,2026-01-23,Webinar,North America,Software,Manager,870,No,5,1,47,Lost,2026-02-18
+L-10616,2026-01-24,Paid search,Europe,Software,Manager,296,No,1,1,43,Lost,2026-02-22
+L-10617,2026-01-24,Website form,Europe,Retail,Vice president,542,No,7,0,87,Lost,2026-03-07
+L-10618,2026-01-24,Event,North America,Software,Manager,205,No,4,0,68,Won,2026-03-12
+L-10619,2026-01-24,Webinar,Europe,Software,Manager,107,No,1,0,30,Lost,2026-02-21
+L-10620,2026-01-25,Website form,Asia Pacific,Software,Director,135,No,4,1,60,Lost,2026-03-27
+L-10621,2026-01-25,Website form,Asia Pacific,Healthcare,Manager,140,Yes,3,0,63,Lost,2026-03-21
+L-10622,2026-01-25,Event,Asia Pacific,Healthcare,Manager,16,No,3,0,15,Lost,2026-02-23
+L-10623,2026-01-25,Webinar,North America,Software,Manager,2660,No,1,1,59,Lost,2026-02-19
+L-10624,2026-01-26,Website form,Europe,Financial services,Manager,928,No,1,3,69,Lost,2026-02-08
+L-10625,2026-01-26,Webinar,Asia Pacific,Software,Individual,7864,No,7,0,30,Lost,2026-03-09
+L-10626,2026-01-26,Website form,Europe,Manufacturing,Director,51,Yes,6,8,77,Won,2026-03-30
+L-10627,2026-01-26,Website form,Europe,Financial services,Vice president,161,Yes,4,3,78,Lost,2026-02-26
+L-10628,2026-01-27,Event,Asia Pacific,Manufacturing,Individual,39,No,5,1,26,Lost,2026-02-03
+L-10629,2026-01-27,Webinar,Europe,Healthcare,Manager,102,No,6,1,14,Lost,2026-02-26
+L-10630,2026-01-27,Webinar,Europe,Financial services,Director,3105,No,2,1,71,Lost,2026-03-03
+L-10631,2026-01-27,Event,Europe,Software,Vice president,18,No,2,4,61,Lost,2026-02-08
+L-10632,2026-01-27,Event,Europe,Manufacturing,Director,1946,No,1,3,78,Lost,2026-03-06
+L-10633,2026-01-28,Webinar,North America,Financial services,Director,198,Yes,4,9,80,Lost,2026-02-20
+L-10634,2026-01-28,Event,North America,Software,Director,2293,No,2,4,66,Lost,2026-02-26
+L-10635,2026-01-28,Website form,Europe,Software,Individual,397,No,14,11,55,Lost,2026-02-11
+L-10636,2026-01-28,Website form,Europe,Retail,Individual,86,Yes,1,3,42,Lost,2026-03-12
+L-10637,2026-01-29,Website form,Europe,Software,Vice president,171,No,1,9,58,Lost,2026-03-15
+L-10638,2026-01-29,Referral,Asia Pacific,Retail,Manager,148,Yes,11,6,66,Won,2026-03-11
+L-10639,2026-01-29,Webinar,North America,Software,Individual,1706,No,2,6,47,Lost,2026-02-07
+L-10640,2026-01-29,Referral,Europe,Manufacturing,Individual,12,No,4,5,27,Lost,2026-03-20
+L-10641,2026-01-30,Website form,Europe,Software,Individual,247,No,1,1,47,Lost,2026-02-27
+L-10642,2026-01-30,Webinar,North America,Healthcare,Individual,957,No,2,0,39,Lost,2026-02-07
+L-10643,2026-01-30,Paid search,Asia Pacific,Healthcare,Vice president,123,No,2,10,62,Lost,2026-03-02
+L-10644,2026-01-30,Webinar,North America,Software,Manager,52,Yes,4,5,32,Lost,2026-03-09
+L-10645,2026-01-31,Website form,North America,Healthcare,Manager,4,No,5,5,29,Lost,2026-03-19
+L-10646,2026-01-31,Webinar,Europe,Healthcare,Individual,225,No,4,5,40,Lost,2026-03-11
+L-10647,2026-01-31,Website form,North America,Financial services,Vice president,5,Yes,2,0,46,Won,2026-02-14
+L-10648,2026-01-31,Website form,Europe,Manufacturing,Manager,57,Yes,2,4,67,Lost,2026-02-21
+L-10649,2026-02-01,Paid search,North America,Software,Individual,6,No,1,0,14,Lost,2026-03-09
+L-10650,2026-02-01,Paid search,Europe,Financial services,Manager,32,No,1,0,39,Lost,2026-02-20
+L-10651,2026-02-01,Website form,Asia Pacific,Financial services,Vice president,703,No,10,3,56,Lost,2026-02-26
+L-10652,2026-02-01,Website form,North America,Healthcare,Director,208,No,7,3,35,Lost,2026-02-27
+L-10653,2026-02-01,Website form,North America,Manufacturing,Director,78,Yes,4,15,88,Won,2026-03-25
+L-10654,2026-02-02,Website form,North America,Healthcare,Director,465,No,2,8,59,Lost,2026-05-30
+L-10655,2026-02-02,Event,North America,Manufacturing,Director,55,No,4,0,59,Lost,2026-03-05
+L-10656,2026-02-02,Website form,Europe,Manufacturing,Individual,148,No,8,2,51,Lost,2026-03-12
+L-10657,2026-02-02,Event,Asia Pacific,Software,Vice president,329,No,2,0,50,Lost,2026-03-07
+L-10658,2026-02-03,Paid search,North America,Software,Individual,234,No,2,5,26,Lost,2026-04-20
+L-10659,2026-02-03,Website form,North America,Software,Manager,269,No,5,2,24,Lost,2026-03-09
+L-10660,2026-02-03,Website form,Europe,Manufacturing,Vice president,36,No,2,0,38,Lost,2026-03-07
+L-10661,2026-02-03,Referral,North America,Manufacturing,Individual,61,Yes,2,5,79,Lost,2026-04-02
+L-10662,2026-02-04,Website form,Asia Pacific,Manufacturing,Manager,51,No,2,0,49,Lost,2026-04-07
+L-10663,2026-02-04,Website form,North America,Manufacturing,Vice president,94,No,1,1,61,Lost,2026-02-25
+L-10664,2026-02-04,Website form,North America,Healthcare,Manager,57,No,1,11,39,Lost,2026-03-13
+L-10665,2026-02-04,Event,Europe,Financial services,Manager,98,No,7,8,49,Lost,2026-03-23
+L-10666,2026-02-05,Website form,Asia Pacific,Software,Director,54,No,10,3,57,Lost,2026-02-28
+L-10667,2026-02-05,Event,North America,Software,Individual,7,No,2,1,28,Lost,2026-03-26
+L-10668,2026-02-05,Paid search,North America,Manufacturing,Individual,96,Yes,4,1,49,Won,2026-04-04
+L-10669,2026-02-05,Webinar,North America,Software,Individual,225,No,6,7,41,Lost,2026-02-20
+L-10670,2026-02-05,Website form,North America,Retail,Individual,76,Yes,3,3,59,Lost,2026-02-20
+L-10671,2026-02-06,Paid search,North America,Healthcare,Vice president,375,No,20,0,65,Lost,2026-04-08
+L-10672,2026-02-06,Event,North America,Manufacturing,Manager,99,No,5,7,67,Lost,2026-03-25
+L-10673,2026-02-06,Webinar,Europe,Manufacturing,Director,13,No,2,3,51,Lost,2026-03-28
+L-10674,2026-02-06,Website form,North America,Healthcare,Individual,349,Yes,12,3,71,Lost,2026-04-05
+L-10675,2026-02-07,Paid search,North America,Financial services,Director,29,No,9,3,55,Lost,2026-03-14
+L-10676,2026-02-07,Website form,Europe,Healthcare,Individual,106,No,1,4,28,Lost,2026-04-17
+L-10677,2026-02-07,Webinar,Asia Pacific,Retail,Manager,125,No,2,0,12,Lost,2026-05-03
+L-10678,2026-02-07,Webinar,Europe,Financial services,Individual,43,No,1,11,17,Lost,2026-03-11
+L-10679,2026-02-08,Webinar,Europe,Software,Director,561,Yes,5,5,72,Won,2026-02-28
+L-10680,2026-02-08,Referral,North America,Manufacturing,Manager,530,No,5,3,85,Won,2026-02-20
+L-10681,2026-02-08,Referral,North America,Healthcare,Individual,15,No,1,1,45,Lost,2026-03-22
+L-10682,2026-02-08,Webinar,Asia Pacific,Healthcare,Director,85,No,5,0,31,Lost,2026-03-31
+L-10683,2026-02-09,Referral,North America,Manufacturing,Manager,267,No,2,0,55,Lost,2026-03-06
+L-10684,2026-02-09,Referral,North America,Healthcare,Manager,133,No,2,4,56,Won,2026-03-18
+L-10685,2026-02-09,Webinar,North America,Software,Director,282,Yes,3,2,76,Lost,2026-03-12
+L-10686,2026-02-09,Website form,North America,Software,Manager,79,Yes,6,6,64,Lost,2026-02-22
+L-10687,2026-02-09,Webinar,Europe,Financial services,Manager,61,No,2,2,28,Lost,2026-03-19
+L-10688,2026-02-10,Paid search,North America,Financial services,Manager,254,No,1,0,66,Won,2026-03-05
+L-10689,2026-02-10,Webinar,North America,Software,Director,84,No,4,0,42,Lost,2026-03-22
+L-10690,2026-02-10,Webinar,Europe,Manufacturing,Individual,85,Yes,9,0,32,Lost,2026-03-06
+L-10691,2026-02-10,Event,North America,Retail,Individual,43,No,3,5,21,Lost,2026-04-08
+L-10692,2026-02-11,Website form,North America,Software,Manager,142,No,2,2,61,Lost,2026-04-01
+L-10693,2026-02-11,Website form,Europe,Financial services,Manager,451,Yes,6,0,69,Won,2026-03-26
+L-10694,2026-02-11,Website form,North America,Software,Individual,569,Yes,1,2,72,Won,2026-04-29
+L-10695,2026-02-11,Paid search,North America,Software,Manager,746,Yes,2,1,88,Lost,2026-03-31
+L-10696,2026-02-12,Paid search,Europe,Manufacturing,Individual,55,No,2,6,45,Lost,2026-02-21
+L-10697,2026-02-12,Referral,North America,Financial services,Manager,123,No,2,9,41,Lost,2026-02-20
+L-10698,2026-02-12,Webinar,North America,Manufacturing,Individual,86,No,3,1,15,Lost,2026-03-28
+L-10699,2026-02-12,Website form,Europe,Manufacturing,Manager,142,No,4,3,49,Lost,2026-04-13
+L-10700,2026-02-13,Webinar,North America,Financial services,Manager,100,No,4,3,41,Lost,2026-02-27
+L-10701,2026-02-13,Website form,Europe,Financial services,Manager,43,Yes,9,12,67,Won,2026-03-24
+L-10702,2026-02-13,Website form,Europe,Financial services,Director,403,Yes,2,0,78,Lost,2026-03-23
+L-10703,2026-02-13,Website form,Europe,Manufacturing,Manager,144,Yes,1,1,49,Won,2026-04-24
+L-10704,2026-02-13,Event,North America,Healthcare,Individual,45,No,2,0,35,Lost,2026-04-18
+L-10705,2026-02-14,Paid search,Europe,Software,Vice president,602,No,4,1,69,Lost,2026-04-09
+L-10706,2026-02-14,Website form,Europe,Manufacturing,Director,34,Yes,4,3,49,Won,2026-06-12
+L-10707,2026-02-14,Website form,North America,Software,Individual,24,No,1,1,35,Lost,2026-05-22
+L-10708,2026-02-14,Website form,North America,Software,Individual,37,No,3,1,31,Lost,2026-03-03
+L-10709,2026-02-15,Webinar,Asia Pacific,Manufacturing,Individual,8,No,7,1,13,Lost,2026-03-02
+L-10710,2026-02-15,Webinar,Europe,Software,Manager,9,No,3,3,7,Lost,2026-03-26
+L-10711,2026-02-15,Referral,North America,Software,Manager,271,Yes,1,0,61,Lost,2026-03-29
+L-10712,2026-02-15,Webinar,Europe,Manufacturing,Director,128,Yes,7,1,63,Lost,2026-03-21
+L-10713,2026-02-16,Webinar,Europe,Manufacturing,Manager,117,No,1,2,35,Lost,2026-03-22
+L-10714,2026-02-16,Referral,Europe,Financial services,Director,688,No,8,3,57,Won,2026-03-17
+L-10715,2026-02-16,Website form,North America,Manufacturing,Director,418,Yes,6,1,100,Lost,2026-04-01
+L-10716,2026-02-16,Referral,North America,Manufacturing,Manager,8,Yes,6,0,66,Lost,2026-04-18
+L-10717,2026-02-17,Event,North America,Healthcare,Individual,15,Yes,4,0,42,Lost,2026-03-17
+L-10718,2026-02-17,Website form,North America,Financial services,Individual,114,No,7,3,44,Lost,2026-03-12
+L-10719,2026-02-17,Website form,North America,Financial services,Vice president,137,Yes,4,4,100,Lost,2026-03-07
+L-10720,2026-02-17,Webinar,North America,Financial services,Manager,88,No,5,14,28,Lost,2026-03-22
+L-10721,2026-02-18,Webinar,North America,Healthcare,Individual,2728,No,4,2,32,Lost,2026-07-20
+L-10722,2026-02-18,Paid search,Europe,Retail,Individual,763,No,2,0,41,Lost,2026-03-20
+L-10723,2026-02-18,Paid search,North America,Manufacturing,Director,28,No,6,4,36,Lost,2026-03-14
+L-10724,2026-02-18,Paid search,Europe,Healthcare,Vice president,72,No,9,0,68,Won,2026-03-16
+L-10725,2026-02-18,Webinar,North America,Software,Manager,199,Yes,1,1,72,Lost,2026-03-12
+L-10726,2026-02-19,Event,Europe,Financial services,Director,269,Yes,7,4,73,Lost,2026-03-15
+L-10727,2026-02-19,Website form,Asia Pacific,Financial services,Individual,586,No,2,21,53,Lost,2026-03-30
+L-10728,2026-02-19,Paid search,North America,Software,Individual,66,No,3,1,27,Lost,2026-03-26
+L-10729,2026-02-19,Paid search,North America,Healthcare,Vice president,293,No,5,7,48,Won,2026-05-19
+L-10730,2026-02-20,Webinar,Asia Pacific,Financial services,Manager,2148,No,15,1,49,Lost,2026-03-31
+L-10731,2026-02-20,Paid search,North America,Manufacturing,Individual,37,No,5,2,16,Lost,2026-04-21
+L-10732,2026-02-20,Webinar,North America,Retail,Manager,11,No,2,3,18,Lost,2026-04-05
+L-10733,2026-02-20,Website form,Europe,Financial services,Manager,14,No,2,1,46,Lost,2026-03-19
+L-10734,2026-02-21,Webinar,Europe,Retail,Manager,149,No,6,1,40,Lost,2026-04-16
+L-10735,2026-02-21,Website form,Europe,Software,Director,9,No,1,3,50,Lost,2026-04-14
+L-10736,2026-02-21,Webinar,North America,Financial services,Manager,99,No,10,5,45,Lost,2026-03-25
+L-10737,2026-02-21,Website form,North America,Software,Individual,169,No,24,0,35,Won,2026-04-18
+L-10738,2026-02-22,Paid search,Europe,Financial services,Director,554,No,2,6,78,Won,2026-03-17
+L-10739,2026-02-22,Referral,North America,Financial services,Individual,237,No,12,1,57,Lost,2026-04-10
+L-10740,2026-02-22,Webinar,North America,Healthcare,Manager,142,No,1,2,45,Lost,2026-03-28
+L-10741,2026-02-22,Website form,North America,Healthcare,Manager,645,Yes,2,3,93,Lost,2026-03-05
+L-10742,2026-02-22,Webinar,North America,Software,Individual,62,No,3,0,19,Lost,2026-04-15
+L-10743,2026-02-23,Website form,Asia Pacific,Manufacturing,Individual,344,Yes,1,0,75,Lost,2026-03-11
+L-10744,2026-02-23,Webinar,North America,Financial services,Manager,46,No,9,0,29,Lost,2026-03-10
+L-10745,2026-02-23,Webinar,Europe,Healthcare,Individual,612,No,1,0,32,Lost,2026-04-10
+L-10746,2026-02-23,Website form,North America,Manufacturing,Director,40,Yes,7,0,54,Won,2026-04-02
+L-10747,2026-02-24,Webinar,Europe,Retail,Director,60,No,5,6,30,Lost,2026-04-11
+L-10748,2026-02-24,Website form,North America,Financial services,Individual,16,Yes,1,3,41,Lost,2026-03-14
+L-10749,2026-02-24,Referral,North America,Manufacturing,Individual,36,No,1,0,53,Lost,2026-04-23
+L-10750,2026-02-24,Paid search,Europe,Financial services,Individual,15,No,5,0,4,Lost,2026-03-26
+L-10751,2026-02-25,Website form,North America,Financial services,Manager,177,Yes,4,0,87,Won,2026-03-17
+L-10752,2026-02-25,Referral,North America,Manufacturing,Vice president,41,No,3,1,79,Lost,2026-03-31
+L-10753,2026-02-25,Paid search,North America,Manufacturing,Director,184,No,3,3,65,Lost,2026-03-24
+L-10754,2026-02-25,Website form,North America,Software,Director,10,No,10,7,23,Lost,2026-03-10
+L-10755,2026-02-26,Paid search,North America,Healthcare,Manager,1946,No,2,4,67,Lost,2026-04-13
+L-10756,2026-02-26,Paid search,Asia Pacific,Financial services,Individual,28,No,5,0,19,Lost,2026-05-08
+L-10757,2026-02-26,Website form,Europe,Retail,Vice president,103,Yes,9,1,70,Lost,2026-04-18
+L-10758,2026-02-26,Website form,Europe,Manufacturing,Manager,508,Yes,8,19,84,Won,2026-04-22
+L-10759,2026-02-26,Event,North America,Healthcare,Manager,82,No,1,3,32,Won,2026-04-19
+L-10760,2026-02-27,Website form,Asia Pacific,Manufacturing,Individual,469,No,7,0,56,Lost,2026-05-01
+L-10761,2026-02-27,Referral,Europe,Manufacturing,Individual,7,No,2,2,40,Lost,2026-05-15
+L-10762,2026-02-27,Website form,North America,Financial services,Individual,7172,Yes,1,17,64,Won,2026-03-28
+L-10763,2026-02-27,Paid search,Europe,Financial services,Manager,136,No,6,3,32,Lost,2026-03-28
+L-10764,2026-02-28,Paid search,Europe,Retail,Manager,75,Yes,2,4,42,Lost,2026-03-24
+L-10765,2026-02-28,Webinar,Europe,Manufacturing,Vice president,880,No,4,1,65,Lost,2026-04-09
+L-10766,2026-02-28,Website form,Europe,Software,Individual,1141,No,1,0,46,Lost,2026-03-20
+L-10767,2026-02-28,Event,North America,Software,Individual,2381,No,3,0,24,Lost,2026-03-19
+L-10768,2026-03-01,Referral,Asia Pacific,Retail,Manager,114,No,4,1,45,Lost,2026-03-23
+L-10769,2026-03-01,Paid search,Europe,Manufacturing,Manager,244,No,7,3,31,Lost,2026-03-25
+L-10770,2026-03-01,Referral,North America,Healthcare,Individual,66,No,1,3,53,Lost,2026-03-15
+L-10771,2026-03-01,Webinar,Asia Pacific,Retail,Manager,683,No,4,10,47,Lost,2026-04-18
+L-10772,2026-03-02,Website form,Asia Pacific,Software,Director,64,No,1,7,53,Lost,2026-04-04
+L-10773,2026-03-02,Event,Asia Pacific,Retail,Director,208,No,1,1,58,Won,2026-03-28
+L-10774,2026-03-02,Website form,Asia Pacific,Healthcare,Manager,54,Yes,8,7,59,Lost,2026-04-14
+L-10775,2026-03-02,Webinar,North America,Healthcare,Manager,1222,No,1,1,51,Lost,2026-03-21
+L-10776,2026-03-02,Event,Asia Pacific,Manufacturing,Director,45,No,6,1,38,Lost,2026-03-09
+L-10777,2026-03-03,Event,North America,Healthcare,Manager,180,No,5,3,49,Lost,2026-04-28
+L-10778,2026-03-03,Event,Europe,Software,Manager,523,No,3,0,46,Lost,2026-03-28
+L-10779,2026-03-03,Webinar,Europe,Software,Individual,98,No,1,4,6,Lost,2026-04-14
+L-10780,2026-03-03,Website form,Europe,Software,Individual,91,Yes,19,2,59,Lost,2026-03-16
+L-10781,2026-03-04,Paid search,Europe,Healthcare,Individual,121,No,4,5,30,Lost,2026-03-20
+L-10782,2026-03-04,Website form,North America,Software,Director,119,Yes,4,7,75,Lost,2026-03-26
+L-10783,2026-03-04,Website form,North America,Software,Individual,155,No,1,0,32,Lost,2026-03-31
+L-10784,2026-03-04,Paid search,Europe,Manufacturing,Director,45,No,6,16,58,Lost,2026-04-23
+L-10785,2026-03-05,Paid search,North America,Software,Manager,505,Yes,3,4,79,Lost,2026-06-26
+L-10786,2026-03-05,Website form,Europe,Financial services,Individual,319,No,4,0,32,Lost,2026-03-30
+L-10787,2026-03-05,Event,Europe,Software,Director,106,No,2,1,42,Lost,2026-04-02
+L-10788,2026-03-05,Referral,North America,Financial services,Manager,342,Yes,3,1,100,Won,2026-05-03
+L-10789,2026-03-06,Website form,Europe,Healthcare,Individual,755,No,2,4,46,Lost,2026-04-05
+L-10790,2026-03-06,Webinar,North America,Manufacturing,Vice president,274,Yes,7,1,74,Won,2026-04-16
+L-10791,2026-03-06,Event,North America,Retail,Vice president,105,No,8,1,43,Lost,2026-04-09
+L-10792,2026-03-06,Website form,Asia Pacific,Healthcare,Individual,265,No,2,0,57,Lost,2026-03-25
+L-10793,2026-03-07,Website form,Asia Pacific,Software,Manager,69,Yes,2,3,65,Lost,2026-03-24
+L-10794,2026-03-07,Event,North America,Financial services,Director,1536,No,4,9,79,Lost,2026-05-08
+L-10795,2026-03-07,Webinar,North America,Retail,Manager,332,Yes,5,4,70,Lost,2026-05-07
+L-10796,2026-03-07,Website form,Europe,Software,Vice president,686,No,2,3,76,Lost,2026-04-04
+L-10797,2026-03-07,Paid search,North America,Manufacturing,Individual,345,No,2,2,58,Lost,2026-04-09
+L-10798,2026-03-08,Event,Asia Pacific,Software,Individual,2377,No,6,0,56,Lost,2026-04-02
+L-10799,2026-03-08,Website form,North America,Financial services,Director,267,No,2,4,55,Won,2026-04-28
+L-10800,2026-03-08,Website form,Europe,Software,Director,40,Yes,2,11,38,Won,2026-04-19
+L-10801,2026-03-08,Paid search,Asia Pacific,Software,Manager,20,No,3,0,31,Lost,2026-03-19
+L-10802,2026-03-09,Event,North America,Healthcare,Director,187,Yes,8,8,81,Lost,2026-05-01
+L-10803,2026-03-09,Webinar,North America,Manufacturing,Individual,95,No,8,8,16,Lost,2026-03-29
+L-10804,2026-03-09,Webinar,North America,Software,Director,44,No,6,1,46,Lost,2026-05-08
+L-10805,2026-03-09,Webinar,Asia Pacific,Manufacturing,Director,70,No,5,13,35,Lost,2026-03-22
+L-10806,2026-03-10,Event,North America,Software,Manager,188,No,1,6,39,Lost,2026-04-13
+L-10807,2026-03-10,Webinar,North America,Retail,Individual,25,No,13,16,23,Lost,2026-03-26
+L-10808,2026-03-10,Referral,North America,Healthcare,Individual,220,No,2,16,53,Lost,2026-04-23
+L-10809,2026-03-10,Event,North America,Software,Individual,24,Yes,9,3,49,Lost,2026-04-27
+L-10810,2026-03-11,Webinar,Asia Pacific,Financial services,Individual,8,No,2,10,34,Lost,2026-08-05
+L-10811,2026-03-11,Paid search,Asia Pacific,Financial services,Manager,114,No,3,6,55,Lost,2026-05-19
+L-10812,2026-03-11,Paid search,Europe,Financial services,Individual,18,No,1,6,16,Lost,2026-04-20
+L-10813,2026-03-11,Website form,Asia Pacific,Financial services,Individual,246,Yes,4,3,54,Lost,2026-03-24
+L-10814,2026-03-11,Website form,North America,Manufacturing,Individual,40,No,2,1,45,Lost,2026-04-03
+L-10815,2026-03-12,Website form,North America,Financial services,Individual,96,No,11,3,25,Lost,2026-04-15
+L-10816,2026-03-12,Website form,Europe,Retail,Manager,125,No,6,4,48,Lost,2026-04-03
+L-10817,2026-03-12,Paid search,North America,Financial services,Manager,657,No,4,1,50,Lost,2026-05-02
+L-10818,2026-03-12,Paid search,Asia Pacific,Manufacturing,Individual,30,Yes,6,0,35,Won,2026-04-22
+L-10819,2026-03-13,Referral,Asia Pacific,Manufacturing,Manager,6,No,5,0,56,Lost,2026-03-30
+L-10820,2026-03-13,Webinar,North America,Software,Individual,208,No,2,1,33,Lost,2026-04-15
+L-10821,2026-03-13,Paid search,Europe,Manufacturing,Manager,80,No,1,0,48,Lost,2026-04-17
+L-10822,2026-03-13,Webinar,Europe,Software,Manager,74,No,3,2,52,Lost,2026-04-06
+L-10823,2026-03-14,Event,Europe,Software,Director,1205,No,6,5,72,Lost,2026-04-21
+L-10824,2026-03-14,Website form,Europe,Financial services,Manager,1717,No,1,5,64,Lost,2026-04-13
+L-10825,2026-03-14,Referral,North America,Financial services,Individual,188,No,11,12,63,Won,2026-06-10
+L-10826,2026-03-14,Website form,North America,Software,Vice president,136,Yes,1,5,89,Won,2026-06-11
+L-10827,2026-03-15,Paid search,Europe,Manufacturing,Manager,30,No,2,6,34,Lost,2026-04-12
+L-10828,2026-03-15,Website form,North America,Financial services,Manager,346,Yes,4,8,78,Lost,2026-05-04
+L-10829,2026-03-15,Event,Europe,Manufacturing,Director,252,No,8,3,43,Won,2026-05-03
+L-10830,2026-03-15,Website form,North America,Financial services,Individual,36,No,5,5,35,Lost,2026-03-30
+L-10831,2026-03-15,Webinar,North America,Manufacturing,Manager,287,No,2,6,59,Lost,2026-05-10
+L-10832,2026-03-16,Website form,North America,Manufacturing,Manager,260,No,3,2,57,Lost,2026-04-13
+L-10833,2026-03-16,Paid search,Europe,Financial services,Individual,12,No,2,0,29,Lost,2026-04-21
+L-10834,2026-03-16,Website form,Europe,Manufacturing,Manager,74,No,4,7,45,Lost,2026-04-20
+L-10835,2026-03-16,Webinar,Asia Pacific,Manufacturing,Individual,8,No,2,0,29,Lost,2026-05-06
+L-10836,2026-03-17,Paid search,North America,Software,Individual,682,No,5,1,56,Lost,2026-04-17
+L-10837,2026-03-17,Event,Asia Pacific,Manufacturing,Individual,283,No,6,0,54,Lost,2026-05-07
+L-10838,2026-03-17,Referral,Asia Pacific,Healthcare,Vice president,19,No,6,4,46,Lost,2026-05-03
+L-10839,2026-03-17,Website form,North America,Healthcare,Individual,66,No,6,3,55,Lost,2026-04-16
+L-10840,2026-03-18,Webinar,North America,Software,Manager,360,No,7,4,64,Lost,2026-05-21
+L-10841,2026-03-18,Website form,North America,Manufacturing,Manager,308,No,4,1,67,Won,2026-03-29
+L-10842,2026-03-18,Website form,North America,Retail,Individual,24,No,1,10,5,Lost,2026-07-05
+L-10843,2026-03-18,Website form,North America,Retail,Manager,41,No,5,6,21,Lost,2026-04-29
+L-10844,2026-03-19,Referral,Europe,Software,Director,21,No,1,1,42,Lost,2026-05-05
+L-10845,2026-03-19,Event,Europe,Manufacturing,Individual,43,No,2,0,38,Lost,2026-05-31
+L-10846,2026-03-19,Paid search,Europe,Manufacturing,Director,179,Yes,2,1,82,Won,2026-05-26
+L-10847,2026-03-19,Webinar,North America,Manufacturing,Individual,180,Yes,12,0,54,Lost,2026-04-20
+L-10848,2026-03-19,Webinar,Asia Pacific,Software,Manager,104,No,3,0,44,Lost,2026-04-13
+L-10849,2026-03-20,Referral,North America,Software,Director,22,Yes,1,5,77,Lost,2026-04-08
+L-10850,2026-03-20,Referral,Europe,Financial services,Manager,124,Yes,6,9,82,Lost,2026-05-02
+L-10851,2026-03-20,Website form,Asia Pacific,Healthcare,Manager,95,Yes,4,3,61,Lost,2026-05-05
+L-10852,2026-03-20,Website form,North America,Healthcare,Manager,16,No,1,5,37,Lost,2026-04-20
+L-10853,2026-03-21,Event,North America,Manufacturing,Manager,1109,Yes,5,14,79,Lost,2026-04-13
+L-10854,2026-03-21,Event,Europe,Software,Manager,73,Yes,2,0,65,Lost,2026-04-30
+L-10855,2026-03-21,Webinar,Europe,Financial services,Director,43,No,6,1,30,Won,2026-05-03
+L-10856,2026-03-21,Paid search,Asia Pacific,Software,Individual,867,No,13,4,50,Lost,2026-05-12
+L-10857,2026-03-22,Paid search,Europe,Software,Individual,674,No,1,2,31,Lost,2026-05-10
+L-10858,2026-03-22,Event,North America,Healthcare,Individual,215,No,9,1,30,Lost,2026-04-21
+L-10859,2026-03-22,Webinar,Europe,Financial services,Director,136,Yes,1,0,59,Won,2026-05-03
+L-10860,2026-03-22,Paid search,Asia Pacific,Software,Director,288,No,5,6,55,Lost,2026-05-22
+L-10861,2026-03-23,Website form,North America,Financial services,Individual,1282,No,9,10,41,Lost,2026-04-19
+L-10862,2026-03-23,Webinar,North America,Software,Individual,534,No,2,0,35,Lost,2026-04-25
+L-10863,2026-03-23,Website form,North America,Retail,Director,440,No,4,1,63,Won,2026-04-22
+L-10864,2026-03-23,Webinar,Europe,Healthcare,Individual,431,No,2,0,25,Lost,2026-04-19
+L-10865,2026-03-24,Event,North America,Manufacturing,Director,20,No,9,0,49,Lost,2026-05-02
+L-10866,2026-03-24,Webinar,North America,Healthcare,Individual,493,Yes,4,1,64,Lost,2026-04-28
+L-10867,2026-03-24,Webinar,North America,Healthcare,Individual,37,No,1,1,19,Lost,2026-04-25
+L-10868,2026-03-24,Referral,Europe,Manufacturing,Manager,3059,No,2,16,78,Lost,2026-05-02
+L-10869,2026-03-24,Webinar,Europe,Financial services,Director,28,No,5,2,42,Lost,2026-06-02
+L-10870,2026-03-25,Paid search,North America,Retail,Vice president,63,No,1,0,55,Lost,2026-04-06
+L-10871,2026-03-25,Paid search,North America,Retail,Vice president,30,No,1,2,48,Lost,2026-06-13
+L-10872,2026-03-25,Website form,North America,Manufacturing,Manager,225,No,5,4,59,Lost,2026-07-19
+L-10873,2026-03-25,Webinar,Europe,Financial services,Manager,215,No,2,6,81,Lost,2026-05-20
+L-10874,2026-03-26,Referral,Europe,Software,Individual,74,No,1,8,41,Lost,2026-05-17
+L-10875,2026-03-26,Paid search,Asia Pacific,Software,Manager,2228,No,5,5,73,Lost,2026-04-26
+L-10876,2026-03-26,Paid search,Europe,Software,Individual,121,No,3,1,33,Lost,2026-05-08
+L-10877,2026-03-26,Website form,Europe,Manufacturing,Director,57,No,4,7,48,Won,2026-05-04
+L-10878,2026-03-27,Event,North America,Financial services,Director,108,No,3,6,69,Won,2026-04-25
+L-10879,2026-03-27,Webinar,Europe,Manufacturing,Individual,36,No,6,10,22,Lost,2026-04-11
+L-10880,2026-03-27,Paid search,Europe,Software,Manager,15,No,1,1,18,Lost,2026-05-10
+L-10881,2026-03-27,Paid search,Asia Pacific,Healthcare,Individual,120,No,1,1,30,Lost,2026-05-25
+L-10882,2026-03-28,Event,Asia Pacific,Software,Individual,151,No,1,4,24,Lost,2026-04-26
+L-10883,2026-03-28,Website form,North America,Manufacturing,Individual,28,No,4,0,13,Lost,2026-05-06
+L-10884,2026-03-28,Website form,North America,Financial services,Vice president,203,Yes,1,4,90,Lost,2026-04-25
+L-10885,2026-03-28,Website form,Europe,Retail,Director,427,No,2,3,63,Lost,2026-04-23
+L-10886,2026-03-28,Website form,Europe,Software,Individual,278,No,5,4,68,Lost,2026-04-12
+L-10887,2026-03-29,Paid search,Europe,Healthcare,Vice president,126,Yes,2,3,88,Lost,2026-05-16
+L-10888,2026-03-29,Webinar,Europe,Healthcare,Individual,156,Yes,2,3,62,Lost,2026-05-04
+L-10889,2026-03-29,Paid search,North America,Financial services,Manager,361,No,7,6,51,Lost,2026-05-12
+L-10890,2026-03-29,Paid search,Europe,Manufacturing,Vice president,48,No,4,1,39,Lost,2026-04-29
+L-10891,2026-03-30,Paid search,North America,Healthcare,Vice president,460,No,3,4,53,Won,2026-05-24
+L-10892,2026-03-30,Webinar,North America,Manufacturing,Manager,441,No,1,1,44,Lost,2026-05-22
+L-10893,2026-03-30,Webinar,Europe,Software,Director,191,No,2,4,54,Won,2026-05-06
+L-10894,2026-03-30,Paid search,Europe,Financial services,Director,118,No,4,1,36,Lost,2026-04-20
+L-10895,2026-03-31,Website form,Europe,Software,Individual,54,Yes,27,6,62,Lost,2026-04-11
+L-10896,2026-03-31,Paid search,Europe,Software,Vice president,9,No,6,0,31,Lost,2026-05-11
+L-10897,2026-03-31,Website form,Europe,Financial services,Individual,27,No,9,7,37,Lost,2026-05-10
+L-10898,2026-03-31,Website form,North America,Software,Director,337,No,6,1,79,Lost,2026-04-12
+L-10899,2026-04-01,Webinar,North America,Software,Manager,164,No,8,20,40,Lost,2026-04-18
+L-10900,2026-04-01,Website form,Europe,Software,Manager,70,No,1,3,27,Lost,2026-04-26
+L-10901,2026-04-01,Referral,North America,Software,Individual,7531,No,16,0,66,Lost,2026-05-09
+L-10902,2026-04-01,Webinar,Asia Pacific,Software,Manager,7,No,3,3,42,Lost,2026-04-18
+L-10903,2026-04-01,Website form,Europe,Software,Individual,746,Yes,8,11,67,Lost,2026-05-13
+L-10904,2026-04-02,Paid search,Europe,Retail,Individual,438,Yes,2,0,68,Lost,2026-04-30
+L-10905,2026-04-02,Website form,North America,Financial services,Individual,29,No,3,2,30,Lost,2026-04-29
+L-10906,2026-04-02,Website form,Europe,Software,Vice president,486,Yes,7,1,100,Won,2026-05-13
+L-10907,2026-04-02,Webinar,Europe,Software,Manager,225,No,7,3,46,Lost,2026-05-29
+L-10908,2026-04-03,Website form,North America,Retail,Individual,64,No,1,2,24,Won,2026-04-23
+L-10909,2026-04-03,Paid search,Asia Pacific,Software,Manager,108,No,1,1,48,Lost,2026-06-04
+L-10910,2026-04-03,Event,Asia Pacific,Software,Individual,104,Yes,4,10,33,Lost,2026-07-18
+L-10911,2026-04-03,Website form,North America,Retail,Vice president,169,No,15,1,51,Lost,2026-04-19
+L-10912,2026-04-04,Referral,North America,Healthcare,Director,87,Yes,3,6,86,Lost,2026-04-25
+L-10913,2026-04-04,Referral,North America,Financial services,Individual,728,No,10,1,47,Won,2026-04-19
+L-10914,2026-04-04,Referral,North America,Financial services,Individual,204,No,7,3,57,Lost,2026-05-05
+L-10915,2026-04-04,Website form,Asia Pacific,Retail,Manager,35,No,1,1,41,Lost,2026-04-13
+L-10916,2026-04-05,Referral,North America,Financial services,Manager,337,No,2,0,73,Lost,2026-05-11
+L-10917,2026-04-05,Webinar,Europe,Healthcare,Individual,294,No,5,1,37,Lost,2026-06-10
+L-10918,2026-04-05,Webinar,North America,Software,Individual,45,Yes,3,10,59,Lost,2026-05-08
+L-10919,2026-04-05,Webinar,Europe,Software,Director,111,No,4,3,45,Lost,2026-05-20
+L-10920,2026-04-05,Event,Europe,Manufacturing,Manager,634,No,2,0,76,Lost,2026-05-31
+L-10921,2026-04-06,Website form,Europe,Financial services,Director,144,Yes,7,8,63,Won,2026-05-03
+L-10922,2026-04-06,Website form,Asia Pacific,Software,Manager,227,No,15,0,52,Won,2026-04-22
+L-10923,2026-04-06,Webinar,Asia Pacific,Retail,Individual,13,No,2,3,5,Lost,2026-04-17
+L-10924,2026-04-06,Website form,Europe,Financial services,Individual,25,Yes,5,5,54,Lost,2026-06-15
+L-10925,2026-04-07,Website form,North America,Software,Individual,255,No,5,7,48,Lost,2026-04-21
+L-10926,2026-04-07,Paid search,Europe,Financial services,Individual,310,No,2,2,36,Lost,2026-05-02
+L-10927,2026-04-07,Webinar,Europe,Financial services,Vice president,107,No,3,6,81,Won,2026-05-17
+L-10928,2026-04-07,Website form,North America,Financial services,Vice president,258,Yes,4,1,82,Lost,2026-04-30
+L-10929,2026-04-08,Event,Europe,Software,Director,174,Yes,2,3,85,Lost,2026-05-10
+L-10930,2026-04-08,Paid search,Europe,Healthcare,Manager,19,No,3,0,39,Lost,2026-05-21
+L-10931,2026-04-08,Website form,Europe,Financial services,Vice president,2493,No,3,0,64,Lost,2026-05-09
+L-10932,2026-04-08,Website form,Europe,Healthcare,Manager,95,No,2,14,46,Lost,2026-05-11
+L-10933,2026-04-09,Website form,Asia Pacific,Healthcare,Vice president,616,Yes,2,3,97,Won,2026-05-24
+L-10934,2026-04-09,Paid search,Asia Pacific,Financial services,Director,381,No,9,5,59,Lost,2026-05-25
+L-10935,2026-04-09,Referral,North America,Financial services,Vice president,40,Yes,3,2,83,Won,2026-05-09
+L-10936,2026-04-09,Website form,Europe,Manufacturing,Manager,53,No,3,1,22,Lost,2026-04-22
+L-10937,2026-04-10,Website form,Europe,Software,Individual,43,Yes,4,0,55,Lost,2026-05-07
+L-10938,2026-04-10,Website form,North America,Financial services,Manager,223,No,7,3,60,Lost,2026-05-12
+L-10939,2026-04-10,Website form,Europe,Software,Director,1778,No,4,4,75,Lost,2026-05-04
+L-10940,2026-04-10,Paid search,Europe,Healthcare,Individual,523,No,3,3,41,Lost,2026-05-13
+L-10941,2026-04-10,Paid search,North America,Financial services,Manager,14,No,2,6,14,Lost,2026-05-12
+L-10942,2026-04-11,Webinar,Asia Pacific,Financial services,Individual,41,No,6,11,8,Lost,2026-06-04
+L-10943,2026-04-11,Website form,Europe,Software,Individual,446,Yes,2,7,73,Lost,2026-04-27
+L-10944,2026-04-11,Website form,North America,Manufacturing,Individual,11,Yes,2,0,52,Lost,2026-05-01
+L-10945,2026-04-11,Event,North America,Software,Vice president,31,No,4,1,44,Lost,2026-04-17
+L-10946,2026-04-12,Referral,North America,Software,Individual,28,No,1,2,31,Lost,2026-05-25
+L-10947,2026-04-12,Referral,Europe,Retail,Individual,4,Yes,4,0,35,Lost,2026-05-08
+L-10948,2026-04-12,Referral,North America,Manufacturing,Individual,169,Yes,5,0,80,Lost,2026-05-15
+L-10949,2026-04-12,Website form,North America,Financial services,Director,5,No,1,0,38,Lost,2026-05-27
+L-10950,2026-04-13,Webinar,North America,Software,Manager,133,Yes,1,1,54,Lost,2026-05-09
+L-10951,2026-04-13,Website form,North America,Software,Director,505,Yes,2,0,68,Won,2026-05-30
+L-10952,2026-04-13,Website form,North America,Software,Manager,25,No,6,0,19,Lost,2026-05-09
+L-10953,2026-04-13,Paid search,Asia Pacific,Software,Manager,880,No,8,0,69,Lost,2026-05-06
+L-10954,2026-04-14,Website form,North America,Software,Director,37,No,3,2,50,Lost,2026-05-18
+L-10955,2026-04-14,Website form,North America,Retail,Manager,189,No,3,0,37,Lost,2026-06-08
+L-10956,2026-04-14,Event,Europe,Software,Manager,52,No,2,8,52,Lost,2026-05-07
+L-10957,2026-04-14,Referral,Europe,Software,Director,108,No,3,17,70,Lost,2026-05-10
+L-10958,2026-04-14,Webinar,North America,Software,Individual,248,No,3,4,40,Lost,2026-05-09
+L-10959,2026-04-15,Referral,Europe,Manufacturing,Manager,44,No,6,31,43,Lost,2026-05-14
+L-10960,2026-04-15,Website form,Europe,Software,Director,38,No,1,1,39,Lost,2026-05-03
+L-10961,2026-04-15,Website form,Asia Pacific,Healthcare,Manager,20,Yes,2,0,71,Lost,2026-05-25
+L-10962,2026-04-15,Paid search,Asia Pacific,Manufacturing,Individual,21,No,4,7,22,Lost,2026-05-28
+L-10963,2026-04-16,Paid search,North America,Financial services,Manager,16,No,7,5,20,Won,2026-05-11
+L-10964,2026-04-16,Webinar,North America,Retail,Individual,49,No,2,2,38,Lost,2026-04-30
+L-10965,2026-04-16,Paid search,Asia Pacific,Manufacturing,Vice president,490,No,3,0,60,Lost,2026-05-11
+L-10966,2026-04-16,Event,Asia Pacific,Healthcare,Individual,1514,No,13,9,42,Won,2026-05-27
+L-10967,2026-04-17,Website form,Asia Pacific,Software,Manager,362,No,12,0,68,Lost,2026-05-18
+L-10968,2026-04-17,Webinar,Asia Pacific,Software,Director,38,No,11,0,29,Lost,2026-06-01
+L-10969,2026-04-17,Website form,Europe,Healthcare,Manager,10,Yes,3,0,38,Lost,2026-06-08
+L-10970,2026-04-17,Event,North America,Healthcare,Individual,82,No,3,8,26,Lost,2026-06-10
+L-10971,2026-04-18,Paid search,North America,Software,Manager,64,No,12,11,39,Lost,2026-05-06
+L-10972,2026-04-18,Webinar,Europe,Financial services,Director,276,Yes,2,0,90,Lost,2026-06-07
+L-10973,2026-04-18,Webinar,North America,Software,Individual,157,No,2,0,35,Lost,2026-06-18
+L-10974,2026-04-18,Webinar,Europe,Manufacturing,Individual,525,No,2,7,45,Lost,2026-05-03
+L-10975,2026-04-18,Webinar,North America,Financial services,Individual,99,No,6,0,15,Won,2026-07-08
+L-10976,2026-04-19,Referral,Europe,Software,Individual,202,No,1,8,64,Lost,2026-10-02
+L-10977,2026-04-19,Paid search,Europe,Financial services,Manager,61,No,7,0,38,Lost,2026-06-03
+L-10978,2026-04-19,Webinar,North America,Financial services,Individual,91,No,13,1,24,Lost,2026-06-17
+L-10979,2026-04-19,Referral,Asia Pacific,Manufacturing,Manager,185,No,2,2,79,Lost,2026-06-16
+L-10980,2026-04-20,Webinar,Asia Pacific,Financial services,Individual,40,No,3,4,19,Lost,2026-06-13
+L-10981,2026-04-20,Webinar,Asia Pacific,Software,Individual,147,No,2,1,40,Won,2026-07-07
+L-10982,2026-04-20,Website form,Europe,Manufacturing,Individual,393,No,2,2,30,Lost,2026-05-21
+L-10983,2026-04-20,Webinar,North America,Manufacturing,Manager,432,No,7,1,54,Lost,2026-05-06
+L-10984,2026-04-21,Paid search,Europe,Software,Individual,230,No,4,0,35,Lost,2026-05-19
+L-10985,2026-04-21,Webinar,Europe,Manufacturing,Manager,67,Yes,2,4,47,Lost,2026-05-08
+L-10986,2026-04-21,Paid search,North America,Software,Vice president,279,No,1,4,42,Lost,2026-07-18
+L-10987,2026-04-21,Referral,North America,Software,Individual,232,No,3,1,49,Won,2026-04-29
+L-10988,2026-04-22,Paid search,North America,Healthcare,Manager,2430,No,2,8,36,Lost,2026-06-28
+L-10989,2026-04-22,Website form,Asia Pacific,Software,Individual,547,No,2,11,60,Lost,2026-05-05
+L-10990,2026-04-22,Referral,North America,Financial services,Director,16,No,2,6,45,Lost,2026-05-21
+L-10991,2026-04-22,Webinar,Europe,Software,Manager,44,No,9,3,20,Lost,2026-08-31
+L-10992,2026-04-22,Webinar,North America,Retail,Manager,390,No,16,3,42,Lost,2026-05-04
+L-10993,2026-04-23,Event,North America,Retail,Individual,167,No,3,4,41,Lost,2026-06-13
+L-10994,2026-04-23,Website form,Europe,Software,Individual,118,No,2,7,43,Lost,2026-05-28
+L-10995,2026-04-23,Paid search,North America,Software,Director,115,No,4,3,69,Lost,2026-06-03
+L-10996,2026-04-23,Webinar,Europe,Financial services,Director,238,Yes,7,0,82,Lost,2026-06-10
+L-10997,2026-04-24,Referral,North America,Financial services,Vice president,42,No,5,3,58,Lost,2026-05-09
+L-10998,2026-04-24,Referral,Asia Pacific,Retail,Director,147,No,3,0,71,Lost,2026-05-18
+L-10999,2026-04-24,Website form,North America,Healthcare,Individual,9,No,3,0,21,Lost,2026-06-14
+L-11000,2026-04-24,Website form,North America,Financial services,Individual,96,No,2,1,36,Lost,2026-06-12
+L-11001,2026-04-25,Website form,North America,Healthcare,Director,97,Yes,1,3,66,Lost,2026-05-13
+L-11002,2026-04-25,Paid search,North America,Software,Individual,83,No,4,9,18,Lost,2026-05-26
+L-11003,2026-04-25,Website form,Europe,Software,Individual,89,No,3,4,34,Lost,2026-05-11
+L-11004,2026-04-25,Paid search,North America,Software,Manager,116,No,6,5,41,Lost,2026-05-25
+L-11005,2026-04-26,Website form,Asia Pacific,Financial services,Individual,398,Yes,2,4,66,Lost,2026-05-15
+L-11006,2026-04-26,Website form,Asia Pacific,Manufacturing,Director,168,No,2,4,58,Lost,2026-05-10
+L-11007,2026-04-26,Webinar,North America,Software,Manager,237,No,8,4,49,Lost,2026-05-26
+L-11008,2026-04-26,Referral,North America,Retail,Individual,446,No,4,7,44,Lost,2026-06-14
+L-11009,2026-04-27,Referral,Europe,Manufacturing,Manager,287,No,2,9,77,Lost,2026-05-27
+L-11010,2026-04-27,Paid search,North America,Healthcare,Manager,75,No,1,19,34,Lost,2026-06-08
+L-11011,2026-04-27,Webinar,Asia Pacific,Financial services,Individual,344,No,4,0,30,Lost,2026-07-20
+L-11012,2026-04-27,Event,Asia Pacific,Software,Director,1794,No,2,1,69,Lost,2026-06-02
+L-11013,2026-04-27,Website form,North America,Retail,Director,62,No,5,4,43,Lost,2026-08-12
+L-11014,2026-04-28,Webinar,North America,Healthcare,Manager,158,No,2,2,45,Lost,2026-05-26
+L-11015,2026-04-28,Webinar,North America,Retail,Director,34,No,4,2,34,Lost,2026-08-24
+L-11016,2026-04-28,Webinar,Europe,Manufacturing,Director,35,No,1,0,45,Lost,2026-06-13
+L-11017,2026-04-28,Website form,Europe,Retail,Vice president,562,Yes,8,0,95,Won,2026-05-20
+L-11018,2026-04-29,Website form,Europe,Software,Manager,752,Yes,2,5,73,Won,2026-06-05
+L-11019,2026-04-29,Website form,North America,Financial services,Individual,48,Yes,1,1,65,Lost,2026-06-25
+L-11020,2026-04-29,Referral,North America,Healthcare,Manager,271,No,6,5,60,Won,2026-06-30
+L-11021,2026-04-29,Event,North America,Manufacturing,Director,13,No,1,3,42,Lost,2026-05-23
+L-11022,2026-04-30,Website form,North America,Manufacturing,Director,96,Yes,7,14,70,Won,2026-06-10
+L-11023,2026-04-30,Website form,North America,Financial services,Manager,19,No,2,0,46,Lost,2026-07-08
+L-11024,2026-04-30,Referral,Europe,Healthcare,Director,740,No,1,0,71,Won,2026-05-27
+L-11025,2026-04-30,Paid search,North America,Manufacturing,Director,14,No,5,1,31,Lost,2026-05-22
+L-11026,2026-05-01,Paid search,Europe,Financial services,Individual,6,No,3,0,22,Lost,2026-05-19
+L-11027,2026-05-01,Website form,Europe,Financial services,Individual,100,No,2,0,26,Lost,2026-08-20
+L-11028,2026-05-01,Website form,North America,Software,Individual,161,No,5,2,18,Lost,2026-05-25
+L-11029,2026-05-01,Event,North America,Manufacturing,Manager,66,No,3,2,55,Won,2026-06-05
+L-11030,2026-05-01,Event,Asia Pacific,Manufacturing,Individual,137,No,2,13,52,Lost,2026-07-06
+L-11031,2026-05-02,Paid search,North America,Retail,Manager,271,No,8,0,55,Lost,2026-07-24
+L-11032,2026-05-02,Website form,North America,Software,Individual,50,Yes,3,1,59,Lost,2026-10-05
+L-11033,2026-05-02,Event,North America,Software,Manager,55,No,11,1,53,Lost,2026-05-30
+L-11034,2026-05-02,Webinar,North America,Financial services,Individual,224,No,2,2,22,Lost,2026-06-20
+L-11035,2026-05-03,Website form,North America,Software,Individual,70,No,4,12,14,Lost,2026-06-29
+L-11036,2026-05-03,Event,Asia Pacific,Financial services,Individual,26,No,7,7,11,Lost,2026-05-27
+L-11037,2026-05-03,Paid search,North America,Software,Individual,128,No,4,1,43,Lost,2026-06-04
+L-11038,2026-05-03,Paid search,North America,Software,Vice president,1719,No,3,0,78,Won,2026-06-04
+L-11039,2026-05-04,Website form,North America,Manufacturing,Director,82,Yes,2,1,81,Won,2026-06-24
+L-11040,2026-05-04,Website form,North America,Retail,Individual,831,No,1,8,48,Lost,2026-06-02
+L-11041,2026-05-04,Paid search,Europe,Financial services,Manager,150,Yes,1,0,72,Won,2026-06-05
+L-11042,2026-05-04,Website form,North America,Financial services,Manager,13,Yes,1,1,31,Lost,2026-06-12
+L-11043,2026-05-05,Paid search,North America,Retail,Manager,225,Yes,1,0,68,Lost,2026-05-17
+L-11044,2026-05-05,Webinar,Europe,Healthcare,Individual,109,No,2,0,25,Lost,2026-05-30
+L-11045,2026-05-05,Event,Europe,Healthcare,Director,121,No,1,2,67,Lost,2026-06-25
+L-11046,2026-05-05,Referral,North America,Software,Individual,9,Yes,3,0,56,Won,2026-05-30
+L-11047,2026-05-05,Webinar,Asia Pacific,Healthcare,Manager,58,No,84,3,38,Lost,2026-06-05
+L-11048,2026-05-06,Webinar,North America,Manufacturing,Manager,4561,No,9,3,48,Lost,2026-05-23
+L-11049,2026-05-06,Paid search,North America,Manufacturing,Individual,19,No,6,2,17,Lost,2026-06-12
+L-11050,2026-05-06,Referral,North America,Manufacturing,Manager,209,No,1,1,75,Lost,2026-05-31
+L-11051,2026-05-06,Website form,North America,Software,Individual,56,Yes,2,4,59,Lost,2026-08-10
+L-11052,2026-05-07,Event,North America,Financial services,Vice president,127,No,2,4,66,Lost,2026-05-31
+L-11053,2026-05-07,Event,North America,Manufacturing,Individual,97,No,2,1,33,Lost,2026-05-25
+L-11054,2026-05-07,Website form,North America,Healthcare,Director,152,No,4,3,62,Won,2026-05-28
+L-11055,2026-05-07,Website form,Asia Pacific,Retail,Manager,61,No,2,7,33,Lost,2026-05-14
+L-11056,2026-05-08,Referral,North America,Retail,Individual,259,No,5,3,49,Lost,2026-06-19
+L-11057,2026-05-08,Paid search,Europe,Healthcare,Individual,548,No,2,5,33,Lost,2026-06-01
+L-11058,2026-05-08,Website form,North America,Healthcare,Manager,31,Yes,1,3,57,Lost,2026-05-29
+L-11059,2026-05-08,Referral,North America,Retail,Manager,32,No,3,6,71,Lost,2026-09-19
+L-11060,2026-05-09,Website form,Europe,Software,Individual,502,Yes,3,0,69,Won,2026-06-19
+L-11061,2026-05-09,Event,Europe,Software,Individual,1629,No,5,0,32,Lost,2026-05-31
+L-11062,2026-05-09,Event,North America,Financial services,Director,61,No,5,1,66,Lost,2026-06-01
+L-11063,2026-05-09,Website form,North America,Manufacturing,Individual,20,No,6,0,8,Lost,2026-06-22
+L-11064,2026-05-09,Event,North America,Software,Manager,244,No,2,3,37,Won,2026-05-28
+L-11065,2026-05-10,Website form,Europe,Manufacturing,Manager,254,No,6,2,39,Lost,2026-06-03
+L-11066,2026-05-10,Paid search,North America,Software,Manager,10,No,7,1,11,Lost,2026-08-25
+L-11067,2026-05-10,Referral,Europe,Retail,Individual,890,No,2,2,62,Lost,2026-05-17
+L-11068,2026-05-10,Referral,North America,Healthcare,Director,52,No,2,13,54,Lost,2026-07-18
+L-11069,2026-05-11,Paid search,Asia Pacific,Financial services,Director,116,No,9,6,43,Lost,2026-06-02
+L-11070,2026-05-11,Referral,North America,Manufacturing,Manager,131,No,3,0,67,Lost,2026-06-12
+L-11071,2026-05-11,Webinar,North America,Financial services,Individual,43,No,5,2,13,Lost,2026-05-26
+L-11072,2026-05-11,Website form,Asia Pacific,Financial services,Manager,30,No,4,2,43,Lost,2026-07-24
+L-11073,2026-05-12,Webinar,Asia Pacific,Manufacturing,Manager,164,No,2,3,51,Lost,2026-08-09
+L-11074,2026-05-12,Event,Asia Pacific,Financial services,Individual,262,No,5,10,39,Lost,2026-05-27
+L-11075,2026-05-12,Webinar,North America,Healthcare,Vice president,17,No,2,2,38,Lost,2026-05-29
+L-11076,2026-05-12,Website form,Asia Pacific,Software,Manager,72,Yes,3,0,54,Lost,2026-07-02
+L-11077,2026-05-13,Webinar,North America,Retail,Individual,9,No,8,0,15,Lost,2026-06-18
+L-11078,2026-05-13,Website form,North America,Software,Individual,18,Yes,3,3,47,Lost,2026-08-29
+L-11079,2026-05-13,Website form,Asia Pacific,Retail,Director,6,No,3,10,40,Lost,2026-06-09
+L-11080,2026-05-13,Website form,North America,Healthcare,Manager,187,No,4,2,42,Lost,2026-05-29
+L-11081,2026-05-14,Website form,North America,Manufacturing,Individual,23,Yes,2,1,39,Lost,2026-06-19
+L-11082,2026-05-14,Paid search,Asia Pacific,Manufacturing,Individual,22,No,3,4,21,Lost,2026-07-09
+L-11083,2026-05-14,Webinar,North America,Software,Director,84,No,1,5,46,Lost,2026-06-02
+L-11084,2026-05-14,Website form,Europe,Financial services,Manager,152,No,3,4,42,Lost,2026-06-08
+L-11085,2026-05-14,Website form,Europe,Manufacturing,Vice president,970,Yes,9,1,83,Lost,2026-06-07
+L-11086,2026-05-15,Paid search,Asia Pacific,Manufacturing,Director,189,No,1,2,59,Lost,2026-06-13
+L-11087,2026-05-15,Website form,North America,Software,Manager,78,Yes,5,9,56,Lost,2026-06-08
+L-11088,2026-05-15,Referral,Asia Pacific,Manufacturing,Individual,152,No,5,0,68,Lost,2026-07-05
+L-11089,2026-05-15,Event,North America,Healthcare,Manager,67,No,4,4,40,Lost,2026-06-10
+L-11090,2026-05-16,Event,North America,Software,Individual,61,No,2,7,31,Lost,2026-06-12
+L-11091,2026-05-16,Paid search,North America,Software,Individual,62,No,5,7,26,Lost,2026-07-10
+L-11092,2026-05-16,Website form,Europe,Software,Manager,40,No,7,0,50,Lost,2026-05-23
+L-11093,2026-05-16,Event,North America,Software,Manager,8,No,2,0,28,Lost,2026-06-06
+L-11094,2026-05-17,Event,Europe,Software,Manager,222,No,10,2,42,Lost,2026-07-03
+L-11095,2026-05-17,Event,North America,Financial services,Vice president,902,No,4,0,78,Won,2026-07-21
+L-11096,2026-05-17,Website form,Europe,Manufacturing,Individual,1631,No,2,4,39,Lost,2026-07-06
+L-11097,2026-05-17,Website form,Asia Pacific,Software,Individual,139,No,5,3,42,Lost,2026-06-11
+L-11098,2026-05-18,Referral,Europe,Software,Director,81,No,5,1,77,Won,2026-06-04
+L-11099,2026-05-18,Paid search,Asia Pacific,Financial services,Individual,39,No,6,1,19,Lost,2026-05-30
+L-11100,2026-05-18,Paid search,Europe,Healthcare,Director,358,No,8,10,59,Lost,2026-07-30
+L-11101,2026-05-18,Website form,North America,Retail,Manager,70,Yes,8,5,52,Lost,2026-06-30
+L-11102,2026-05-18,Paid search,Europe,Healthcare,Manager,40,No,4,1,24,Lost,2026-06-28
+L-11103,2026-05-19,Paid search,Europe,Financial services,Individual,100,No,4,0,28,Lost,2026-06-10
+L-11104,2026-05-19,Referral,Asia Pacific,Manufacturing,Manager,448,No,5,2,93,Lost,2026-06-15
+L-11105,2026-05-19,Event,North America,Financial services,Director,196,No,3,0,71,Won,2026-06-17
+L-11106,2026-05-19,Website form,North America,Software,Individual,159,No,40,7,40,Lost,2026-06-16
+L-11107,2026-05-20,Website form,Europe,Healthcare,Individual,56,Yes,3,6,33,Lost,2026-08-01
+L-11108,2026-05-20,Website form,North America,Retail,Individual,65,Yes,5,3,56,Lost,2026-06-24
+L-11109,2026-05-20,Referral,Europe,Healthcare,Individual,387,No,2,1,73,Lost,2026-06-11
+L-11110,2026-05-20,Website form,North America,Financial services,Individual,864,Yes,1,3,56,Lost,2026-05-31
+L-11111,2026-05-21,Webinar,Europe,Healthcare,Vice president,197,Yes,7,1,71,Won,2026-08-09
+L-11112,2026-05-21,Event,Asia Pacific,Software,Individual,54,No,2,10,13,Lost,2026-05-30
+L-11113,2026-05-21,Website form,Asia Pacific,Healthcare,Individual,270,Yes,2,3,95,Won,2026-06-27
+L-11114,2026-05-21,Referral,North America,Manufacturing,Manager,59,No,15,1,50,Lost,2026-06-16
+L-11115,2026-05-22,Event,Europe,Manufacturing,Director,42,No,2,4,44,Lost,2026-08-27
+L-11116,2026-05-22,Website form,Europe,Manufacturing,Individual,89,No,4,3,43,Lost,2026-07-13
+L-11117,2026-05-22,Website form,North America,Software,Individual,3869,No,1,2,48,Lost,2026-06-20
+L-11118,2026-05-22,Paid search,Asia Pacific,Financial services,Individual,18,No,6,8,18,Lost,2026-06-10
+L-11119,2026-05-22,Paid search,North America,Software,Individual,654,No,3,6,29,Lost,2026-06-29
+L-11120,2026-05-23,Paid search,North America,Manufacturing,Manager,50,No,3,0,35,Lost,2026-06-10
+L-11121,2026-05-23,Webinar,Europe,Retail,Manager,65,No,6,1,19,Lost,2026-06-23
+L-11122,2026-05-23,Referral,North America,Software,Manager,321,No,11,0,79,Lost,2026-08-06
+L-11123,2026-05-23,Webinar,North America,Financial services,Director,25,No,6,2,32,Lost,2026-06-17
+L-11124,2026-05-24,Webinar,Asia Pacific,Software,Individual,234,Yes,6,3,55,Lost,2026-07-24
+L-11125,2026-05-24,Event,Europe,Healthcare,Vice president,21,Yes,5,1,78,Lost,2026-07-15
+L-11126,2026-05-24,Paid search,Europe,Manufacturing,Individual,328,No,2,0,30,Lost,2026-06-08
+L-11127,2026-05-24,Website form,North America,Software,Individual,8,No,1,3,29,Lost,2026-07-04
+L-11128,2026-05-25,Referral,North America,Healthcare,Vice president,126,No,9,0,70,Lost,2026-06-27
+L-11129,2026-05-25,Website form,North America,Software,Individual,40,Yes,5,0,51,Lost,2026-06-17
+L-11130,2026-05-25,Paid search,Europe,Software,Individual,5,No,5,5,8,Lost,2026-07-19
+L-11131,2026-05-25,Paid search,Europe,Manufacturing,Individual,47,No,4,2,33,Lost,2026-07-06
+L-11132,2026-05-26,Event,North America,Financial services,Manager,14,No,3,1,20,Lost,2026-06-13
+L-11133,2026-05-26,Paid search,North America,Retail,Director,402,No,6,0,66,Lost,2026-09-10
+L-11134,2026-05-26,Webinar,Europe,Healthcare,Manager,9,No,2,1,12,Lost,2026-06-29
+L-11135,2026-05-26,Webinar,North America,Healthcare,Director,554,No,3,7,63,Lost,2026-06-23
+L-11136,2026-05-26,Webinar,North America,Financial services,Manager,189,No,8,1,42,Lost,2026-06-23
+L-11137,2026-05-27,Paid search,North America,Software,Manager,86,No,2,5,42,Lost,2026-07-09
+L-11138,2026-05-27,Webinar,North America,Software,Manager,11,Yes,1,6,43,Lost,2026-06-20
+L-11139,2026-05-27,Event,North America,Software,Individual,140,No,2,0,35,Lost,2026-07-01
+L-11140,2026-05-27,Referral,Europe,Software,Manager,362,No,3,0,56,Lost,2026-06-16
+L-11141,2026-05-28,Paid search,North America,Manufacturing,Manager,432,No,1,1,43,Won,2026-06-19
+L-11142,2026-05-28,Website form,Europe,Software,Manager,113,Yes,2,9,61,Lost,2026-06-22
+L-11143,2026-05-28,Website form,Europe,Software,Director,79,No,4,0,64,Won,2026-06-20
+L-11144,2026-05-28,Webinar,Asia Pacific,Manufacturing,Individual,51,No,1,5,6,Lost,2026-07-11
+L-11145,2026-05-29,Event,North America,Financial services,Individual,180,No,2,2,19,Lost,2026-07-18
+L-11146,2026-05-29,Website form,North America,Manufacturing,Manager,399,No,2,0,63,Lost,2026-06-20
+L-11147,2026-05-29,Paid search,North America,Software,Director,551,No,2,0,67,Lost,2026-06-14
+L-11148,2026-05-29,Referral,Europe,Retail,Manager,1458,No,2,0,78,Won,2026-07-26
+L-11149,2026-05-30,Website form,Europe,Retail,Director,100,Yes,5,6,61,Won,2026-07-10
+L-11150,2026-05-30,Webinar,North America,Manufacturing,Director,16,Yes,2,2,38,Lost,2026-06-27
+L-11151,2026-05-30,Event,Europe,Healthcare,Manager,310,No,3,2,56,Won,2026-07-04
+L-11152,2026-05-30,Event,Europe,Software,Individual,75,No,2,15,30,Won,2026-09-27
+L-11153,2026-05-31,Webinar,Europe,Software,Vice president,44,No,3,0,37,Lost,2026-07-10
+L-11154,2026-05-31,Event,North America,Software,Vice president,441,No,2,0,75,Lost,2026-06-16
+L-11155,2026-05-31,Paid search,North America,Financial services,Individual,12,No,4,13,8,Lost,2026-08-16
+L-11156,2026-05-31,Paid search,North America,Retail,Manager,923,No,5,3,56,Won,2026-07-10
+L-11157,2026-05-31,Website form,Asia Pacific,Healthcare,Individual,22,No,2,1,42,Lost,2026-07-03
+L-11158,2026-06-01,Webinar,North America,Software,Director,184,No,1,13,49,Lost,2026-06-20
+L-11159,2026-06-01,Referral,Europe,Healthcare,Director,559,Yes,1,0,97,Won,2026-06-23
+L-11160,2026-06-01,Webinar,Europe,Retail,Individual,132,No,3,1,17,Lost,2026-07-04
+L-11161,2026-06-01,Referral,North America,Software,Manager,120,No,3,1,57,Lost,2026-08-22
+L-11162,2026-06-02,Webinar,Europe,Healthcare,Manager,585,No,2,2,36,Lost,2026-06-16
+L-11163,2026-06-02,Webinar,North America,Financial services,Manager,36,No,1,1,17,Lost,2026-07-30
+L-11164,2026-06-02,Webinar,Asia Pacific,Manufacturing,Director,368,Yes,2,4,77,Lost,2026-07-07
+L-11165,2026-06-02,Webinar,Europe,Retail,Manager,25,No,2,0,48,Lost,2026-06-25
+L-11166,2026-06-03,Webinar,North America,Manufacturing,Vice president,690,Yes,10,2,74,Lost,2026-07-12
+L-11167,2026-06-03,Website form,North America,Software,Individual,125,No,2,3,26,Lost,2026-07-31
+L-11168,2026-06-03,Webinar,Europe,Healthcare,Individual,22,No,2,2,19,Lost,2026-07-23
+L-11169,2026-06-03,Website form,North America,Retail,Manager,212,Yes,3,1,68,Lost,2026-07-05
+L-11170,2026-06-04,Event,North America,Software,Individual,28,No,4,0,31,Lost,2026-07-30
+L-11171,2026-06-04,Website form,Europe,Manufacturing,Individual,2879,Yes,4,1,56,Won,2026-08-20
+L-11172,2026-06-04,Event,Europe,Healthcare,Manager,12,No,1,2,39,Lost,2026-06-29
+L-11173,2026-06-04,Website form,Asia Pacific,Software,Vice president,155,No,2,4,70,Lost,2026-07-27
+L-11174,2026-06-04,Website form,North America,Software,Individual,90,Yes,8,8,61,Lost,2026-06-28
+L-11175,2026-06-05,Event,Europe,Retail,Vice president,70,No,7,1,64,Lost,2026-08-01
+L-11176,2026-06-05,Webinar,Asia Pacific,Software,Manager,84,No,6,16,41,Lost,2026-06-28
+L-11177,2026-06-05,Webinar,Europe,Software,Individual,62,No,1,2,34,Lost,2026-07-04
+L-11178,2026-06-05,Website form,North America,Manufacturing,Manager,100,No,1,2,61,Lost,2026-07-01
+L-11179,2026-06-06,Paid search,Europe,Retail,Individual,92,No,6,0,40,Lost,2026-06-25
+L-11180,2026-06-06,Webinar,North America,Software,Manager,149,No,6,14,38,Lost,2026-08-11
+L-11181,2026-06-06,Website form,Europe,Software,Vice president,43,Yes,5,5,80,Lost,2026-07-11
+L-11182,2026-06-06,Website form,Europe,Software,Director,290,No,3,0,65,Lost,2026-07-01
+L-11183,2026-06-07,Webinar,North America,Financial services,Individual,657,No,11,2,44,Lost,2026-06-20
+L-11184,2026-06-07,Website form,North America,Software,Manager,36,No,2,10,36,Lost,2026-06-29
+L-11185,2026-06-07,Website form,North America,Healthcare,Manager,173,No,4,0,59,Lost,2026-06-24
+L-11186,2026-06-07,Paid search,North America,Healthcare,Individual,57,No,14,1,23,Lost,2026-06-30
+L-11187,2026-06-08,Referral,North America,Software,Individual,46,No,1,0,33,Lost,2026-07-03
+L-11188,2026-06-08,Paid search,Asia Pacific,Software,Individual,95,No,1,5,29,Lost,2026-07-11
+L-11189,2026-06-08,Website form,North America,Healthcare,Manager,173,No,5,3,33,Lost,2026-06-22
+L-11190,2026-06-08,Webinar,Europe,Software,Individual,21,No,2,5,18,Lost,2026-07-06
+L-11191,2026-06-08,Paid search,North America,Financial services,Individual,48,No,4,4,34,Lost,2026-07-14
+L-11192,2026-06-09,Website form,North America,Retail,Manager,58,Yes,2,2,69,Won,2026-08-11
+L-11193,2026-06-09,Website form,North America,Healthcare,Individual,119,No,7,16,39,Lost,2026-07-29
+L-11194,2026-06-09,Webinar,Asia Pacific,Software,Individual,80,No,1,5,27,Lost,2026-07-02
+L-11195,2026-06-09,Website form,Europe,Software,Individual,332,No,2,2,45,Won,2026-07-17
+L-11196,2026-06-10,Website form,Europe,Manufacturing,Individual,100,No,4,3,49,Lost,2026-06-26
+L-11197,2026-06-10,Paid search,North America,Healthcare,Individual,62,No,1,2,38,Lost,2026-07-26
+L-11198,2026-06-10,Paid search,Asia Pacific,Software,Director,1229,No,5,4,76,Lost,2026-07-07
+L-11199,2026-06-10,Webinar,Europe,Software,Individual,1132,No,1,0,44,Lost,2026-09-18
+L-11200,2026-06-11,Website form,Europe,Software,Individual,308,Yes,8,3,58,Lost,2026-07-12
+L-11201,2026-06-11,Website form,North America,Software,Individual,55,Yes,7,2,49,Lost,2026-07-14
+L-11202,2026-06-11,Website form,North America,Software,Individual,49,Yes,5,0,49,Lost,2026-07-13
+L-11203,2026-06-11,Website form,North America,Retail,Director,208,No,1,2,62,Won,2026-07-21
+L-11204,2026-06-12,Website form,North America,Financial services,Individual,165,Yes,1,2,61,Lost,2026-07-03
+L-11205,2026-06-12,Paid search,Europe,Software,Director,136,No,5,5,54,Lost,2026-07-23
+L-11206,2026-06-12,Website form,North America,Healthcare,Director,13,No,1,8,36,Lost,2026-07-17
+L-11207,2026-06-12,Webinar,Asia Pacific,Healthcare,Manager,106,No,6,1,43,Lost,2026-06-27
+L-11208,2026-06-12,Webinar,North America,Software,Manager,23,No,2,0,46,Lost,2026-06-24
+L-11209,2026-06-13,Event,Europe,Manufacturing,Individual,95,No,3,1,33,Lost,2026-07-04
+L-11210,2026-06-13,Paid search,North America,Software,Vice president,703,Yes,2,4,100,Won,2026-10-18
+L-11211,2026-06-13,Website form,North America,Manufacturing,Director,635,No,3,1,77,Lost,2026-07-24
+L-11212,2026-06-13,Paid search,North America,Financial services,Individual,700,No,10,0,38,Lost,2026-07-27
+L-11213,2026-06-14,Website form,Europe,Software,Individual,140,Yes,5,1,42,Lost,2026-07-01
+L-11214,2026-06-14,Webinar,Europe,Manufacturing,Individual,140,No,1,4,24,Lost,2026-08-11
+L-11215,2026-06-14,Event,Europe,Manufacturing,Vice president,199,No,5,6,75,Won,2026-07-13
+L-11216,2026-06-14,Paid search,Asia Pacific,Software,Director,26,No,2,0,29,Lost,2026-08-10
+L-11217,2026-06-15,Webinar,Europe,Software,Manager,38,No,2,2,39,Lost,2026-08-02
+L-11218,2026-06-15,Webinar,North America,Healthcare,Manager,61,No,8,0,25,Lost,2026-07-29
+L-11219,2026-06-15,Paid search,North America,Manufacturing,Individual,175,Yes,5,9,68,Lost,2026-07-04
+L-11220,2026-06-15,Event,Europe,Manufacturing,Individual,1779,No,1,4,57,Lost,2026-07-21
+L-11221,2026-06-16,Event,North America,Retail,Individual,253,No,4,0,32,Lost,2026-07-17
+L-11222,2026-06-16,Webinar,Europe,Software,Director,718,Yes,2,0,66,Won,2026-08-14
+L-11223,2026-06-16,Website form,North America,Retail,Individual,226,Yes,17,2,59,Lost,2026-07-27
+L-11224,2026-06-16,Webinar,Europe,Financial services,Individual,235,No,3,10,47,Lost,2026-08-01
+L-11225,2026-06-17,Website form,Europe,Manufacturing,Director,92,Yes,10,6,66,Lost,2026-07-19
+L-11226,2026-06-17,Webinar,Asia Pacific,Financial services,Individual,214,Yes,1,2,49,Won,2026-07-23
+L-11227,2026-06-17,Website form,Europe,Manufacturing,Individual,494,No,5,3,39,Lost,2026-07-20
+L-11228,2026-06-17,Website form,Europe,Software,Individual,381,Yes,1,6,62,Lost,2026-10-15
+L-11229,2026-06-17,Website form,Asia Pacific,Retail,Manager,203,Yes,7,0,61,Lost,2026-06-29
+L-11230,2026-06-18,Website form,Europe,Manufacturing,Manager,75,No,4,1,30,Lost,2026-07-26
+L-11231,2026-06-18,Webinar,Asia Pacific,Manufacturing,Vice president,110,No,2,3,60,Lost,2026-07-01
+L-11232,2026-06-18,Paid search,Asia Pacific,Retail,Individual,13,No,1,9,14,Lost,2026-07-11
+L-11233,2026-06-18,Paid search,Europe,Software,Individual,144,No,10,1,35,Lost,2026-07-17
+L-11234,2026-06-19,Website form,Europe,Software,Manager,26,No,1,5,43,Lost,2026-07-19
+L-11235,2026-06-19,Paid search,North America,Financial services,Manager,76,No,4,3,55,Won,2026-08-14
+L-11236,2026-06-19,Website form,Europe,Software,Director,278,Yes,1,7,69,Lost,2026-07-21
+L-11237,2026-06-19,Referral,Europe,Software,Director,108,Yes,5,0,91,Lost,2026-07-05
+L-11238,2026-06-20,Website form,Asia Pacific,Software,Individual,77,No,1,9,21,Lost,2026-07-08
+L-11239,2026-06-20,Website form,North America,Manufacturing,Director,130,Yes,4,2,67,Lost,2026-06-29
+L-11240,2026-06-20,Event,North America,Financial services,Manager,371,No,3,12,54,Lost,2026-08-13
+L-11241,2026-06-20,Event,North America,Manufacturing,Vice president,636,No,1,2,65,Won,2026-09-06
+L-11242,2026-06-21,Paid search,North America,Software,Manager,103,No,1,4,61,Lost,2026-07-18
+L-11243,2026-06-21,Paid search,North America,Retail,Individual,51,No,2,2,35,Lost,2026-07-16
+L-11244,2026-06-21,Referral,North America,Manufacturing,Individual,5,No,3,8,27,Lost,2026-07-11
+L-11245,2026-06-21,Referral,Europe,Software,Vice president,179,No,4,3,70,Lost,2026-09-09
+L-11246,2026-06-21,Paid search,North America,Financial services,Individual,32,No,6,1,15,Lost,2026-08-03
+L-11247,2026-06-22,Website form,North America,Financial services,Manager,121,Yes,3,0,78,Lost,2026-07-13
+L-11248,2026-06-22,Referral,North America,Healthcare,Manager,78,No,4,0,55,Lost,2026-09-02
+L-11249,2026-06-22,Webinar,Europe,Retail,Manager,83,No,1,0,27,Lost,2026-07-15
+L-11250,2026-06-22,Webinar,North America,Financial services,Manager,29,No,15,2,30,Lost,2026-08-13
+L-11251,2026-06-23,Event,Asia Pacific,Manufacturing,Director,215,No,7,1,51,Lost,2026-08-09
+L-11252,2026-06-23,Webinar,Europe,Financial services,Individual,254,No,1,5,61,Lost,2026-07-29
+L-11253,2026-06-23,Webinar,North America,Retail,Director,40,No,3,4,41,Lost,2026-08-14
+L-11254,2026-06-23,Webinar,Europe,Financial services,Individual,153,No,6,6,22,Lost,2026-07-22
+L-11255,2026-06-24,Webinar,Europe,Software,Manager,8,Yes,2,7,50,Lost,2026-08-18
+L-11256,2026-06-24,Paid search,North America,Software,Individual,93,No,1,3,27,Won,2026-07-19
+L-11257,2026-06-24,Paid search,Europe,Software,Individual,13,No,11,3,27,Lost,2026-08-21
+L-11258,2026-06-24,Website form,North America,Manufacturing,Individual,8,Yes,6,13,55,Won,2026-07-14
+L-11259,2026-06-25,Paid search,North America,Manufacturing,Individual,694,No,3,1,25,Lost,2026-08-16
+L-11260,2026-06-25,Website form,North America,Software,Vice president,1133,No,1,0,73,Lost,2026-07-24
+L-11261,2026-06-25,Paid search,North America,Financial services,Individual,85,No,3,8,37,Lost,2026-07-27
+L-11262,2026-06-25,Website form,Asia Pacific,Healthcare,Manager,232,No,5,0,52,Lost,2026-07-04
+L-11263,2026-06-25,Website form,North America,Software,Director,172,Yes,5,0,75,Lost,2026-08-27
+L-11264,2026-06-26,Website form,Europe,Manufacturing,Individual,19,Yes,3,0,39,Lost,2026-08-22
+L-11265,2026-06-26,Website form,Asia Pacific,Software,Individual,602,Yes,2,10,65,Lost,2026-08-04
+L-11266,2026-06-26,Webinar,Europe,Healthcare,Individual,146,No,8,0,34,Lost,2026-07-19
+L-11267,2026-06-26,Referral,North America,Software,Individual,65,No,4,2,61,Lost,2026-07-20
+L-11268,2026-06-27,Paid search,Asia Pacific,Software,Manager,13,No,5,1,24,Lost,2026-09-12
+L-11269,2026-06-27,Event,North America,Retail,Vice president,206,No,3,8,45,Lost,2026-07-16
+L-11270,2026-06-27,Paid search,Europe,Financial services,Director,128,No,1,1,70,Lost,2026-08-06
+L-11271,2026-06-27,Webinar,Europe,Software,Director,42,No,2,0,26,Lost,2026-07-23
+L-11272,2026-06-28,Paid search,Europe,Software,Manager,59,No,4,6,53,Lost,2026-07-24
+L-11273,2026-06-28,Website form,Asia Pacific,Manufacturing,Vice president,68,No,2,4,58,Lost,2026-07-27
+L-11274,2026-06-28,Webinar,Europe,Financial services,Director,28,No,7,5,29,Lost,2026-07-22
+L-11275,2026-06-28,Webinar,Asia Pacific,Financial services,Manager,2584,Yes,3,3,71,Won,2026-09-10
+L-11276,2026-06-29,Webinar,Europe,Software,Director,109,No,9,1,59,Lost,2026-08-03
+L-11277,2026-06-29,Webinar,Asia Pacific,Healthcare,Individual,165,No,7,3,41,Lost,2026-07-19
+L-11278,2026-06-29,Website form,Asia Pacific,Financial services,Vice president,666,Yes,6,1,80,Lost,2026-07-24
+L-11279,2026-06-29,Event,Asia Pacific,Software,Individual,677,No,1,0,56,Lost,2026-08-24
+L-11280,2026-06-29,Referral,North America,Financial services,Manager,172,Yes,3,5,82,Lost,2026-11-05
+L-11281,2026-06-30,Webinar,North America,Healthcare,Director,14,No,2,2,37,Lost,2026-07-24
+L-11282,2026-06-30,Website form,North America,Financial services,Individual,52,No,2,0,61,Lost,2026-09-28
+L-11283,2026-06-30,Website form,Europe,Software,Director,100,Yes,2,0,42,Lost,2026-07-25
+L-11284,2026-06-30,Website form,Asia Pacific,Manufacturing,Individual,99,No,5,1,54,Lost,2026-07-20
+L-11285,2026-07-01,Event,Asia Pacific,Software,Director,32,Yes,5,1,54,Lost,2026-07-25
+L-11286,2026-07-01,Paid search,North America,Software,Manager,300,No,3,4,38,Lost,2026-08-23
+L-11287,2026-07-01,Website form,Asia Pacific,Software,Director,340,Yes,4,1,88,Won,2026-07-26
+L-11288,2026-07-01,Event,Europe,Retail,Manager,295,No,2,0,64,Won,2026-07-25
+L-11289,2026-07-02,Website form,Europe,Software,Manager,56,Yes,1,1,55,Lost,2026-08-10
+L-11290,2026-07-02,Paid search,Asia Pacific,Software,Individual,787,No,5,2,44,Lost,2026-07-27
+L-11291,2026-07-02,Website form,Europe,Retail,Director,657,No,2,9,45,Lost,2026-07-17
+L-11292,2026-07-02,Referral,North America,Retail,Manager,57,No,2,11,38,Lost,2026-07-24
+L-11293,2026-07-03,Event,North America,Software,Manager,289,No,4,2,51,Lost,2026-08-12
+L-11294,2026-07-03,Website form,North America,Manufacturing,Vice president,75,Yes,2,0,83,Lost,2026-07-23
+L-11295,2026-07-03,Referral,North America,Healthcare,Individual,56,No,5,4,37,Lost,2026-08-19
+L-11296,2026-07-03,Event,North America,Healthcare,Individual,171,No,13,1,28,Lost,2026-07-31
+L-11297,2026-07-04,Website form,Europe,Manufacturing,Vice president,197,Yes,3,1,91,Won,2026-08-09
+L-11298,2026-07-04,Paid search,Europe,Financial services,Manager,212,No,10,3,22,Open,
+L-11299,2026-07-04,Website form,Europe,Healthcare,Individual,411,Yes,1,2,72,Won,2026-07-28
+L-11300,2026-07-04,Paid search,Asia Pacific,Manufacturing,Individual,11,No,1,0,6,Lost,2026-08-04
+L-11301,2026-07-04,Paid search,Europe,Retail,Vice president,163,No,2,4,40,Lost,2026-08-13
+L-11302,2026-07-05,Webinar,Europe,Software,Individual,28,No,5,7,21,Lost,2026-08-16
+L-11303,2026-07-05,Website form,Asia Pacific,Software,Individual,544,Yes,8,2,72,Lost,2026-08-09
+L-11304,2026-07-05,Webinar,Asia Pacific,Healthcare,Manager,17,No,3,0,20,Won,2026-10-07
+L-11305,2026-07-05,Webinar,North America,Manufacturing,Individual,73,Yes,2,3,56,Lost,2026-08-01
+L-11306,2026-07-06,Webinar,Asia Pacific,Financial services,Manager,621,No,3,5,53,Won,2026-07-29
+L-11307,2026-07-06,Referral,North America,Financial services,Individual,39,Yes,1,0,58,Lost,2026-07-25
+L-11308,2026-07-06,Website form,North America,Manufacturing,Manager,50,Yes,2,0,59,Lost,2026-09-08
+L-11309,2026-07-06,Website form,North America,Software,Vice president,195,Yes,4,0,87,Lost,2026-08-01
+L-11310,2026-07-07,Referral,Europe,Healthcare,Director,10,Yes,6,3,62,Won,2026-08-12
+L-11311,2026-07-07,Website form,North America,Healthcare,Individual,177,No,2,5,15,Lost,2026-09-28
+L-11312,2026-07-07,Paid search,North America,Financial services,Individual,228,No,4,7,34,Lost,2026-07-17
+L-11313,2026-07-07,Webinar,North America,Software,Manager,228,No,13,2,43,Lost,2026-08-01
+L-11314,2026-07-08,Referral,North America,Software,Director,38,No,4,2,34,Lost,2026-07-29
+L-11315,2026-07-08,Website form,North America,Manufacturing,Individual,21,No,3,1,34,Lost,2026-09-22
+L-11316,2026-07-08,Event,North America,Healthcare,Individual,94,No,4,0,39,Lost,2026-08-14
+L-11317,2026-07-08,Website form,North America,Manufacturing,Individual,9,No,2,2,5,Lost,2026-09-05
+L-11318,2026-07-08,Event,North America,Financial services,Manager,186,No,2,2,54,Lost,2026-08-12
+L-11319,2026-07-09,Paid search,North America,Manufacturing,Individual,4,No,4,0,15,Lost,2026-08-31
+L-11320,2026-07-09,Paid search,North America,Healthcare,Individual,328,No,3,1,24,Lost,2026-08-27
+L-11321,2026-07-09,Webinar,Europe,Software,Director,32,No,2,8,35,Lost,2026-09-01
+L-11322,2026-07-09,Paid search,Europe,Manufacturing,Manager,189,No,8,0,52,Lost,2026-08-24
+L-11323,2026-07-10,Website form,North America,Retail,Manager,84,Yes,2,3,54,Won,2026-08-07
+L-11324,2026-07-10,Website form,North America,Healthcare,Vice president,104,Yes,7,3,81,Lost,2026-07-27
+L-11325,2026-07-10,Website form,Europe,Software,Manager,3062,Yes,2,5,82,Won,2026-08-25
+L-11326,2026-07-10,Website form,North America,Manufacturing,Manager,16,No,3,0,28,Lost,2026-08-19
+L-11327,2026-07-11,Website form,Asia Pacific,Financial services,Manager,21,No,7,1,37,Lost,2026-07-29
+L-11328,2026-07-11,Webinar,Europe,Software,Manager,54,No,2,0,38,Lost,2026-07-24
+L-11329,2026-07-11,Paid search,Asia Pacific,Software,Individual,2064,No,3,0,43,Lost,2026-07-21
+L-11330,2026-07-11,Webinar,North America,Software,Manager,332,No,5,10,63,Lost,2026-09-09
+L-11331,2026-07-12,Paid search,North America,Software,Manager,199,No,1,4,45,Lost,2026-08-13
+L-11332,2026-07-12,Website form,North America,Manufacturing,Director,1064,Yes,5,0,94,Won,2026-08-15
+L-11333,2026-07-12,Event,Europe,Manufacturing,Manager,205,No,2,1,57,Lost,2026-09-04
+L-11334,2026-07-12,Paid search,Asia Pacific,Manufacturing,Vice president,57,No,1,0,59,Lost,2026-08-23
+L-11335,2026-07-12,Website form,North America,Healthcare,Individual,148,Yes,3,3,77,Lost,2026-08-14
+L-11336,2026-07-13,Website form,Asia Pacific,Retail,Director,245,Yes,12,0,86,Lost,2026-08-01
+L-11337,2026-07-13,Paid search,North America,Software,Director,14,No,5,0,35,Lost,2026-08-22
+L-11338,2026-07-13,Paid search,Europe,Retail,Director,330,No,1,4,66,Won,2026-08-20
+L-11339,2026-07-13,Referral,Europe,Retail,Vice president,6,No,6,1,83,Lost,2026-09-11
+L-11340,2026-07-14,Website form,Europe,Software,Manager,621,No,3,1,59,Lost,2026-08-22
+L-11341,2026-07-14,Paid search,Europe,Manufacturing,Individual,42,No,4,0,40,Lost,2026-07-28
+L-11342,2026-07-14,Website form,Asia Pacific,Software,Manager,151,No,3,3,47,Lost,2026-09-08
+L-11343,2026-07-14,Website form,North America,Financial services,Director,590,No,5,0,86,Won,2026-08-14
+L-11344,2026-07-15,Referral,Europe,Software,Manager,41,No,2,0,50,Lost,2026-08-07
+L-11345,2026-07-15,Webinar,Europe,Manufacturing,Individual,31,No,4,4,0,Lost,2026-08-24
+L-11346,2026-07-15,Referral,North America,Software,Director,314,No,3,0,95,Lost,2026-08-10
+L-11347,2026-07-15,Webinar,Europe,Software,Individual,38,No,2,0,13,Lost,2026-10-04
+L-11348,2026-07-16,Website form,Asia Pacific,Software,Manager,271,No,3,0,60,Lost,2026-08-15
+L-11349,2026-07-16,Website form,Europe,Software,Manager,28,Yes,1,4,71,Lost,2026-08-03
+L-11350,2026-07-16,Website form,Europe,Healthcare,Individual,9,Yes,5,2,43,Lost,2026-08-09
+L-11351,2026-07-16,Event,Asia Pacific,Healthcare,Director,561,No,2,9,53,Won,2026-08-30
+L-11352,2026-07-16,Website form,Europe,Financial services,Director,54,Yes,5,2,61,Won,2026-08-01
+L-11353,2026-07-17,Website form,North America,Software,Director,468,No,3,2,45,Won,2026-09-29
+L-11354,2026-07-17,Website form,North America,Financial services,Individual,165,Yes,1,0,46,Lost,2026-08-01
+L-11355,2026-07-17,Referral,North America,Software,Manager,1725,Yes,3,20,100,Won,2026-08-10
+L-11356,2026-07-17,Event,North America,Software,Individual,431,No,2,10,42,Lost,2026-08-14
+L-11357,2026-07-18,Webinar,North America,Software,Director,491,No,1,2,57,Won,2026-08-05
+L-11358,2026-07-18,Website form,Europe,Manufacturing,Director,216,No,3,8,78,Lost,2026-09-17
+L-11359,2026-07-18,Webinar,Europe,Retail,Individual,65,No,9,1,17,Lost,2026-08-04
+L-11360,2026-07-18,Webinar,North America,Retail,Director,179,No,17,7,34,Lost,2026-08-19
+L-11361,2026-07-19,Paid search,Asia Pacific,Financial services,Manager,190,Yes,2,0,57,Won,2026-07-30
+L-11362,2026-07-19,Website form,North America,Manufacturing,Manager,21,Yes,5,0,51,Lost,2026-08-10
+L-11363,2026-07-19,Webinar,North America,Software,Manager,54,No,2,0,35,Lost,2026-08-17
+L-11364,2026-07-19,Website form,Europe,Healthcare,Manager,1419,Yes,1,1,88,Won,2026-08-17
+L-11365,2026-07-20,Website form,North America,Financial services,Vice president,131,No,2,2,51,Lost,2026-08-28
+L-11366,2026-07-20,Webinar,Asia Pacific,Healthcare,Director,163,No,3,3,44,Lost,2026-08-24
+L-11367,2026-07-20,Website form,North America,Retail,Individual,437,No,15,22,49,Lost,2026-09-06
+L-11368,2026-07-20,Website form,North America,Financial services,Individual,98,Yes,4,0,50,Lost,2026-08-14
+L-11369,2026-07-21,Paid search,Asia Pacific,Manufacturing,Director,37,No,3,1,46,Lost,2026-08-21
+L-11370,2026-07-21,Paid search,Asia Pacific,Financial services,Individual,159,No,24,1,46,Lost,2026-09-02
+L-11371,2026-07-21,Website form,North America,Healthcare,Manager,546,No,3,1,72,Lost,2026-08-30
+L-11372,2026-07-21,Webinar,Europe,Retail,Individual,207,No,2,0,31,Lost,2026-08-15
+L-11373,2026-07-21,Webinar,North America,Software,Manager,24,No,2,1,15,Lost,2026-09-25
+L-11374,2026-07-22,Website form,North America,Financial services,Manager,782,No,3,5,49,Lost,2026-08-19
+L-11375,2026-07-22,Website form,Europe,Financial services,Manager,271,No,3,3,70,Lost,2026-09-05
+L-11376,2026-07-22,Webinar,Europe,Retail,Individual,223,No,5,3,22,Lost,2026-09-13
+L-11377,2026-07-22,Website form,North America,Software,Manager,406,No,2,2,55,Lost,2026-08-08
+L-11378,2026-07-23,Referral,North America,Healthcare,Manager,623,No,1,1,84,Lost,2026-09-01
+L-11379,2026-07-23,Website form,North America,Retail,Individual,973,Yes,2,0,64,Won,2026-08-01
+L-11380,2026-07-23,Website form,North America,Retail,Manager,100,No,2,0,47,Lost,2026-08-25
+L-11381,2026-07-23,Event,North America,Financial services,Individual,49,No,5,2,44,Lost,2026-08-10
+L-11382,2026-07-24,Referral,North America,Software,Manager,580,No,2,0,85,Won,2026-11-22
+L-11383,2026-07-24,Referral,Europe,Manufacturing,Manager,150,No,2,5,49,Lost,2026-09-13
+L-11384,2026-07-24,Webinar,North America,Manufacturing,Individual,391,No,5,1,39,Lost,2026-08-24
+L-11385,2026-07-24,Referral,North America,Software,Vice president,7,No,1,0,57,Lost,2026-08-24
+L-11386,2026-07-25,Website form,North America,Healthcare,Director,141,Yes,6,10,75,Won,2026-10-01
+L-11387,2026-07-25,Event,North America,Healthcare,Director,55,No,3,1,43,Lost,2026-10-01
+L-11388,2026-07-25,Paid search,Europe,Retail,Individual,4,No,1,1,11,Lost,2026-09-16
+L-11389,2026-07-25,Event,Asia Pacific,Financial services,Director,62,No,1,4,55,Lost,2026-09-02
+L-11390,2026-07-25,Webinar,Asia Pacific,Healthcare,Vice president,96,No,1,3,48,Lost,2026-09-04
+L-11391,2026-07-26,Webinar,Asia Pacific,Software,Manager,72,No,5,6,43,Lost,2026-09-11
+L-11392,2026-07-26,Website form,Europe,Healthcare,Manager,747,No,2,4,56,Lost,2026-08-16
+L-11393,2026-07-26,Paid search,Europe,Financial services,Manager,48,No,4,4,54,Lost,2026-10-18
+L-11394,2026-07-26,Event,North America,Healthcare,Individual,32,No,6,1,41,Lost,2026-09-23
+L-11395,2026-07-27,Website form,North America,Retail,Manager,169,Yes,4,4,76,Lost,2026-08-19
+L-11396,2026-07-27,Website form,North America,Software,Director,369,No,6,2,51,Won,2026-08-28
+L-11397,2026-07-27,Website form,North America,Manufacturing,Individual,588,Yes,1,0,57,Lost,2026-08-22
+L-11398,2026-07-27,Referral,North America,Financial services,Vice president,252,No,5,2,82,Lost,2026-11-27
+L-11399,2026-07-28,Website form,North America,Software,Vice president,915,No,2,6,74,Won,2026-08-31
+L-11400,2026-07-28,Website form,Europe,Healthcare,Manager,25,Yes,1,0,55,Lost,2026-08-08
+L-11401,2026-07-28,Event,Europe,Manufacturing,Vice president,776,No,1,10,65,Won,2026-08-08
+L-11402,2026-07-28,Webinar,Europe,Software,Individual,5,No,3,7,5,Lost,2026-08-11
+L-11403,2026-07-29,Website form,North America,Retail,Manager,214,Yes,2,2,70,Lost,2026-08-28
+L-11404,2026-07-29,Website form,North America,Software,Manager,102,No,1,2,60,Lost,2026-08-26
+L-11405,2026-07-29,Event,Asia Pacific,Retail,Manager,135,No,7,11,55,Lost,2026-09-07
+L-11406,2026-07-29,Paid search,Asia Pacific,Healthcare,Manager,17,No,2,0,27,Lost,2026-10-04
+L-11407,2026-07-29,Event,Asia Pacific,Software,Individual,416,No,2,2,41,Lost,2026-09-06
+L-11408,2026-07-30,Paid search,Asia Pacific,Software,Individual,161,No,4,2,45,Lost,2026-08-22
+L-11409,2026-07-30,Website form,Asia Pacific,Manufacturing,Vice president,593,No,3,0,92,Won,2026-08-16
+L-11410,2026-07-30,Webinar,Asia Pacific,Software,Individual,431,No,4,4,57,Lost,2026-09-01
+L-11411,2026-07-30,Website form,Asia Pacific,Financial services,Individual,74,Yes,9,3,58,Lost,2026-09-08
+L-11412,2026-07-31,Webinar,North America,Healthcare,Manager,625,No,11,5,42,Lost,2026-08-31
+L-11413,2026-07-31,Webinar,Europe,Manufacturing,Individual,444,No,1,1,42,Lost,2026-09-17
+L-11414,2026-07-31,Website form,North America,Retail,Director,157,Yes,8,1,75,Won,2026-09-01
+L-11415,2026-07-31,Website form,Europe,Software,Manager,839,No,2,2,36,Lost,2026-08-09
+L-11416,2026-08-01,Referral,North America,Financial services,Manager,58,No,8,3,54,Lost,2026-09-08
+L-11417,2026-08-01,Referral,North America,Software,Director,227,No,3,2,60,Lost,2026-10-13
+L-11418,2026-08-01,Event,Europe,Financial services,Individual,304,No,5,8,32,Lost,2026-09-13
+L-11419,2026-08-01,Event,North America,Manufacturing,Director,169,No,4,2,50,Lost,2026-09-20
+L-11420,2026-08-02,Website form,Europe,Manufacturing,Manager,55,No,2,0,37,Lost,2026-09-09
+L-11421,2026-08-02,Website form,Asia Pacific,Financial services,Director,56,No,1,10,52,Won,2026-10-21
+L-11422,2026-08-02,Website form,North America,Manufacturing,Manager,18,No,3,1,30,Lost,2026-08-26
+L-11423,2026-08-02,Referral,North America,Financial services,Individual,138,No,6,2,40,Lost,2026-09-08
+L-11424,2026-08-02,Referral,North America,Manufacturing,Vice president,76,No,3,9,81,Lost,2026-08-28
+L-11425,2026-08-03,Website form,Asia Pacific,Software,Individual,140,Yes,5,2,72,Lost,2026-08-29
+L-11426,2026-08-03,Website form,Europe,Software,Director,538,No,9,0,71,Lost,2026-09-27
+L-11427,2026-08-03,Webinar,Europe,Manufacturing,Manager,36,No,8,1,8,Lost,2026-09-04
+L-11428,2026-08-03,Event,Asia Pacific,Healthcare,Vice president,28,No,5,0,43,Lost,2026-08-31
+L-11429,2026-08-04,Event,North America,Software,Manager,28,No,3,2,41,Lost,2026-09-04
+L-11430,2026-08-04,Webinar,Europe,Healthcare,Manager,103,No,6,2,39,Lost,2026-09-23
+L-11431,2026-08-04,Paid search,North America,Manufacturing,Manager,327,No,2,4,43,Lost,2026-08-19
+L-11432,2026-08-04,Referral,Asia Pacific,Software,Director,246,No,10,4,82,Lost,2026-08-29
+L-11433,2026-08-05,Event,Europe,Healthcare,Individual,480,No,8,2,49,Lost,2026-09-14
+L-11434,2026-08-05,Referral,North America,Retail,Vice president,272,No,5,0,74,Lost,2026-09-25
+L-11435,2026-08-05,Webinar,North America,Financial services,Manager,409,No,9,2,39,Lost,2026-08-23
+L-11436,2026-08-05,Webinar,North America,Manufacturing,Individual,49,No,3,1,17,Lost,2026-09-09
+L-11437,2026-08-06,Webinar,Asia Pacific,Healthcare,Manager,1129,No,6,2,46,Lost,2026-11-03
+L-11438,2026-08-06,Webinar,North America,Software,Vice president,118,No,4,1,45,Lost,2026-09-20
+L-11439,2026-08-06,Webinar,North America,Financial services,Vice president,32,No,1,6,32,Lost,2026-10-21
+L-11440,2026-08-06,Paid search,North America,Healthcare,Individual,388,No,4,6,42,Lost,2026-08-24
+L-11441,2026-08-07,Event,North America,Financial services,Director,161,No,2,0,58,Lost,2026-08-21
+L-11442,2026-08-07,Website form,North America,Healthcare,Individual,831,Yes,3,1,87,Lost,2026-09-14
+L-11443,2026-08-07,Website form,Asia Pacific,Financial services,Manager,1233,No,3,1,62,Lost,2026-08-29
+L-11444,2026-08-07,Website form,Europe,Retail,Vice president,170,Yes,3,4,68,Won,2026-08-27
+L-11445,2026-08-07,Referral,Europe,Software,Director,344,No,1,4,71,Won,2026-08-23
+L-11446,2026-08-08,Referral,North America,Healthcare,Manager,90,No,3,0,47,Lost,2026-09-01
+L-11447,2026-08-08,Website form,North America,Manufacturing,Director,62,No,1,0,53,Lost,2026-08-24
+L-11448,2026-08-08,Event,North America,Manufacturing,Vice president,126,No,2,9,66,Lost,2026-09-11
+L-11449,2026-08-08,Webinar,Asia Pacific,Software,Manager,206,Yes,3,2,69,Lost,2026-09-12
+L-11450,2026-08-09,Event,North America,Manufacturing,Manager,97,No,6,1,47,Lost,2026-09-04
+L-11451,2026-08-09,Referral,Asia Pacific,Financial services,Individual,95,No,2,4,52,Lost,2026-09-07
+L-11452,2026-08-09,Website form,Asia Pacific,Manufacturing,Individual,525,No,2,0,42,Lost,2026-09-01
+L-11453,2026-08-09,Webinar,North America,Manufacturing,Individual,102,No,11,1,40,Lost,2026-10-18
+L-11454,2026-08-10,Paid search,Europe,Healthcare,Vice president,33,Yes,3,0,70,Won,2026-09-03
+L-11455,2026-08-10,Website form,North America,Software,Manager,364,Yes,1,1,74,Won,2026-09-22
+L-11456,2026-08-10,Event,North America,Software,Director,425,No,3,5,57,Won,2026-09-17
+L-11457,2026-08-10,Webinar,North America,Healthcare,Vice president,396,No,4,3,45,Lost,2026-09-30
+L-11458,2026-08-11,Webinar,North America,Retail,Individual,4,No,4,7,18,Lost,2026-09-03
+L-11459,2026-08-11,Paid search,Europe,Software,Individual,33,Yes,3,9,60,Lost,2026-08-30
+L-11460,2026-08-11,Website form,North America,Healthcare,Director,501,Yes,6,0,71,Won,2026-10-14
+L-11461,2026-08-11,Website form,Asia Pacific,Manufacturing,Individual,45,Yes,2,3,45,Lost,2026-09-12
+L-11462,2026-08-11,Referral,North America,Retail,Manager,54,No,1,0,56,Lost,2026-08-31
+L-11463,2026-08-12,Paid search,North America,Retail,Individual,32,No,3,0,28,Lost,2026-09-03
+L-11464,2026-08-12,Webinar,North America,Manufacturing,Individual,1771,Yes,2,1,40,Won,2026-09-22
+L-11465,2026-08-12,Website form,North America,Retail,Manager,118,No,7,4,54,Lost,2026-10-11
+L-11466,2026-08-12,Referral,North America,Financial services,Individual,98,No,4,0,46,Lost,2026-08-24
+L-11467,2026-08-13,Webinar,Asia Pacific,Financial services,Individual,57,No,1,8,0,Lost,2026-10-15
+L-11468,2026-08-13,Referral,Asia Pacific,Financial services,Director,130,No,3,0,61,Lost,2026-09-10
+L-11469,2026-08-13,Website form,Europe,Financial services,Individual,16,Yes,1,5,34,Lost,2026-09-17
+L-11470,2026-08-13,Webinar,Europe,Manufacturing,Vice president,33,No,1,0,36,Lost,2026-09-05
+L-11471,2026-08-14,Website form,Asia Pacific,Software,Vice president,27,No,3,0,50,Lost,2026-09-18
+L-11472,2026-08-14,Paid search,North America,Software,Individual,29,No,4,12,16,Lost,2026-10-12
+L-11473,2026-08-14,Website form,North America,Healthcare,Individual,13,Yes,6,15,17,Lost,2026-11-04
+L-11474,2026-08-14,Website form,North America,Financial services,Director,51,Yes,3,0,85,Lost,2026-09-03
+L-11475,2026-08-15,Website form,Europe,Software,Manager,35,No,4,3,35,Lost,2026-10-03
+L-11476,2026-08-15,Paid search,Europe,Manufacturing,Director,32,No,5,1,55,Open,
+L-11477,2026-08-15,Referral,Europe,Software,Manager,709,No,14,8,74,Lost,2026-10-02
+L-11478,2026-08-15,Website form,Europe,Healthcare,Manager,2199,No,3,1,72,Won,2026-11-01
+L-11479,2026-08-15,Webinar,Europe,Financial services,Manager,42,No,7,7,28,Lost,2026-09-25
+L-11480,2026-08-16,Website form,North America,Software,Manager,417,Yes,13,0,57,Lost,2026-09-17
+L-11481,2026-08-16,Paid search,Europe,Software,Manager,1611,No,6,0,43,Lost,2026-10-02
+L-11482,2026-08-16,Event,North America,Software,Individual,19,No,4,9,32,Lost,2026-10-18
+L-11483,2026-08-16,Website form,Europe,Financial services,Individual,72,Yes,4,4,53,Lost,2026-10-25
+L-11484,2026-08-17,Event,North America,Software,Individual,62,No,5,7,30,Lost,2026-09-13
+L-11485,2026-08-17,Webinar,Asia Pacific,Software,Manager,1010,No,1,7,52,Lost,2026-09-15
+L-11486,2026-08-17,Website form,Europe,Manufacturing,Manager,610,Yes,5,15,71,Lost,2026-09-18
+L-11487,2026-08-17,Webinar,North America,Financial services,Manager,424,Yes,6,16,72,Lost,2026-09-13
+L-11488,2026-08-18,Event,North America,Financial services,Individual,75,No,2,1,34,Lost,2026-09-17
+L-11489,2026-08-18,Event,North America,Retail,Director,34,Yes,1,1,81,Won,2026-09-14
+L-11490,2026-08-18,Website form,North America,Manufacturing,Manager,44,No,5,0,49,Lost,2026-09-15
+L-11491,2026-08-18,Webinar,Asia Pacific,Financial services,Individual,124,Yes,3,0,47,Lost,2026-09-26
+L-11492,2026-08-19,Paid search,North America,Retail,Vice president,102,No,3,0,39,Lost,2026-09-19
+L-11493,2026-08-19,Website form,Europe,Manufacturing,Manager,124,No,5,1,58,Lost,2026-10-08
+L-11494,2026-08-19,Paid search,North America,Software,Manager,623,No,4,2,56,Lost,2026-10-09
+L-11495,2026-08-19,Webinar,Europe,Software,Manager,88,Yes,15,3,60,Lost,2026-10-23
+L-11496,2026-08-19,Webinar,Europe,Software,Individual,57,No,3,15,5,Lost,2026-09-05
+L-11497,2026-08-20,Webinar,North America,Financial services,Individual,15,No,7,4,21,Lost,2026-09-06
+L-11498,2026-08-20,Webinar,Europe,Healthcare,Manager,63,No,2,10,21,Lost,2026-10-31
+L-11499,2026-08-20,Event,Asia Pacific,Financial services,Manager,77,No,3,0,49,Lost,2026-10-20
+L-11500,2026-08-20,Website form,Europe,Software,Director,50,No,8,0,49,Lost,2026-09-29
+L-11501,2026-08-21,Website form,North America,Retail,Individual,617,Yes,5,6,61,Open,
+L-11502,2026-08-21,Webinar,Europe,Financial services,Director,21,Yes,2,1,66,Lost,2026-10-11
+L-11503,2026-08-21,Webinar,North America,Software,Individual,124,No,11,20,49,Lost,2026-09-26
+L-11504,2026-08-21,Webinar,North America,Manufacturing,Vice president,4,No,4,7,52,Lost,2026-09-08
+L-11505,2026-08-22,Website form,Europe,Financial services,Manager,229,No,17,7,61,Lost,2026-09-21
+L-11506,2026-08-22,Webinar,North America,Retail,Director,134,No,2,1,45,Lost,2026-09-04
+L-11507,2026-08-22,Website form,Asia Pacific,Retail,Director,12,No,2,13,32,Lost,2026-09-19
+L-11508,2026-08-22,Event,Europe,Retail,Individual,29,Yes,1,0,59,Lost,2026-10-14
+L-11509,2026-08-23,Paid search,Europe,Retail,Individual,194,No,7,1,41,Lost,2026-09-28
+L-11510,2026-08-23,Website form,Europe,Manufacturing,Individual,40,No,5,6,39,Lost,2026-09-26
+L-11511,2026-08-23,Event,North America,Retail,Director,182,Yes,3,0,88,Won,2026-09-14
+L-11512,2026-08-23,Event,Europe,Manufacturing,Individual,91,No,2,12,43,Lost,2026-09-30
+L-11513,2026-08-24,Paid search,North America,Financial services,Director,620,Yes,3,8,100,Lost,2026-10-01
+L-11514,2026-08-24,Event,North America,Retail,Director,155,No,2,10,66,Lost,2026-09-20
+L-11515,2026-08-24,Webinar,North America,Manufacturing,Individual,45,No,10,5,17,Lost,2026-10-14
+L-11516,2026-08-24,Paid search,North America,Financial services,Individual,7,No,2,7,32,Lost,2026-09-23
+L-11517,2026-08-24,Paid search,North America,Software,Individual,35,No,2,4,7,Lost,2026-08-30
+L-11518,2026-08-25,Webinar,North America,Manufacturing,Manager,41,No,6,2,19,Open,
+L-11519,2026-08-25,Webinar,Europe,Financial services,Director,60,No,2,6,37,Lost,2026-09-20
+L-11520,2026-08-25,Paid search,North America,Software,Individual,49,No,6,9,21,Lost,2026-10-16
+L-11521,2026-08-25,Website form,North America,Financial services,Individual,21,Yes,3,10,41,Won,2026-10-20
+L-11522,2026-08-26,Webinar,North America,Financial services,Director,96,No,4,3,58,Lost,2026-11-04
+L-11523,2026-08-26,Event,Asia Pacific,Software,Manager,160,No,2,3,69,Lost,2026-09-20
+L-11524,2026-08-26,Referral,North America,Software,Individual,233,No,3,0,47,Won,2026-09-22
+L-11525,2026-08-26,Website form,Europe,Software,Manager,5,Yes,2,2,50,Lost,2026-10-05
+L-11526,2026-08-27,Referral,North America,Financial services,Manager,85,No,3,1,60,Lost,2026-10-08
+L-11527,2026-08-27,Website form,Europe,Software,Director,50,No,25,6,59,Lost,2026-09-26
+L-11528,2026-08-27,Website form,North America,Software,Manager,77,Yes,1,0,51,Won,2026-09-26
+L-11529,2026-08-27,Event,Europe,Financial services,Director,81,No,1,9,48,Lost,2026-10-02
+L-11530,2026-08-28,Event,North America,Manufacturing,Manager,102,No,2,0,55,Lost,2026-09-27
+L-11531,2026-08-28,Webinar,Europe,Software,Individual,88,Yes,4,3,64,Lost,2026-11-13
+L-11532,2026-08-28,Event,Europe,Healthcare,Individual,81,No,3,6,35,Lost,2026-09-26
+L-11533,2026-08-28,Website form,North America,Software,Individual,98,No,2,0,35,Lost,2026-09-18
+L-11534,2026-08-28,Website form,North America,Manufacturing,Director,2330,Yes,2,9,81,Lost,2026-09-22
+L-11535,2026-08-29,Website form,North America,Financial services,Individual,180,No,3,3,53,Lost,2026-10-25
+L-11536,2026-08-29,Website form,Europe,Retail,Director,356,No,5,4,72,Won,2026-09-11
+L-11537,2026-08-29,Event,Europe,Manufacturing,Manager,136,No,1,8,45,Lost,2026-09-27
+L-11538,2026-08-29,Website form,Europe,Manufacturing,Individual,7,No,5,1,15,Won,2026-09-03
+L-11539,2026-08-30,Webinar,North America,Financial services,Individual,73,No,2,26,19,Lost,2026-10-30
+L-11540,2026-08-30,Website form,North America,Software,Vice president,45,No,5,0,55,Lost,2026-10-02
+L-11541,2026-08-30,Paid search,North America,Healthcare,Vice president,22,No,7,2,40,Lost,2026-10-31
+L-11542,2026-08-30,Referral,North America,Healthcare,Vice president,65,No,3,2,52,Lost,2026-10-13
+L-11543,2026-08-31,Event,North America,Manufacturing,Individual,77,No,5,0,36,Lost,2026-10-29
+L-11544,2026-08-31,Webinar,Asia Pacific,Manufacturing,Director,273,No,3,2,68,Lost,2026-10-12
+L-11545,2026-08-31,Webinar,Europe,Financial services,Individual,243,No,12,1,45,Lost,2026-09-10
+L-11546,2026-08-31,Website form,North America,Manufacturing,Director,32,Yes,5,3,59,Won,2026-10-26
+L-11547,2026-09-01,Website form,North America,Software,Individual,54,No,2,14,8,Lost,2026-10-13
+L-11548,2026-09-01,Event,Europe,Manufacturing,Manager,10,No,3,1,12,Lost,2026-10-01
+L-11549,2026-09-01,Webinar,Europe,Software,Manager,152,No,4,0,28,Lost,2026-10-11
+L-11550,2026-09-01,Paid search,North America,Manufacturing,Individual,165,No,3,1,26,Lost,2026-09-18
+L-11551,2026-09-01,Website form,North America,Software,Individual,189,Yes,4,0,54,Lost,2026-09-14
+L-11552,2026-09-02,Website form,North America,Financial services,Individual,343,Yes,1,10,49,Lost,2026-10-19
+L-11553,2026-09-02,Website form,Europe,Healthcare,Vice president,304,No,1,3,51,Lost,2026-10-03
+L-11554,2026-09-02,Event,North America,Manufacturing,Manager,109,Yes,1,7,53,Lost,2026-11-09
+L-11555,2026-09-02,Paid search,Europe,Manufacturing,Director,246,No,13,0,64,Lost,2026-09-28
+L-11556,2026-09-03,Website form,North America,Manufacturing,Manager,25,Yes,8,0,40,Won,2026-11-03
+L-11557,2026-09-03,Event,Europe,Manufacturing,Manager,332,No,4,2,55,Lost,2026-09-20
+L-11558,2026-09-03,Paid search,North America,Financial services,Director,10,No,10,0,30,Lost,2026-10-14
+L-11559,2026-09-03,Paid search,Europe,Retail,Individual,394,No,6,2,39,Lost,2026-10-03
+L-11560,2026-09-04,Webinar,Asia Pacific,Healthcare,Vice president,240,No,4,4,48,Lost,2026-10-04
+L-11561,2026-09-04,Paid search,Europe,Financial services,Manager,113,No,5,1,63,Lost,2026-10-21
+L-11562,2026-09-04,Webinar,Asia Pacific,Software,Individual,96,No,8,2,21,Lost,2026-09-23
+L-11563,2026-09-04,Event,North America,Software,Manager,13,No,2,12,15,Lost,2026-09-21
+L-11564,2026-09-05,Paid search,Europe,Retail,Manager,8,No,3,3,31,Lost,2026-09-24
+L-11565,2026-09-05,Event,Asia Pacific,Retail,Individual,388,No,7,1,56,Lost,2026-10-13
+L-11566,2026-09-05,Event,North America,Healthcare,Manager,57,No,7,1,55,Lost,2026-10-14
+L-11567,2026-09-05,Paid search,Europe,Healthcare,Individual,56,No,2,6,18,Lost,2026-10-21
+L-11568,2026-09-05,Website form,Asia Pacific,Retail,Individual,419,Yes,1,4,86,Lost,2026-10-06
+L-11569,2026-09-06,Webinar,North America,Healthcare,Director,641,No,3,2,69,Lost,2026-10-03
+L-11570,2026-09-06,Website form,Europe,Software,Individual,1939,No,2,4,63,Lost,2026-10-30
+L-11571,2026-09-06,Referral,Europe,Software,Individual,40,No,3,1,57,Open,
+L-11572,2026-09-06,Paid search,Europe,Software,Manager,380,No,1,1,40,Open,
+L-11573,2026-09-07,Website form,Europe,Retail,Manager,55,Yes,7,0,89,Won,2026-09-29
+L-11574,2026-09-07,Webinar,Europe,Software,Director,46,No,3,2,46,Lost,2026-09-16
+L-11575,2026-09-07,Website form,North America,Manufacturing,Individual,715,Yes,3,0,75,Open,
+L-11576,2026-09-07,Website form,North America,Manufacturing,Manager,941,No,9,1,65,Won,2026-10-15
+L-11577,2026-09-08,Event,North America,Software,Manager,403,No,6,4,51,Lost,2026-10-01
+L-11578,2026-09-08,Website form,Asia Pacific,Software,Vice president,67,No,1,2,65,Won,2026-10-28
+L-11579,2026-09-08,Event,Europe,Software,Vice president,58,No,1,3,44,Lost,2026-10-19
+L-11580,2026-09-08,Webinar,Europe,Manufacturing,Director,94,No,10,1,39,Lost,2026-10-19
+L-11581,2026-09-09,Event,Europe,Healthcare,Director,159,No,3,2,81,Lost,2026-10-04
+L-11582,2026-09-09,Webinar,North America,Healthcare,Manager,97,No,1,3,40,Lost,2026-11-20
+L-11583,2026-09-09,Webinar,North America,Software,Individual,350,No,2,2,15,Lost,2026-10-10
+L-11584,2026-09-09,Referral,Europe,Retail,Vice president,779,No,3,5,79,Lost,2026-10-18
+L-11585,2026-09-10,Referral,Asia Pacific,Software,Manager,225,No,4,0,61,Lost,2026-10-10
+L-11586,2026-09-10,Paid search,Europe,Healthcare,Manager,137,No,2,3,21,Lost,2026-10-05
+L-11587,2026-09-10,Event,Europe,Healthcare,Manager,110,Yes,3,2,77,Lost,2026-11-24
+L-11588,2026-09-10,Event,North America,Software,Director,13,No,1,3,27,Lost,2026-11-10
+L-11589,2026-09-10,Webinar,North America,Healthcare,Manager,32,No,2,0,42,Open,
+L-11590,2026-09-11,Webinar,Europe,Healthcare,Manager,52,No,3,1,29,Lost,2026-11-11
+L-11591,2026-09-11,Website form,North America,Healthcare,Individual,530,No,3,8,45,Lost,2026-10-06
+L-11592,2026-09-11,Website form,North America,Financial services,Director,683,Yes,8,0,97,Won,2026-10-07
+L-11593,2026-09-11,Website form,Europe,Financial services,Individual,8,No,3,4,10,Lost,2026-09-27
+L-11594,2026-09-12,Website form,Europe,Financial services,Director,61,Yes,4,0,69,Open,
+L-11595,2026-09-12,Event,North America,Financial services,Vice president,61,No,2,5,55,Lost,2026-10-05
+L-11596,2026-09-12,Website form,North America,Manufacturing,Manager,77,No,8,4,66,Won,2026-10-28
+L-11597,2026-09-12,Paid search,North America,Retail,Manager,106,No,4,11,38,Lost,2026-09-30
+L-11598,2026-09-13,Paid search,Europe,Software,Manager,121,No,6,1,26,Lost,2026-11-11
+L-11599,2026-09-13,Webinar,North America,Software,Manager,87,No,10,0,54,Lost,2026-10-06
+L-11600,2026-09-13,Paid search,Europe,Software,Manager,108,No,2,1,43,Lost,2026-11-29
+L-11601,2026-09-13,Website form,North America,Healthcare,Director,343,Yes,1,3,76,Lost,2026-11-18
+L-11602,2026-09-14,Paid search,Europe,Manufacturing,Manager,368,No,4,2,57,Lost,2026-10-05
+L-11603,2026-09-14,Event,North America,Financial services,Manager,8,No,16,2,34,Lost,2026-10-13
+L-11604,2026-09-14,Paid search,Asia Pacific,Software,Director,383,Yes,3,1,80,Lost,2026-10-26
+L-11605,2026-09-14,Website form,North America,Manufacturing,Manager,1973,No,14,3,67,Lost,2026-11-09
+L-11606,2026-09-14,Website form,Europe,Retail,Individual,9,No,8,1,14,Lost,2026-11-04
+L-11607,2026-09-15,Webinar,Asia Pacific,Software,Individual,69,No,4,11,12,Lost,2026-10-18
+L-11608,2026-09-15,Website form,North America,Software,Individual,239,No,17,1,33,Lost,2026-11-02
+L-11609,2026-09-15,Event,Europe,Software,Individual,100,No,4,1,48,Lost,2026-10-04
+L-11610,2026-09-15,Paid search,Europe,Healthcare,Manager,15,No,1,1,27,Lost,2026-11-10
+L-11611,2026-09-16,Website form,Europe,Retail,Manager,173,Yes,14,0,79,Lost,2026-11-24
+L-11612,2026-09-16,Paid search,Europe,Software,Director,4,No,3,5,34,Lost,2026-10-31
+L-11613,2026-09-16,Event,North America,Manufacturing,Individual,1032,No,5,7,56,Lost,2026-10-10
+L-11614,2026-09-16,Website form,Europe,Manufacturing,Manager,12,No,2,0,26,Lost,2026-11-16
+L-11615,2026-09-17,Paid search,North America,Software,Manager,22,No,4,2,25,Lost,2026-09-30
+L-11616,2026-09-17,Webinar,North America,Healthcare,Individual,12,No,6,9,23,Lost,2026-10-06
+L-11617,2026-09-17,Website form,North America,Software,Vice president,43,Yes,5,0,90,Won,2026-10-21
+L-11618,2026-09-17,Event,Europe,Healthcare,Individual,240,No,4,3,46,Lost,2026-11-14
+L-11619,2026-09-18,Paid search,Asia Pacific,Healthcare,Manager,107,No,9,4,72,Lost,2026-11-04
+L-11620,2026-09-18,Webinar,North America,Manufacturing,Individual,55,No,8,3,13,Lost,2026-10-12
+L-11621,2026-09-18,Webinar,Europe,Software,Director,89,No,6,9,39,Lost,2026-10-20
+L-11622,2026-09-18,Referral,Asia Pacific,Healthcare,Director,1391,No,2,1,80,Won,2026-10-06
+L-11623,2026-09-18,Paid search,North America,Retail,Manager,65,No,2,0,57,Lost,2026-11-26
+L-11624,2026-09-19,Website form,Asia Pacific,Healthcare,Vice president,241,Yes,8,3,74,Open,
+L-11625,2026-09-19,Paid search,North America,Manufacturing,Manager,34,No,1,0,34,Lost,2026-10-09
+L-11626,2026-09-19,Paid search,North America,Retail,Individual,61,Yes,2,7,57,Lost,2026-10-15
+L-11627,2026-09-19,Website form,Asia Pacific,Software,Manager,40,No,3,3,38,Lost,2026-10-28
+L-11628,2026-09-20,Website form,North America,Healthcare,Individual,20,No,4,0,11,Lost,2026-10-28
+L-11629,2026-09-20,Website form,Asia Pacific,Software,Individual,18,No,3,0,25,Lost,2026-10-28
+L-11630,2026-09-20,Paid search,North America,Financial services,Manager,349,No,3,2,61,Lost,2026-10-10
+L-11631,2026-09-20,Paid search,Asia Pacific,Healthcare,Director,144,No,1,0,67,Won,2026-10-04
+L-11632,2026-09-21,Website form,Europe,Manufacturing,Manager,50,Yes,2,11,68,Lost,2026-10-19
+L-11633,2026-09-21,Website form,North America,Software,Individual,187,Yes,1,1,56,Lost,2026-10-15
+L-11634,2026-09-21,Referral,North America,Software,Individual,94,No,1,3,48,Lost,2026-11-02
+L-11635,2026-09-21,Paid search,Europe,Software,Manager,76,No,2,4,43,Lost,2026-11-23
+L-11636,2026-09-22,Website form,Europe,Financial services,Individual,10,Yes,1,7,28,Lost,2026-10-08
+L-11637,2026-09-22,Webinar,Europe,Manufacturing,Individual,125,No,1,0,43,Lost,2026-10-10
+L-11638,2026-09-22,Event,Europe,Financial services,Director,42,No,1,0,53,Won,2026-11-08
+L-11639,2026-09-22,Paid search,North America,Financial services,Individual,35,No,2,0,29,Lost,2026-10-09
+L-11640,2026-09-22,Webinar,Europe,Software,Individual,227,No,3,18,52,Lost,2026-10-10
+L-11641,2026-09-23,Webinar,North America,Retail,Individual,5,No,4,3,15,Lost,2026-10-26
+L-11642,2026-09-23,Paid search,North America,Financial services,Manager,110,No,2,7,66,Lost,2026-10-21
+L-11643,2026-09-23,Event,North America,Retail,Manager,46,No,1,8,26,Open,
+L-11644,2026-09-23,Event,North America,Financial services,Manager,8,No,1,1,29,Lost,2026-10-16
+L-11645,2026-09-24,Webinar,Asia Pacific,Software,Individual,69,No,1,5,24,Lost,2026-11-09
+L-11646,2026-09-24,Website form,Asia Pacific,Healthcare,Director,153,No,6,15,61,Won,2026-10-10
+L-11647,2026-09-24,Website form,Asia Pacific,Manufacturing,Director,342,Yes,2,5,77,Won,2026-10-01
+L-11648,2026-09-24,Website form,Asia Pacific,Healthcare,Individual,302,No,1,0,26,Lost,2026-10-29
+L-11649,2026-09-25,Referral,Asia Pacific,Manufacturing,Individual,70,No,6,8,56,Lost,2026-10-30
+L-11650,2026-09-25,Website form,Asia Pacific,Retail,Manager,74,No,1,21,61,Lost,2026-10-25
+L-11651,2026-09-25,Webinar,North America,Software,Vice president,261,Yes,3,6,66,Lost,2026-10-31
+L-11652,2026-09-25,Referral,Europe,Retail,Vice president,47,No,2,4,72,Lost,2026-10-22
+L-11653,2026-09-26,Website form,Asia Pacific,Financial services,Individual,27,Yes,2,1,38,Lost,2026-10-29
+L-11654,2026-09-26,Event,North America,Software,Individual,7,No,4,2,29,Lost,2026-11-18
+L-11655,2026-09-26,Website form,Europe,Healthcare,Individual,43,No,1,1,31,Open,
+L-11656,2026-09-26,Website form,North America,Financial services,Director,450,No,7,0,46,Lost,2026-10-22
+L-11657,2026-09-27,Paid search,North America,Retail,Individual,79,No,12,0,29,Lost,2026-10-31
+L-11658,2026-09-27,Paid search,Europe,Manufacturing,Manager,1993,No,2,0,70,Open,
+L-11659,2026-09-27,Website form,Europe,Manufacturing,Individual,50,Yes,4,3,72,Lost,2026-11-14
+L-11660,2026-09-27,Webinar,North America,Manufacturing,Manager,927,No,1,0,53,Open,
+L-11661,2026-09-27,Website form,North America,Healthcare,Manager,196,No,10,3,62,Lost,2026-11-30
+L-11662,2026-09-28,Event,Europe,Financial services,Manager,68,No,5,0,43,Lost,2026-11-16
+L-11663,2026-09-28,Webinar,Europe,Retail,Individual,180,No,2,0,16,Open,
+L-11664,2026-09-28,Website form,North America,Financial services,Manager,101,No,2,22,42,Open,
+L-11665,2026-09-28,Webinar,North America,Manufacturing,Manager,185,No,5,1,36,Won,2026-11-06
+L-11666,2026-09-29,Webinar,Asia Pacific,Financial services,Individual,173,Yes,12,2,42,Lost,2026-11-16
+L-11667,2026-09-29,Referral,Europe,Software,Individual,104,No,1,5,44,Lost,2026-11-23
+L-11668,2026-09-29,Paid search,North America,Manufacturing,Vice president,283,No,2,3,66,Lost,2026-11-19
+L-11669,2026-09-29,Webinar,Europe,Manufacturing,Manager,103,Yes,12,3,44,Won,2026-10-31
+L-11670,2026-09-30,Referral,Europe,Manufacturing,Individual,33,No,3,0,68,Lost,2026-11-14
+L-11671,2026-09-30,Event,Asia Pacific,Software,Manager,45,Yes,5,1,74,Lost,2026-11-01
+L-11672,2026-09-30,Paid search,North America,Healthcare,Individual,317,No,12,4,35,Lost,2026-11-08
+L-11673,2026-09-30,Website form,Europe,Manufacturing,Individual,102,No,7,1,19,Lost,2026-11-12
+L-11674,2026-10-01,Website form,North America,Healthcare,Manager,18,No,4,11,29,Lost,2026-10-15
+L-11675,2026-10-01,Website form,Europe,Healthcare,Individual,53,Yes,1,0,56,Lost,2026-11-15
+L-11676,2026-10-01,Paid search,Asia Pacific,Financial services,Manager,69,No,4,4,26,Open,
+L-11677,2026-10-01,Website form,Europe,Software,Manager,208,No,2,13,63,Open,
+L-11678,2026-10-01,Website form,Europe,Healthcare,Manager,460,No,6,4,45,Open,
+L-11679,2026-10-02,Website form,North America,Healthcare,Individual,120,Yes,1,0,52,Lost,2026-11-11
+L-11680,2026-10-02,Webinar,Europe,Financial services,Manager,31,No,7,3,31,Open,
+L-11681,2026-10-02,Website form,Europe,Software,Director,240,No,3,4,43,Lost,2026-11-12
+L-11682,2026-10-02,Event,Europe,Manufacturing,Manager,667,No,3,4,94,Lost,2026-11-02
+L-11683,2026-10-03,Website form,Europe,Financial services,Individual,148,Yes,2,14,48,Lost,2026-11-21
+L-11684,2026-10-03,Website form,North America,Manufacturing,Manager,59,Yes,5,1,69,Lost,2026-10-19
+L-11685,2026-10-03,Webinar,Europe,Manufacturing,Individual,778,No,1,2,44,Open,
+L-11686,2026-10-03,Webinar,North America,Financial services,Individual,92,No,11,14,32,Lost,2026-10-29
+L-11687,2026-10-04,Paid search,Europe,Software,Manager,293,No,2,2,59,Lost,2026-11-08
+L-11688,2026-10-04,Webinar,Europe,Manufacturing,Manager,34,No,6,0,24,Lost,2026-10-15
+L-11689,2026-10-04,Website form,Europe,Financial services,Individual,549,No,4,4,64,Lost,2026-11-04
+L-11690,2026-10-04,Paid search,North America,Manufacturing,Vice president,72,No,12,2,63,Lost,2026-11-14
+L-11691,2026-10-05,Webinar,North America,Financial services,Director,26,No,7,1,43,Lost,2026-11-21
+L-11692,2026-10-05,Event,North America,Software,Director,160,No,2,1,65,Lost,2026-10-25
+L-11693,2026-10-05,Webinar,Asia Pacific,Manufacturing,Individual,295,No,8,3,34,Lost,2026-11-24
+L-11694,2026-10-05,Webinar,North America,Financial services,Manager,436,No,4,0,58,Lost,2026-10-23
+L-11695,2026-10-05,Event,Asia Pacific,Healthcare,Director,371,No,9,7,61,Won,2026-10-24
+L-11696,2026-10-06,Website form,Asia Pacific,Healthcare,Individual,691,No,8,2,62,Lost,2026-10-26
+L-11697,2026-10-06,Referral,Europe,Retail,Director,17,No,6,4,68,Won,2026-10-22
+L-11698,2026-10-06,Referral,North America,Healthcare,Individual,335,No,1,1,54,Lost,2026-10-16
+L-11699,2026-10-06,Website form,Europe,Financial services,Director,34,Yes,3,13,54,Lost,2026-11-01
+L-11700,2026-10-07,Referral,Asia Pacific,Retail,Individual,263,No,6,3,61,Lost,2026-10-31
+L-11701,2026-10-07,Event,North America,Healthcare,Individual,67,No,4,0,36,Lost,2026-10-27
+L-11702,2026-10-07,Event,Europe,Healthcare,Individual,280,No,4,0,53,Lost,2026-11-03
+L-11703,2026-10-07,Referral,North America,Software,Manager,188,No,17,5,45,Lost,2026-11-15
+L-11704,2026-10-08,Website form,Asia Pacific,Software,Director,167,No,5,3,36,Lost,2026-10-26
+L-11705,2026-10-08,Event,North America,Healthcare,Director,29,No,1,15,31,Lost,2026-11-18
+L-11706,2026-10-08,Paid search,Europe,Manufacturing,Individual,344,Yes,11,1,51,Lost,2026-11-01
+L-11707,2026-10-08,Website form,Europe,Software,Individual,40,No,5,1,42,Lost,2026-10-25
+L-11708,2026-10-09,Event,Europe,Healthcare,Individual,136,No,11,6,45,Open,
+L-11709,2026-10-09,Website form,North America,Healthcare,Director,17,Yes,2,1,63,Lost,2026-11-05
+L-11710,2026-10-09,Webinar,Europe,Financial services,Director,696,No,1,0,53,Lost,2026-11-16
+L-11711,2026-10-09,Website form,North America,Healthcare,Director,248,No,11,0,65,Lost,2026-10-23
+L-11712,2026-10-09,Website form,North America,Financial services,Vice president,152,No,2,2,61,Won,2026-11-17
+L-11713,2026-10-10,Referral,Europe,Retail,Individual,10,No,3,6,18,Lost,2026-11-15
+L-11714,2026-10-10,Referral,North America,Financial services,Manager,22,Yes,4,6,67,Lost,2026-11-18
+L-11715,2026-10-10,Website form,Asia Pacific,Healthcare,Individual,10,Yes,2,0,32,Open,
+L-11716,2026-10-10,Referral,Europe,Manufacturing,Vice president,95,No,1,0,74,Lost,2026-10-28
+L-11717,2026-10-11,Referral,Asia Pacific,Manufacturing,Individual,1971,No,2,6,59,Won,2026-11-06
+L-11718,2026-10-11,Website form,Asia Pacific,Software,Manager,362,No,4,7,43,Lost,2026-11-01
+L-11719,2026-10-11,Webinar,North America,Software,Manager,53,No,2,1,34,Lost,2026-11-18
+L-11720,2026-10-11,Paid search,North America,Retail,Individual,608,Yes,16,0,49,Lost,2026-11-26
+L-11721,2026-10-12,Website form,Europe,Financial services,Director,153,Yes,10,8,75,Open,
+L-11722,2026-10-12,Website form,North America,Healthcare,Individual,112,No,4,9,15,Lost,2026-11-06
+L-11723,2026-10-12,Website form,Asia Pacific,Software,Director,816,Yes,4,0,85,Lost,2026-11-30
+L-11724,2026-10-12,Paid search,Europe,Retail,Individual,44,No,34,6,21,Lost,2026-10-28
+L-11725,2026-10-13,Website form,Asia Pacific,Financial services,Vice president,36,Yes,2,4,64,Lost,2026-11-08
+L-11726,2026-10-13,Website form,North America,Software,Manager,66,No,2,19,42,Open,
+L-11727,2026-10-13,Website form,North America,Manufacturing,Individual,3295,No,4,3,43,Lost,2026-11-21
+L-11728,2026-10-13,Event,Europe,Manufacturing,Individual,4,Yes,3,3,28,Lost,2026-11-05
+L-11729,2026-10-14,Referral,North America,Software,Manager,10,Yes,2,1,69,Lost,2026-10-30
+L-11730,2026-10-14,Website form,Europe,Healthcare,Individual,261,Yes,1,1,30,Open,
+L-11731,2026-10-14,Paid search,North America,Healthcare,Manager,76,No,1,9,42,Lost,2026-11-29
+L-11732,2026-10-14,Referral,North America,Software,Individual,49,No,7,0,34,Won,2026-11-26
+L-11733,2026-10-14,Paid search,Europe,Manufacturing,Manager,63,No,4,3,41,Lost,2026-11-02
+L-11734,2026-10-15,Referral,North America,Retail,Manager,9,No,9,0,22,Open,
+L-11735,2026-10-15,Website form,North America,Financial services,Vice president,16,No,5,1,55,Open,
+L-11736,2026-10-15,Website form,Europe,Software,Manager,682,Yes,4,1,80,Won,2026-11-25
+L-11737,2026-10-15,Paid search,North America,Healthcare,Manager,494,No,4,0,33,Open,
+L-11738,2026-10-16,Event,North America,Healthcare,Individual,9,No,7,6,20,Open,
+L-11739,2026-10-16,Website form,Europe,Software,Manager,176,No,2,2,42,Lost,2026-11-07
+L-11740,2026-10-16,Website form,North America,Retail,Individual,58,No,1,10,12,Lost,2026-11-16
+L-11741,2026-10-16,Website form,North America,Retail,Director,83,No,5,2,46,Lost,2026-10-29
+L-11742,2026-10-17,Paid search,North America,Financial services,Manager,121,No,3,1,52,Lost,2026-11-15
+L-11743,2026-10-17,Website form,Asia Pacific,Healthcare,Individual,12,Yes,2,8,48,Lost,2026-11-22
+L-11744,2026-10-17,Event,North America,Software,Manager,367,No,9,2,53,Lost,2026-11-30
+L-11745,2026-10-17,Paid search,North America,Financial services,Director,325,No,3,0,40,Lost,2026-11-19
+L-11746,2026-10-18,Webinar,North America,Retail,Manager,386,No,2,10,42,Lost,2026-11-17
+L-11747,2026-10-18,Event,Europe,Software,Manager,116,No,2,0,46,Open,
+L-11748,2026-10-18,Paid search,Asia Pacific,Software,Manager,52,No,3,3,36,Open,
+L-11749,2026-10-18,Event,North America,Financial services,Vice president,399,No,4,4,67,Lost,2026-11-08
+L-11750,2026-10-18,Paid search,North America,Healthcare,Manager,32,No,1,0,30,Lost,2026-11-23
+L-11751,2026-10-19,Webinar,North America,Software,Manager,70,No,8,3,39,Lost,2026-11-28
+L-11752,2026-10-19,Referral,Europe,Healthcare,Manager,30,No,3,2,43,Lost,2026-11-14
+L-11753,2026-10-19,Website form,Europe,Healthcare,Vice president,393,Yes,3,2,100,Won,2026-11-27
+L-11754,2026-10-19,Website form,Europe,Software,Individual,179,No,2,15,51,Open,
+L-11755,2026-10-20,Webinar,Europe,Financial services,Manager,58,No,4,3,41,Open,
+L-11756,2026-10-20,Website form,North America,Manufacturing,Individual,55,Yes,1,2,56,Open,
+L-11757,2026-10-20,Webinar,Europe,Software,Individual,54,No,7,9,34,Open,
+L-11758,2026-10-20,Paid search,Europe,Software,Manager,120,Yes,6,2,58,Lost,2026-11-11
+L-11759,2026-10-21,Webinar,Europe,Retail,Individual,39,No,11,0,6,Open,
+L-11760,2026-10-21,Event,Europe,Software,Manager,469,No,5,0,48,Lost,2026-11-12
+L-11761,2026-10-21,Paid search,Europe,Software,Manager,15,No,3,0,45,Open,
+L-11762,2026-10-21,Referral,North America,Manufacturing,Individual,2501,No,6,0,73,Lost,2026-11-12
+L-11763,2026-10-22,Webinar,Europe,Software,Director,417,No,2,2,58,Open,
+L-11764,2026-10-22,Paid search,Europe,Retail,Individual,118,No,4,4,43,Lost,2026-11-07
+L-11765,2026-10-22,Website form,North America,Retail,Manager,100,No,1,8,59,Open,
+L-11766,2026-10-22,Website form,North America,Software,Vice president,354,Yes,4,0,78,Lost,2026-11-06
+L-11767,2026-10-22,Paid search,Europe,Healthcare,Director,20,No,4,5,58,Lost,2026-11-19
+L-11768,2026-10-23,Event,Europe,Healthcare,Manager,218,No,1,2,60,Open,
+L-11769,2026-10-23,Referral,Europe,Software,Vice president,64,No,2,14,65,Lost,2026-11-13
+L-11770,2026-10-23,Website form,Asia Pacific,Financial services,Manager,46,Yes,3,1,69,Open,
+L-11771,2026-10-23,Paid search,North America,Manufacturing,Vice president,129,No,1,6,56,Lost,2026-11-25
+L-11772,2026-10-24,Webinar,Asia Pacific,Manufacturing,Manager,22,No,9,0,34,Lost,2026-11-20
+L-11773,2026-10-24,Paid search,North America,Healthcare,Manager,10,No,3,0,23,Lost,2026-11-18
+L-11774,2026-10-24,Referral,Europe,Software,Manager,349,No,1,4,54,Lost,2026-11-27
+L-11775,2026-10-24,Webinar,Europe,Financial services,Manager,30,Yes,2,1,43,Open,
+L-11776,2026-10-25,Website form,Asia Pacific,Financial services,Individual,47,No,7,0,25,Open,
+L-11777,2026-10-25,Webinar,Europe,Healthcare,Individual,273,No,3,3,36,Lost,2026-11-21
+L-11778,2026-10-25,Webinar,Asia Pacific,Financial services,Individual,55,No,6,7,23,Open,
+L-11779,2026-10-25,Website form,Europe,Manufacturing,Manager,19,Yes,5,4,60,Lost,2026-11-22
+L-11780,2026-10-26,Website form,Asia Pacific,Retail,Individual,32,No,19,0,28,Lost,2026-11-12
+L-11781,2026-10-26,Website form,Europe,Software,Individual,334,No,5,2,45,Open,
+L-11782,2026-10-26,Website form,Europe,Financial services,Individual,53,Yes,1,0,67,Lost,2026-11-25
+L-11783,2026-10-26,Referral,Europe,Software,Individual,45,No,2,0,36,Lost,2026-11-27
+L-11784,2026-10-26,Paid search,North America,Retail,Individual,52,No,3,7,33,Open,
+L-11785,2026-10-27,Webinar,Europe,Financial services,Individual,823,Yes,4,0,53,Lost,2026-11-25
+L-11786,2026-10-27,Paid search,North America,Retail,Manager,75,No,5,4,47,Lost,2026-11-26
+L-11787,2026-10-27,Website form,Europe,Financial services,Manager,90,No,4,3,52,Lost,2026-11-22
+L-11788,2026-10-27,Website form,Asia Pacific,Retail,Manager,153,No,4,6,74,Lost,2026-11-27
+L-11789,2026-10-28,Referral,Europe,Retail,Vice president,151,Yes,6,1,100,Open,
+L-11790,2026-10-28,Website form,North America,Manufacturing,Manager,99,Yes,18,0,70,Lost,2026-11-17
+L-11791,2026-10-28,Website form,Europe,Software,Individual,108,No,3,3,29,Lost,2026-11-17
+L-11792,2026-10-28,Website form,Europe,Financial services,Manager,63,No,4,2,48,Open,
+L-11793,2026-10-29,Webinar,North America,Software,Individual,206,No,1,0,22,Lost,2026-11-24
+L-11794,2026-10-29,Referral,Europe,Retail,Individual,31,No,3,0,47,Open,
+L-11795,2026-10-29,Paid search,North America,Retail,Director,57,No,2,7,64,Lost,2026-11-28
+L-11796,2026-10-29,Event,Europe,Manufacturing,Director,145,No,1,1,62,Open,
+L-11797,2026-10-30,Website form,North America,Software,Individual,137,No,3,7,27,Open,
+L-11798,2026-10-30,Website form,Asia Pacific,Retail,Individual,69,No,2,8,31,Open,
+L-11799,2026-10-30,Event,Europe,Financial services,Director,591,No,2,10,72,Lost,2026-11-23
+L-11800,2026-10-30,Website form,Europe,Healthcare,Manager,34,Yes,1,6,89,Open,

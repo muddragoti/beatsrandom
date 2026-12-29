@@ -1,0 +1,8 @@
+export * from "./types.js";
+export { analyze, type Options } from "./analyze.js";
+export { InputError, parseCsv } from "./csv.js";
+export { detectMapping, distinct, guessOutcome, columnValues, type OutcomeGuess } from "./columns.js";
+export { auc, comparePaired, compareIndependent, type PairedResult } from "./auc.js";
+export { capacityAt } from "./lift.js";
+export { picks, MIN_WINS, MIN_LOSSES } from "./verdict.js";
+export { shareFacts, shareSvg, toMarkdown, challengerText, type ShareFacts } from "./share.js";

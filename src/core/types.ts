@@ -1,0 +1,124 @@
+/** A parsed spreadsheet. Every cell is kept as text until a column is interpreted. */
+export interface Table {
+  headers: string[];
+  rows: string[][];
+  delimiter: string;
+  warnings: string[];
+}
+
+/** Which column plays which part. Indexes into `Table.headers`; -1 means "not provided". */
+export interface Mapping {
+  score: number;
+  outcome: number;
+  created: number;
+  outcomeDate: number;
+  segment: number;
+  /** Outcome values (trimmed, lower case) that count as a win. */
+  won: string[];
+  /** Outcome values that count as a loss. Anything in neither list is left out. */
+  lost: string[];
+  /** Treat every filled outcome cell as a win and every blank one as a loss. */
+  filledMeansWon: boolean;
+}
+
+export interface Interval { low: number; high: number }
+
+export interface AucResult extends Interval {
+  auc: number;
+  se: number;
+  wins: number;
+  losses: number;
+}
+
+export type VerdictKind =
+  | "not-enough-data" | "backwards" | "no-better" | "cannot-tell" | "barely" | "useful" | "strong" | "too-good";
+
+export interface Verdict { kind: VerdictKind; title: string; detail: string }
+
+export interface Band {
+  label: string;
+  leads: number;
+  wins: number;
+  rate: number;
+  low: number;
+  high: number;
+  /** Win rate divided by the overall win rate. */
+  lift: number;
+}
+
+export interface CapacityPoint {
+  share: number;
+  leads: number;
+  /** Expected wins found when working this many leads in score order. */
+  found: number;
+  low: number;
+  high: number;
+  /** Wins found when working the same number of leads in random order. */
+  random: number;
+}
+
+export interface Leak {
+  column: string;
+  level: "leak" | "check";
+  reason: string;
+  /** Share of win/loss pairs this column alone ranks correctly, 0.5 to 1. */
+  power: number;
+}
+
+export interface Rule { column: string; bands: { label: string; points: number }[] }
+
+export interface Challenger {
+  rules: Rule[];
+  split: "time" | "random";
+  trainLeads: number;
+  testLeads: number;
+  testWins: number;
+  score: AucResult;
+  challenger: AucResult;
+  /** Challenger minus current score, on the same held-out leads. */
+  difference: number;
+  differenceLow: number;
+  differenceHigh: number;
+  pValue: number;
+  verdict: "challenger-wins" | "score-wins" | "no-clear-difference";
+}
+
+export interface Cohort { label: string; leads: number; wins: number; result: AucResult | null; immature: boolean }
+
+export interface Segment { name: string; leads: number; wins: number; result: AucResult | null; adjustedP: number | null; flagged: boolean }
+
+export interface CalibrationBin { predicted: number; observed: number; leads: number; low: number; high: number }
+
+export interface Maturity {
+  medianDays: number;
+  p90Days: number;
+  immatureLeads: number;
+  matured: AucResult | null;
+}
+
+export interface Report {
+  version: 1;
+  rowsRead: number;
+  leads: number;
+  wins: number;
+  losses: number;
+  excluded: { reason: string; count: number }[];
+  scoreKind: ScoreKind;
+  distinctScores: number;
+  result: AucResult | null;
+  verdict: Verdict;
+  bands: Band[];
+  bandsAre: "tenths" | "values";
+  capacity: CapacityPoint[];
+  calibration: CalibrationBin[] | null;
+  cohorts: Cohort[];
+  cohortTrend: { early: AucResult; late: AucResult; pValue: number } | null;
+  maturity: Maturity | null;
+  segments: Segment[];
+  leaks: Leak[];
+  challenger: Challenger | null;
+  challengerSkipped: string | null;
+  warnings: string[];
+}
+
+export type ScoreKind = "number" | "percent" | "grade" | "word";

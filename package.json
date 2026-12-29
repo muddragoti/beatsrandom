@@ -1,0 +1,66 @@
+{
+  "name": "beatsrandom",
+  "version": "0.1.0",
+  "description": "Does your lead score beat a coin flip? Audit any lead score from a CSV, in your browser or your terminal.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "beatsrandom": "dist/cli/main.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/core/index.d.ts",
+      "default": "./dist/core/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "demo/*.csv",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "sideEffects": false,
+  "keywords": [
+    "lead-scoring",
+    "revops",
+    "gtm",
+    "auc",
+    "sales",
+    "marketing",
+    "hubspot",
+    "salesforce",
+    "data-leakage"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run build:lib && npm run build:web",
+    "build:lib": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "build:web": "vite build",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:e2e": "node test/e2e/walk.mjs",
+    "demo:data": "node demo/generate.mjs",
+    "bench:bank": "node bench/bank.mjs",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "prepack": "npm run build:lib"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@fontsource-variable/gabarito": "^6.0.0",
+    "@fontsource-variable/instrument-sans": "^6.0.0",
+    "@fontsource/gabarito": "^6.0.0",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "fast-check": "^5.0.1",
+    "playwright-core": "^1.66.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.79.0",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

@@ -28,8 +28,13 @@ The cut-offs at 5, 60, 75 and 95 are judgement calls.
 **When a file can be read two ways.** The whole answer is worked out both ways. If the verdicts match, the report says which reading it used. If not, there is no verdict, only the question to settle. (`analyze.ts`) This covers:
 
 - **Numbers.** "1,234" can be 1,234 or a little over 1. Clear values in the same column, such as "12,5" or "1.234,5", settle it. So do whole numbers from 100 to 999 with none of 1,000 or more left unmarked. In a comma-separated file "1.234" stays in doubt.
-- **The outcome.** Two columns that both look like won or lost.
+- **The outcome.** Every other column that looks like won or lost. A yes or no column with an unrelated name, such as "Do Not Call", is never taken for the outcome.
+- **The score.** Every other column of numbers, grades or words with a name such as "rating" or "probability". One called "lead score" is tried first.
 - **Repeated leads.** Exact copies of a row are counted once when the file has an ID, email or name. Other rows with the same ID or email are counted, but the answer is also worked out with each lead once.
+
+**Open leads behind a plain "no".** When losses are marked only by "no", 0 or a blank, a "no" can mean "not yet". A yes or no column called "Closed" or "Lost", or else a stage or status column that has a word for lost or says "Closed", then decides: rows that are neither won, lost nor closed there are left out and counted. Stage names may carry the name of their pipeline, as in "Closed won (Sales Pipeline)". If the file has no such column, the report warns that the "no" rows may include open leads. (`openColumn` in `columns.ts`)
+
+**A quote mark in the wrong place.** One stray `"` can swallow hundreds of rows into one cell. The file is refused, with the line number, if the mark is never closed, if text follows the closing mark of a cell that spans lines, or if three or more whole lines inside a cell each split into as many cells as the header. A mark that swallows only a few rows can still get through. "NA" is a blank in columns of numbers and dates, and a value elsewhere, since it can mean North America.
 
 **Why 30.** With many losses, the standard error of the AUC near 0.5 is about √(1 ÷ (12 × wins)), or 0.053 at 30 wins. A score that truly picks 65 in 100 is then nearly three standard errors from a coin. In our simulation with 600 losses it was told apart 76% of the time at 30 wins and 40% at 10. With only 30 of *each* the odds are lower, so "too close to call" is a common and correct answer there.
 
@@ -74,7 +79,7 @@ It needs 40 wins to learn from and 20 to test on. Points are added as if columns
 
 A period or group needs 10 wins and 10 losses to be shown. Older and newer halves are compared with a z-test on two independent AUCs.
 
-Each group is compared with everyone else, and the p-values are Holm-adjusted for the number of groups. Both comparisons are made on the logit scale, where the error of an AUC near 100 is more even. A flawless group gets half a wrong pair and the Hanley and McNeil (1982) standard error, because DeLong gives it none. (`compareIndependent` in `auc.ts`)
+Each group is compared with everyone else, and the p-values are Holm-adjusted for the number of groups. Two groups are simply compared with each other, which is one test and needs no adjusting. The 12 largest groups are always listed. Beyond those, every group with enough results is compared too, up to the 50 largest. The report says how many were left out. Both comparisons are made on the logit scale, where the error of an AUC near 100 is more even. A flawless group gets half a wrong pair and the Hanley and McNeil (1982) standard error, because DeLong gives it none. (`compareIndependent` in `auc.ts`)
 
 How often does it cry wolf? In `npm run bench:groups` every group is truly the same, so any flag is wrong. The aim is 5% of files. One lead in four is won, 1,000 files per cell:
 
@@ -90,11 +95,11 @@ The worst is 7.0%, for a very strong score split into ten groups. Before the mov
 
 It also misses real differences. When one group truly picked 50 and the rest 75, with 15 wins and 45 losses each, it was missed in 48% of 1,000 files. So the report says "not clearly different", never "the same", and "too few results to compare" where nothing was tested.
 
-**Unsettled leads.** Nine in ten wins close within some number of days. Leads younger than that have not had a fair chance to be won. If they are more than 10% of the file, the whole report leaves them out, says how many, and gives the figure with them for comparison. Otherwise they are marked, and the result is repeated without them. The points table never uses them. This needs created and close dates and at least 20 dated wins. The 10% is a judgement call. Recent wins are mostly quick ones, so the waiting time may be put a little too short.
+**Unsettled leads.** Nine in ten wins close within some number of days. Leads younger than that have not had a fair chance to be won. If they are more than 10% of the file, the whole report leaves them out, says how many, and gives the figure with them for comparison. Otherwise they are marked, and the result is repeated without them. The points table never uses them. This needs created and close dates and at least 20 dated wins. The file is taken to reach as far as its newest created date or win. Close dates of leads that were not won are ignored, because they may only be expected, and so are dates later than today. "Create date" is preferred over a plain "date", and "close" or "won" over "converted". Dates of the last activity, a change or a first conversion are never used. The 10% is a judgement call. Recent wins are mostly quick ones, so the waiting time may be put a little too short.
 
 ## Can you take the number literally?
 
-Shown only if the score looks like a probability: values between 0 and 1, or up to 100 with a percent sign or a name such as "probability". Leads are put in ten equal groups and the predicted rate is set against the actual one.
+Shown only if the score looks like a probability: numbers between 0 and 1, percentages, or numbers with a name such as "probability" that run past 50 and not past 100. Words, grades and 1 to 10 scales are never read as a chance. The 50 is a judgement call. Leads are put in ten equal groups and the predicted rate is set against the actual one.
 
 ## Checking all this
 

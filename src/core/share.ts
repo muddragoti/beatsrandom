@@ -43,6 +43,9 @@ ${coins.join("")}
 </svg>`;
 }
 
+/** "a, b and c". */
+export const listed = (x: string[]): string => (x.length < 3 ? x.join(" and ") : `${x.slice(0, -1).join(", ")} and ${x.at(-1)}`);
+
 /** "a to b", or one value when both ends print the same. */
 export const between = (low: number, high: number, show: (x: number) => string): string => (show(low) === show(high) ? show(low) : `${show(low)} to ${show(high)}`);
 
@@ -53,6 +56,7 @@ export function toMarkdown(r: Report): string {
   const o: string[] = ["# Does our lead score beat a coin flip?", "", `**${r.verdict.title}.** ${r.verdict.detail}`, ""];
   o.push(`${int(r.leads)} finished leads, ${int(r.wins)} won, ${int(r.losses)} lost.`);
   if (r.excluded.length) o.push(`Left out: ${r.excluded.map((e) => `${int(e.count)} (${e.reason})`).join("; ")}.`);
+  o.push("", columnsText(r));
   const young = settledText(r);
   if (young) o.push("", young);
   if (r.result && answered(r)) {
@@ -74,6 +78,10 @@ export function toMarkdown(r: Report): string {
       `${splitText(c)} Difference ${(c.difference * 100).toFixed(1)}, range ${between(c.differenceLow, c.differenceHigh, (x) => (x * 100).toFixed(1))}, p = ${c.pValue < 0.001 ? "under 0.001" : c.pValue.toFixed(3)}.`,
       "", "| Column | Value | Points |", "|---|---|---:|");
     for (const x of c.rules) for (const b of x.bands) o.push(`| ${cell(x.column)} | ${cell(b.label)} | ${b.points > 0 ? "+" : ""}${b.points} |`);
+  }
+  if (r.cohorts.length) {
+    o.push("", "## Over time", "", trendText(r), "", "| Created | Leads | Wins | Picks in 100 | Range |", "|---|---:|---:|---:|---|");
+    for (const c of r.cohorts) o.push(`| ${c.label}${c.immature ? ", too recent" : ""} | ${int(c.leads)} | ${int(c.wins)} | ${c.result ? picks(c.result.auc) : ""} | ${c.result ? span(c.result.low, c.result.high) : "too few results"} |`);
   }
   const seg = r.segments.filter((s) => s.result);
   if (seg.length) {
@@ -98,6 +106,19 @@ export function challengerText(r: Report): string {
   return "The points table did worse. That does not make your score good, because it is not clearly ahead of a coin.";
 }
 
+/** Which columns were read, dates included: a wrong date column changes which leads are too new to judge. */
+export function columnsText(r: Report): string {
+  const { score, outcome, created, closed } = r.columns;
+  return `Read ${listed([`"${score}" as the score`, `"${outcome}" as the outcome`, ...(created ? [`"${created}" as the date created`] : []), ...(closed ? [`"${closed}" as the date won or lost`] : [])])}.`;
+}
+
+/** Whether the score changed between older and newer leads. */
+export function trendText(r: Report): string {
+  const t = r.cohortTrend;
+  if (!t) return "Each row is the leads created in that period.";
+  return `The older half of leads scored ${picks(t.early.auc)} and the newer half ${picks(t.late.auc)}. ${t.pValue < 0.05 ? "That is unlikely to be luck alone." : "A gap that size could be luck."}`;
+}
+
 /** How the leads were divided for that test, and who was left out. */
 export function splitText(c: Challenger): string {
   if (c.split === "random") return `There were too few created dates to divide leads by age, so they were split at random: ${int(c.trainLeads)} to learn from and ${int(c.testLeads)} to test on. A split by date is a harder and fairer test.`;
@@ -108,10 +129,11 @@ export function splitText(c: Challenger): string {
 /** What may be said about groups. "Not shown to differ" is not the same as "the same". */
 export function segmentText(r: Report): string {
   const tested = r.segments.filter((s) => s.adjustedP !== null), odd = tested.filter((s) => s.flagged);
-  if (tested.length === 0) return "Every group has too few results to compare. Each needs at least 10 wins and 10 losses.";
-  const few = tested.length < r.segments.length ? " Groups with too few results were not compared." : "";
+  const more = r.segmentsLeftOut ? ` ${int(r.segmentsLeftOut)} more ${r.segmentsLeftOut === 1 ? "group is" : "groups are"} neither compared nor listed.` : "";
+  if (tested.length === 0) return `Every group has too few results to compare. Each needs at least 10 wins and 10 losses.${more}`;
+  const few = (tested.length < r.segments.length ? " Groups with too few results were not compared." : "") + more;
   if (odd.length === 0) return `No group is clearly different from the rest. Small groups can hide real differences, so this does not prove they are the same.${few}`;
-  return `The score behaves differently for ${odd.map((s) => `${s.name} (${picks(s.result!.auc)})`).join(" and ")}. ${odd.length < tested.length ? "The other groups are not clearly different from the rest." : ""}${few}`.trim();
+  return `The score behaves differently for ${listed(odd.map((s) => `${s.name} (${picks(s.result!.auc)})`))}. ${odd.length < tested.length ? "The other groups are not clearly different from the rest." : ""}${few}`.trim();
 }
 
 /** What was done about leads too new to judge. Empty when there are none. */

@@ -126,6 +126,21 @@ describe("HubSpot pull, against a local stand-in server", () => {
     const { opts } = await start({ fail: [500, 500, 500, 500, 500, 500] });
     await expect(pullHubSpot(opts)).rejects.toThrow("after 6 tries");
   });
+  it("does not follow a redirect, so the token stays with HubSpot", async () => {
+    const heard: (string | undefined)[] = [], listen = (s: Server) => new Promise<string>((r) => { s.listen(0, "127.0.0.1", () => { r(`http://127.0.0.1:${(s.address() as { port: number }).port}`); }); });
+    const other = createServer((req, res) => { heard.push(req.headers.authorization); res.end(JSON.stringify({ results: [] })); });
+    const to = await listen(other);
+    server = createServer((_, res) => { res.writeHead(307, { location: to }).end(); });
+    const from = await listen(server);
+    try { await expect(pullHubSpot({ token: "t", scoreProperty: "s", outcomeProperty: "o", won: [], lost: [], days: 1, sleep: () => Promise.resolve(), baseUrl: from })).rejects.toThrow("could not be reached"); expect(heard).toEqual([]); } finally { other.close(); }
+  });
+  it("passes --created-after on, and refuses one that is not a date", async () => {
+    const { opts } = await start(), args = ["pull", "hubspot", "--score-property", "hubspotscore", "--lost", "disqualified", "--base-url", opts.baseUrl!];
+    const all = await cli(args, { HUBSPOT_TOKEN: "x" }), some = await cli([...args, "--created-after", "2026-02-01"], { HUBSPOT_TOKEN: "x" });
+    const dates = (r: { out: string }) => r.out.trim().split("\n").slice(1).map((l) => l.split(",")[1]!);
+    expect(dates(all).some((d) => d < "2026-02-01")).toBe(true); expect(dates(some).length).toBeGreaterThan(50); expect(dates(some).every((d) => d >= "2026-02-01")).toBe(true);
+    expect((await cli([...args, "--created-after", "soon"], { HUBSPOT_TOKEN: "x" })).err).toContain("must be a date");
+  });
   it("will not send a token over plain http", async () => {
     await expect(pullHubSpot({ token: "x", scoreProperty: "a", outcomeProperty: "b", won: [], lost: [], days: 1, baseUrl: "http://example.com" })).rejects.toThrow("https");
   });
@@ -151,6 +166,33 @@ describe("HubSpot pull, contacts it must not misjudge", () => {
     const r = await pull([one(1, 150, [["lead", 150], ["opportunity", 151]]), one(2, 150, [["lead", 150], ["disqualified", 160]]), one(3, 150, [["lead", 150], ["customer", 170]]), one(4, 150, [["lead", 150], ["disqualified", 160], ["lead", 170]])]);
     expect(states(r.csv)).toEqual(["Open", "No", "Yes", "Open"]);
     expect(r.open).toBe(2); expect(r.csv).toContain("2,2026-05-31,2,No,2026-06-10");
+  });
+  it("counts a win that lasted a day even if it was undone later, and not one undone at once", async () => {
+    const sec = 1 / 86400;
+    const r = await pull([
+      one(1, 150, [["lead", 150], ["customer", 160], ["lead", 160 + 86 * sec]]),
+      one(2, 150, [["lead", 150], ["customer", 160], ["other", 161]]),
+      one(3, 150, [["lead", 150], ["customer", 160], ["lead", 160 + sec], ["customer", 170]]),
+      one(4, 150, [["lead", 150], ["customer", 160], ["Customer", 160.5], ["lead", 161.2]]),
+      one(5, 150, [["lead", 150], ["customer", 160], ["disqualified", 160 + sec]]),
+      one(6, 150, [["lead", 150], ["customer", 199.9]]),
+    ]);
+    expect(states(r.csv)).toEqual(["Open", "Yes", "Yes", "Yes", "No", "Yes"]);
+    expect(r.csv).toContain("3,2026-05-31,3,Yes,2026-06-20"); // dated from the win that lasted
+  });
+  it("stops at a property name HubSpot does not know, instead of calling every lead open", async () => {
+    const all = Array.from({ length: 5 }, (_, i) => one(i, 10, [["lead", 10], ["customer", 40]]));
+    await expect(pull(all, { outcomeProperty: "lifecycle_stage" })).rejects.toThrow('No contact has a value for "lifecycle_stage". Check the spelling.');
+    await expect(pull(all, { include: ["hs_analytics_sorce"] })).rejects.toThrow('"hs_analytics_sorce"');
+  });
+  it("leaves out contacts created before the date given", async () => {
+    const all = [one(1, 10, [["lead", 10]]), one(2, 50, [["lead", 50]]), one(3, 51, [["lead", 51]])];
+    expect((await pull(all, { createdAfter: T0 + 50 * DAY })).csv.trim().split("\n").slice(1).map((l) => l[0])).toEqual(["2", "3"]);
+  });
+  it("writes a cell that looks like a formula as text", async () => {
+    const values = ["=1+1", "+cmd|x", "@SUM(A1)", "-2+3", "-5", "plain"];
+    const r = await pull(values.map((x, i) => one(i, 10, [["lead", 10]], { history: { note: [v(x, 10)] } })), { include: ["note"] });
+    expect(r.csv.trim().split("\n").slice(1).map((l) => l.split(",")[5])).toEqual(["'=1+1", "'+cmd|x", "'@SUM(A1)", "'-2+3", "-5", "plain"]);
   });
   it("reads lost from another property when asked", async () => {
     const r = await pull([one(1, 10, [["lead", 10]], { history: { hs_lead_status: [v("UNQUALIFIED", 20), v("NEW", 10)] } })], { lost: ["unqualified"], lostProperty: "hs_lead_status" });
@@ -182,6 +224,20 @@ describe("HubSpot pull, contacts it must not misjudge", () => {
     const all = [one(1, 10, [["lead", 10]]), one(2, 10, [["lead", 10]]), one(3, 10, [["lead", 10]], { props: { hs_merged_object_ids: "77;78" } })];
     const r = await pull(all, {}, (ids) => new Response(JSON.stringify({ results: all.filter((c) => ids.includes(c.id) && c.id !== "2") }), { status: 207 }));
     expect(r.kept).toBe(1); expect(r.dropped).toMatchObject({ notReturned: 1, merged: 1 });
+  });
+});
+
+describe("questions the person has to answer", () => {
+  const save = (text: string) => { const f = join(mkdtempSync(join(tmpdir(), "br-")), "x.csv"); writeFileSync(f, text); return f; };
+  const two = save("Credit Rating,Lead Score,Outcome\n" + Array.from({ length: 600 }, (_, i) => `${300 + (i * 37) % 501},${(i * 7) % 70 + (i % 3 ? 0 : 30)},${i % 3 ? "Lost" : "Won"}`).join("\n"));
+  it("asks which column is the score, says how to answer, and accepts the answer", async () => {
+    const r = await cli([two]);
+    expect(r.code).toBe(3); expect(r.out).toContain("Which column is your lead score?"); expect(r.out).toContain("--score and --outcome");
+    const y = await cli([two, "--score", "Lead Score"]);
+    expect(y.code).toBe(0); expect(y.out).toContain('Read "Lead Score" as the score'); expect(y.out).toContain("--created and --closed");
+  });
+  it.each([["Lead Score,Do Not Call\n1,1\n2,0", '--outcome "column name"'], ["Company,Outcome\nA,Won\nB,Lost", '--score "column name"'], ["Score,Outcome\n1,Won\n2,Won", '--lost "first value'], ["Score,Outcome\n1,Lost\n2,Lost", '--won "first value', "--outcome", "Outcome"]])("names the option that helps: %j", async (text, flag, ...args) => {
+    const r = await cli([save(text), ...args]); expect(r.code).toBe(1); expect(r.err).toContain(flag);
   });
 });
 

@@ -1,4 +1,4 @@
-import { answered, capacityAt, challengerText, picks, segmentText, settledText, span, splitText, type Report } from "../core/index.js";
+import { answered, capacityAt, challengerText, columnsText, picks, segmentText, settledText, span, splitText, trendText, type Report } from "../core/index.js";
 
 export interface Paint { score(s: string): string; coin(s: string): string; bold(s: string): string; dim(s: string): string }
 const wrap = (code: string) => (s: string) => `\u001b[${code}m${s}\u001b[0m`;
@@ -44,11 +44,17 @@ export function render(r: Report, p: Paint): string {
     o.push("", `  ${p.bold("A simple points table, tested on leads it never saw")}`,
       fold(`Your score ${picks(c.score.auc)}, points table ${picks(c.challenger.auc)}. ${challengerText(r)} It uses ${c.rules.map((x) => x.column).join(", ")}.`), p.dim(fold(splitText(c))));
   }
-  if (r.segments.some((s) => s.flagged)) o.push("", fold(segmentText(r)));
+  if (r.cohorts.length) {
+    const wide = Math.max(...r.cohorts.map((c) => c.label.length));
+    o.push("", `  ${p.bold("Over time")}`, fold(trendText(r)));
+    for (const c of r.cohorts) o.push(`  ${c.label.padEnd(wide)}  ${c.result ? `${String(picks(c.result.auc)).padStart(3)} in 100, likely ${span(c.result.low, c.result.high)}` : `too few results, ${int(c.wins)} won`}${c.immature ? ", too recent" : ""}`);
+  }
+  if (r.segments.some((s) => s.flagged) || r.segmentsLeftOut) o.push("", fold(segmentText(r)));
   const young = settledText(r);
   if (young) o.push("", fold(young));
   for (const w of r.warnings) o.push("", fold(`Note: ${w}`));
   if (answered(r)) o.push("", p.dim(fold("Was this score read on the day each lead arrived, or today? A score that keeps rising after a sale always looks good.")));
+  o.push("", p.dim(fold(columnsText(r))));
   o.push("");
   return o.join("\n");
 }

@@ -19,8 +19,9 @@ export interface Mapping {
   lost: string[];
   /** Treat every filled outcome cell as a win and every blank one as a loss. */
   filledMeansWon: boolean;
-  /** Another column that could be the outcome too. Leave it out, or use -1, once a person has chosen. */
-  rival?: number;
+  /** Other columns that could be the outcome, or the score. Leave them out, or empty, once a person has chosen. */
+  rivals?: number[];
+  scoreRivals?: number[];
 }
 
 export interface Interval { low: number; high: number }
@@ -114,6 +115,8 @@ export interface Report {
   wins: number;
   losses: number;
   excluded: { reason: string; count: number }[];
+  /** The names of the columns that were used. Null when there was none. */
+  columns: Record<"score" | "outcome" | "created" | "closed", string | null>;
   scoreKind: ScoreKind;
   distinctScores: number;
   /** Null when there is nothing to compare, or when the file could be read in two ways that disagree. */
@@ -129,6 +132,8 @@ export interface Report {
   /** Weeks between the first and last created date. */
   weeks: number | null;
   segments: Segment[];
+  /** Groups that were neither compared nor listed. */
+  segmentsLeftOut: number;
   leaks: Leak[];
   challenger: Challenger | null;
   challengerSkipped: string | null;

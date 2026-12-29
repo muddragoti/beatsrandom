@@ -1,4 +1,4 @@
-import { answered, between, capacityAt, challengerText, MIN_LOSSES, MIN_WINS, picks, segmentText, settledText, shareFacts, shareSvg, span, splitText, toMarkdown, type Report } from "../src/core/index.js";
+import { answered, between, capacityAt, challengerText, MIN_LOSSES, MIN_WINS, picks, segmentText, settledText, shareFacts, shareSvg, span, splitText, toMarkdown, trendText, type Report } from "../src/core/index.js";
 import { bandBars, calibrationRows, capacityChart, coins, ranges } from "./charts.js";
 import { asTable, h, int, pct, plural, table } from "./dom.js";
 
@@ -76,9 +76,8 @@ function challenger(r: Report): HTMLElement {
 
 function time(r: Report): HTMLElement | null {
   if (r.cohorts.length === 0) return null;
-  const t = r.cohortTrend, m = r.maturity;
-  const trend = t ? (t.pValue < 0.05 ? `The older half of leads scored ${picks(t.early.auc)} and the newer half ${picks(t.late.auc)}. That is unlikely to be luck alone.` : `The older half of leads scored ${picks(t.early.auc)} and the newer half ${picks(t.late.auc)}. A gap that size could be luck.`) : "Each row is the leads created in that period.";
-  return block("Is it holding up over time?", trend,
+  const m = r.maturity;
+  return block("Is it holding up over time?", trendText(r),
     ranges(r.cohorts.map((c) => ({ label: c.label, note: c.immature ? "too recent" : `${int(c.wins)} won`, result: c.result, empty: `Only ${plural(c.wins, "win")} so far`, tip: [`${plural(c.leads, "lead")}, ${int(c.wins)} won`, ...(c.immature ? ["These results are not settled yet"] : [])] }))),
     m && m.immatureLeads > 0 ? h("p", { class: "fine" }, `Half of wins take ${plural(m.medianDays, "day")} or less. ${settledText(r)}`) : null);
 }
@@ -87,7 +86,7 @@ function segments(r: Report): HTMLElement | null {
   if (r.segments.length === 0) return null;
   return block("Does it work for every group?", segmentText(r),
     ranges(r.segments.map((x) => ({ label: x.name, note: x.flagged ? "clearly different" : `${int(x.wins)} won`, result: x.result, tip: [`${plural(x.leads, "lead")}, ${int(x.wins)} won`] }))),
-    h("p", { class: "fine" }, "Checking many groups turns up odd ones by chance, so the bar for calling one different rises with the number of groups."));
+    r.segments.length + r.segmentsLeftOut > 2 ? h("p", { class: "fine" }, "Checking many groups turns up odd ones by chance, so the bar for calling one different rises with the number of groups.") : null);
 }
 
 function calibrated(r: Report): HTMLElement | null {
@@ -132,7 +131,7 @@ function numbers(r: Report): HTMLElement {
     ["Finished leads", `${int(r.leads)}: ${int(r.wins)} won, ${int(r.losses)} lost`], ["Different scores", int(r.distinctScores)], ["Ranges on wins found", "Stratified bootstrap, fixed seed, 95%"],
     ...(c ? [["Points table against score", `${c.difference >= 0 ? "+" : ""}${c.difference.toFixed(4)} (${between(c.differenceLow, c.differenceHigh, (v) => v.toFixed(4))}), paired DeLong, p ${p3(c.pValue)}`] as [string, string]] : []),
     ...(r.cohortTrend ? [["Older half against newer half", `p ${p3(r.cohortTrend.pValue)}`] as [string, string]] : []),
-    ...(r.segments.some((s) => s.adjustedP !== null) ? [["Groups", "Each against the rest, on the logit scale, Holm-adjusted"] as [string, string]] : []),
+    ...(r.segments.some((s) => s.adjustedP !== null) ? [["Groups", r.segments.length + r.segmentsLeftOut > 2 ? "Each against the rest, on the logit scale, Holm-adjusted" : "One against the other, on the logit scale"] as [string, string]] : []),
     ["Smallest file judged", `${MIN_WINS} wins and ${MIN_LOSSES} losses`],
   ];
   return h("section", { class: "wrap block last" }, h("div", { class: "block-text" }, h("h2", null, "The statistics"), h("p", null, "For the person who will ask how this was worked out.")), h("div", { class: "block-body" }, h("dl", null, rows.map(([k, v]) => h("div", null, h("dt", null, k), h("dd", null, v))))));

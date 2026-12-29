@@ -80,7 +80,7 @@ code { display: block; background: var(--tint); padding: 12px 16px; border-radiu
 .file-bar { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; align-items: center; padding: 8px 0 12px; }
 .file-bar > div { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; min-width: 0; } .file-bar strong { overflow-wrap: anywhere; } .file-bar span { color: var(--muted); font-size: 15px; }
 summary { cursor: pointer; width: fit-content; } summary::marker { color: var(--score); }
-.columns { padding-bottom: 20px; } .columns > summary { color: var(--muted); font-size: 15px; overflow-wrap: anywhere; } .columns[open] > summary { color: var(--ink); font-weight: 600; margin-bottom: 16px; }
+.columns { padding-bottom: 20px; } .columns > summary { color: var(--muted); font-size: 15px; overflow-wrap: anywhere; } .verdict + section .columns { padding-top: 24px; } .columns[open] > summary { color: var(--ink); font-weight: 600; margin-bottom: 16px; }
 .picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin-top: 16px; }
 .picks label, .each label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; min-width: 0; } .picks select { width: 100%; font-weight: 400; }
 .values { margin: 20px 0; } .tick { display: flex; gap: 10px; align-items: center; font-size: 15px; } .tick input { width: 18px; height: 18px; accent-color: var(--score); }

@@ -6,7 +6,7 @@ Take one lead you won and one you lost. A good lead score ranks the winner highe
 
 ![Opening an example, reading the verdict, moving the slider for how many leads reps can call, and comparing with a simple points table](docs/images/demo.gif)
 
-It runs in your browser or your terminal. Your leads are never uploaded: the page has no code that sends them. As a second lock, its security policy tells the browser to refuse fetches, form posts and remote images, and a test tries five ways round it. A policy cannot stop a page from opening another address, so that part rests on the code, which you can read.
+It runs in your browser or your terminal. Your leads are never uploaded: the page has no code that sends them. As a second lock, its security policy tells the browser to refuse fetches, form posts and remote images, and a test tries five ways round it. A policy cannot stop a page from opening another address, so that part rests on the code, which you can read. Once the page has loaded, it works without a connection.
 
 ## Try it
 
@@ -25,7 +25,9 @@ On your own file:
 node dist/cli/main.js leads.csv
 ```
 
-The file needs a score and a won or lost column. Scores can be numbers, percentages, grades such as `A+` or `B2`, or words such as hot, warm and cold. A created date, a close date and a group such as lead source unlock more. Columns are found for you, and you can correct the guess.
+The file needs a score and a won or lost column. Scores can be numbers, percentages, grades such as `A+` or `B2`, or words such as hot, warm and cold. A created date, a close date and a group such as lead source unlock more. Columns are found for you, and every answer names the ones it used, dates included, so you can correct the guess. If two columns could each be the score or the outcome and they disagree, you get a question instead of an answer.
+
+Watch out for a plain yes or no. In a column called "Won", "No" can mean lost or still open. If the file also has a "Closed" column or a deal stage, open leads are left out. If not, you get a warning.
 
 ## What it tells you
 
@@ -36,7 +38,7 @@ The file needs a score and a won or lost column. Scores can be numbers, percenta
 | Is it backwards? | It says so. This happens when a scale is flipped in an export. |
 | Is it cheating? | Columns that were filled in after the sale are flagged, because a score that uses them only looks good. |
 | Would something simpler win? | A short points table is learned from your older leads and tested on your newer ones. |
-| Does it hold up? | Results by month and by group. It says when a gap could be luck, and when a group is too small to compare. |
+| Does it hold up? | Results over time and by group. It says when a gap could be luck, when a group is too small to compare, and how many groups were left out. |
 
 | | |
 |---|---|
@@ -59,6 +61,8 @@ node dist/cli/main.js leads.csv
 ```
 
 You say which values mean lost. Every contact that is neither won nor lost is marked open and stays out of the result.
+
+A win counts if it lasted at least a day, even if the customer left later. One undone sooner is treated as a slip. A loss counts only if it still stands, because a lead that was reopened is not lost. If no contact has a value for a property you named, the command stops and asks you to check the spelling.
 
 It only reads. The token comes from the environment and is kept out of messages. HubSpot keeps [up to 45 past values per contact property](https://knowledge.hubspot.com/properties/export-property-history). Where the old score or stage may be gone, the contact is left out and counted instead of guessed. Contacts made by a merge are left out too, because [a merge joins both histories](https://knowledge.hubspot.com/records/merge-records). An extra column you ask for with `--include` is dropped when its past value is gone for more than 5% of contacts.
 
@@ -96,7 +100,7 @@ Each figure below comes from a command you can run.
 | At the 30-win minimum, a useful score (65 in 100) is told apart from a coin | 76% of the time, against 40% with 10 wins | same |
 | Groups that behave the same are rarely called different | 3.2% to 7.0% of 1,000 invented files raise a false alarm, against an aim of 5% | `npm run bench:groups`, about 6 minutes |
 | Flags a real after-the-fact column | On 41,188 real bank sales calls, `duration` is the only one of 20 columns flagged | `npm run bench:bank` |
-| The browser refuses to send data from the page | fetch, beacon, form, and images from another site or its own host are all refused | `npm run build && npm run test:e2e` |
+| The browser refuses to send data from the page | fetch, beacon, form, and images from another site or its own host are all refused by the policy itself | `npm run build && npm run test:e2e` |
 
 The bank data is [Bank Marketing](https://archive.ics.uci.edu/dataset/222/bank+marketing) by Moro, Cortez and Rita, from the UCI repository, under CC BY 4.0. This shows the idea and is not independent proof, because the limits were set knowing that column. Its authors warn that call duration is not known before the call and should be dropped from any realistic model. Beats Random marks it "check", not "very likely", because at 82 in 100 it is suspicious and not proof.
 
@@ -109,7 +113,7 @@ That same run shows a limit. The points table, learned from the first 70% of cal
 - **It judges ranking, not cause.** A good score does not prove that calling a lead changes the outcome.
 - **The leak check has blind spots.** Its thresholds are judgement calls. A leaking column that predicts only modestly gets through.
 - **A group that really differs can go unnoticed.** With 15 wins and 45 losses in each group, one that picked 50 among others at 75 was missed 48% of the time.
-- **Files are read whole.** 100,000 rows took 3.8 to 4.6 seconds in Chrome on one laptop when it was mostly idle, and up to 11 when it was busy with other work. Millions will not fit.
+- **Files are read whole.** 100,000 rows took 3.8 to 4.6 seconds in Chrome on one laptop when it was mostly idle, and up to 12 when it was busy with other work. Millions will not fit.
 
 ## How it compares
 

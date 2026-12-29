@@ -1,6 +1,6 @@
 // Each case here once produced a confident wrong answer. The tool must now read it correctly or say that it cannot tell.
 import { describe, expect, it } from "vitest";
-import { analyze, parseCsv, segmentText, span, toMarkdown, type Report } from "../src/core/index.js";
+import { analyze, compareIndependent, parseCsv, segmentText, span, toMarkdown, type Report } from "../src/core/index.js";
 import { rng } from "../src/core/math.js";
 import { render, PLAIN } from "../src/cli/terminal.js";
 import { file, normals, type Row } from "./helpers.js";
@@ -208,4 +208,184 @@ describe("ranges that round to one number", () => {
     const r = read([["lead_score", "outcome"], ...leads(3000, 3.4, 9).map((x): Row => [(50 + x.z * 10).toFixed(3), x.won ? "Won" : "Lost"])]);
     for (const t of [render(r, PLAIN), toMarkdown(r)]) for (const m of t.matchAll(/(\d[\d.,]*) to (\d[\d.,]*)/g)) expect(m[1], m[0]).not.toBe(m[2]);
   });
+});
+
+describe("which column is the outcome, in exports from sales systems", () => {
+  const data = leads(900, 1.2, 31), score = (x: (typeof data)[number]) => Math.round(50 + x.z * 15), odd = rng(32);
+  const status = data.map((x, i) => (i % 5 === 0 ? "Working - Contacted" : x.won ? "Closed - Converted" : "Closed - Not Converted"));
+  it("reads Salesforce's lead statuses, and never an unrelated yes or no", () => {
+    const r = read([["Lead ID", "Lead Score", "Lead Status", "Do Not Call"], ...data.map((x, i): Row => [`00Q${i}`, score(x), status[i]!, odd() < 0.25 ? 1 : 0])]);
+    expect(r.columns.outcome).toBe("Lead Status"); expect(r.verdict.kind).toBe("strong");
+    expect(r.leads).toBe(720); expect(r.warnings).toEqual([]);
+  });
+  it.each([["Do Not Call", "1", "0"], ["Email Opt Out", "yes", "no"], ["Delivery", "success", "failure"], ["Invoice", "paid", ""]])("asks when only an unrelated column is left: %s", (name, a, b) => {
+    expect(() => read([["Lead Score", name], ...data.map((x, i): Row => [score(x), i % 3 ? a : b])])).toThrow("No outcome column");
+  });
+  it("takes a column of won and lost words whatever its name", () => {
+    expect(read([["Lead Score", "Disposition"], ...data.map((x): Row => [score(x), x.won ? "Won" : "Lost"])]).columns.outcome).toBe("Disposition");
+  });
+  it("checks every column that could be the outcome, not only the second", () => {
+    const r = read([["Lead Score", "Status", "Converted", "Customer"], ...data.map((x): Row => [score(x), x.won ? "Won" : "Lost", x.won ? "yes" : "no", odd() < 0.3 ? "yes" : "no"])]);
+    expect(r.verdict.kind).toBe("unclear"); expect(r.verdict.detail).toContain('"Customer"');
+  });
+  it("asks both questions when the score and the outcome are both in doubt", () => {
+    const r = read([["Lead Score", "Credit Rating", "Status", "Customer"], ...data.map((x): Row => [score(x), Math.round(odd() * 500), x.won ? "Won" : "Lost", odd() < 0.3 ? "yes" : "no"])]);
+    expect(r.verdict.detail).toMatch(/Choose the outcome column.*Choose the score column/);
+  });
+});
+
+describe("open deals behind a plain no", () => {
+  // Open deals score as high as won ones. Counted as lost, they hide how good the score is.
+  const g = normals(41), n = rng(42);
+  const deals = Array.from({ length: 1500 }, () => { const open = n() < 0.45, won = !open && n() < 0.35; return { open, won, s: Math.round(50 + (open || won ? 14 : 0) + g() * 15) }; });
+  const make = (head: string[], cells: (d: (typeof deals)[number]) => Row) => read([["Lead Score", ...head], ...deals.map((d): Row => [d.s, ...cells(d)])]);
+  const truth = read([["Lead Score", "Outcome"], ...deals.filter((d) => !d.open).map((d): Row => [d.s, d.won ? "Won" : "Lost"])]);
+  const open = deals.filter((d) => d.open).length, bit = (x: boolean) => (x ? 1 : 0);
+  it.each([
+    ["Closed and Won", ["Closed", "Won"], (d: (typeof deals)[number]): Row => [bit(!d.open), bit(d.won)], "Closed"],
+    ["Is Closed, and a blank for not won", ["IsClosed", "IsWon"], (d: (typeof deals)[number]): Row => [String(!d.open), d.won ? "true" : ""], "IsClosed"],
+    ["Is Closed Lost and Is Closed Won", ["Is Closed Lost", "Is Closed Won"], (d: (typeof deals)[number]): Row => [String(!d.open && !d.won), String(d.won)], "Is Closed Lost"],
+    ["a status that is only open or closed", ["Status", "Won"], (d: (typeof deals)[number]): Row => [d.open ? "Open" : "Closed", d.won ? "Yes" : "No"], "Status"],
+    ["a status with no word for won", ["Lead Status", "Converted"], (d: (typeof deals)[number]): Row => [d.open ? "Connected" : d.won ? "Moved to sales" : "Unqualified", d.won ? "Yes" : "No"], "Lead Status"],
+  ])("leaves them out: %s", (_, head, cells, by) => {
+    const r = make(head, cells);
+    expect(r.excluded).toEqual([{ reason: `still open, going by "${by}"`, count: open }]);
+    expect(r.result!.auc).toBe(truth.result!.auc); expect(r.warnings.join()).not.toContain("counted as lost");
+  });
+  it("reads deal stages that carry the name of their pipeline", () => {
+    const r = make(["Deal Stage", "Is Closed Won"], (d) => [`${d.open ? "Qualified to buy" : d.won ? "Closed won" : "Closed lost"} (Sales Pipeline)`, String(d.won)]);
+    expect(r.columns.outcome).toBe("Deal Stage"); expect(r.result!.auc).toBe(truth.result!.auc); expect(r.losses).toBe(truth.losses);
+  });
+  it("still leaves them out when a person picks the yes or no column", () => {
+    const text = file([["Lead Score", "Deal Stage", "Is Closed Won"], ...deals.map((d): Row => [d.s, d.open ? "Proposal" : d.won ? "Closed won" : "Closed lost", String(d.won)])]);
+    expect(analyze(parseCsv(text), { mapping: { outcome: 2, won: ["true"], lost: ["false"], filledMeansWon: false }, resamples: 5 }).losses).toBe(truth.losses);
+  });
+  it("names a status it does not know instead of quietly calling it open", () => {
+    const r = make(["Lead Status", "Converted"], (d) => [d.open ? "Working" : d.won ? "Converted" : d.s % 3 ? "Unqualified" : "Bad fit", d.won ? "Yes" : "No"]);
+    expect(r.columns.outcome).toBe("Lead Status"); expect(r.warnings.join()).toContain('"Bad fit"');
+    const y = make(["Lead Status", "Won"], (d) => [d.open ? "Working" : d.won ? "Handed over" : d.s % 3 ? "Unqualified" : "Bad fit", d.won ? "Yes" : "No"]);
+    expect(y.columns.outcome).toBe("Won"); expect(y.warnings.join()).toMatch(/Counted as neither won nor lost: .*"Bad fit"/);
+  });
+  it("does not take an unrelated status for the deal's", () => {
+    expect(make(["Email Status", "Won"], (d) => [d.s % 2 ? "Delivered" : "Rejected", d.won ? "Yes" : "No"]).leads).toBe(1500);
+  });
+  it("warns when nothing in the file can tell", () => {
+    expect(make(["Won"], (d) => [d.won ? "Yes" : "No"]).warnings.join()).toContain('Every "No" in "Won" was counted as lost. If some of those leads are still open');
+    expect(make(["Won"], (d) => [d.open ? "Open" : d.won ? "Yes" : "No"]).warnings).toEqual([]);
+  });
+});
+
+describe("dates", () => {
+  // As in "leads too new to judge": without the check the answer is a coin flip.
+  const start = Date.UTC(2025, 0, 1), r = rng(2);
+  const rows = Array.from({ length: 3000 }, () => {
+    const born = r() * 198, drift = (born / 198) * 40, s = Math.round(20 + drift + r() * 40), wins = r() < 0.1 + 0.5 * ((s - 20 - drift) / 40), at = born + 30 + r() * 60;
+    return { s, born: start + born * DAY, won: wins && at < 200 ? start + at * DAY : null };
+  });
+  const today = Date.UTC(2025, 6, 20);
+  const make = (head: string[], cells: (x: (typeof rows)[number], i: number) => string[], options = {}) => analyze(parseCsv(file([["Lead Score", "Outcome", ...head], ...rows.map((x, i): Row => [x.s, x.won ? "Won" : "Lost", ...cells(x, i)])])), { resamples: 5, today, ...options });
+  const plain = make(["Create Date", "Close Date"], (x) => [iso(x.born), x.won ? iso(x.won) : ""]);
+  it("sets the newest leads aside to begin with", () => { expect(plain.verdict.kind).toBe("useful"); expect(plain.maturity!.setAside).toBe(true); });
+  it.each([
+    ["every lost deal has an expected close date", (x: (typeof rows)[number]) => iso(x.won ?? x.born + 90 * DAY)],
+    ["one lost deal has a close date years away", (x: (typeof rows)[number], i: number) => (x.won ? iso(x.won) : i === rows.findIndex((y) => !y.won) ? "2031-12-31" : "")],
+  ])("keeps doing so when %s", (_, close) => {
+    const y = make(["Create Date", "Close Date"], (x, i) => [iso(x.born), close(x, i)]);
+    expect(y.maturity).toEqual(plain.maturity); expect(y.result).toEqual(plain.result);
+  });
+  it("ignores dates after the day it is told, the same way every time", () => {
+    const typo = (x: (typeof rows)[number], i: number) => [i === 5 ? "2062-01-01" : iso(x.born), x.won ? iso(x.won) : ""];
+    const y = make(["Create Date", "Close Date"], typo);
+    expect(y.maturity!.setAside).toBe(true); expect(y.maturity!.p90Days).toBeCloseTo(plain.maturity!.p90Days, 0);
+    expect(make(["Create Date", "Close Date"], typo, { today: Date.UTC(2070, 0, 1) }).maturity!.immatureLeads).toBe(1); // by then the date is believed, and only that lead looks new
+  });
+  it("takes the created and the close date, whatever other dates come first", () => {
+    const y = make(["Last Activity Date", "First Conversion Date", "Expected Close Date", "Date", "Create Date", "Converted Date", "Close Date"], (x) => {
+      const close = x.won ? iso(x.won) : "";
+      return [iso(start + 199 * DAY), iso(x.born), iso(start + 300 * DAY), iso(start), iso(x.born), close && iso(x.born), close];
+    });
+    expect(y.columns).toMatchObject({ created: "Create Date", closed: "Close Date" }); expect(y.result).toEqual(plain.result);
+  });
+  it("leaves the date out when only an unrelated one is there", () => {
+    expect(make(["Last Submitted Date", "Expected Close Date"], () => ["2025-01-02", "2025-01-03"]).columns).toMatchObject({ created: null, closed: null });
+  });
+  it("names the columns it used in the terminal and the report", () => {
+    const said = 'Read "Lead Score" as the score, "Outcome" as the outcome, "Create Date" as the date created and "Close Date" as the date won or lost.';
+    expect(render(plain, PLAIN).replace(/\s+/g, " ")).toContain(said); expect(toMarkdown(plain)).toContain(said);
+  });
+  it("shows results over time in the terminal and the report", () => {
+    expect(plain.cohorts.length).toBeGreaterThan(2);
+    for (const text of [render(plain, PLAIN), toMarkdown(plain)]) { expect(text).toContain("Over time"); for (const c of plain.cohorts) expect(text).toContain(c.label); }
+  });
+});
+
+describe("two columns that could be the score", () => {
+  const data = leads(800, 1.2, 51), n = rng(52);
+  const make = (other: (x: (typeof data)[number]) => number, options = {}) => analyze(parseCsv(file([["Credit Rating", "Lead Score", "Outcome"], ...data.map((x): Row => [other(x), Math.round(50 + x.z * 15), x.won ? "Won" : "Lost"])])), { resamples: 5, ...options });
+  it("asks when they give different answers", () => {
+    const r = make(() => Math.round(300 + n() * 500));
+    expect(r.verdict).toMatchObject({ kind: "unclear", title: "Which column is your lead score?" }); expect(r.result).toBeNull();
+    expect(r.verdict.detail).toContain('"Lead Score" and "Credit Rating"');
+  });
+  it("says so when both lead to the same verdict, and uses the one called lead score", () => {
+    const r = make((x) => Math.round(500 + x.z * 90));
+    expect(r.columns.score).toBe("Lead Score"); expect(r.warnings.join()).toContain('could each be the lead score. "Lead Score" was used');
+  });
+  it("does not ask again once a person has chosen", () => {
+    const r = make(() => Math.round(n() * 500), { mapping: { score: 0 } });
+    expect(r.columns.score).toBe("Credit Rating"); expect(r.verdict.kind).not.toBe("unclear");
+  });
+});
+
+describe("many groups", () => {
+  const make = (size: (k: number) => number, lift: (k: number) => number, groups: number) => {
+    const g = normals(9), n = rng(10), rows: Row[] = [];
+    for (let k = 0; k < groups; k++) for (let i = 0; i < size(k); i++) { const won = n() < 0.3; rows.push([Math.round(50 + g() * 15 + (won ? lift(k) : 0)), won ? "Won" : "Lost", `Source ${k + 1}`]); }
+    return read([["Lead Score", "Outcome", "Lead Source"], ...rows]);
+  };
+  it("compares every group that is large enough, not only the twelve largest", () => {
+    const r = make((k) => (k === 15 ? 150 : 200), (k) => (k === 15 ? -20 : 15), 16);
+    expect(r.segments).toHaveLength(16); expect(r.segmentsLeftOut).toBe(0);
+    expect(r.segments.filter((s) => s.flagged).map((s) => s.name)).toEqual(["Source 16"]);
+  });
+  it("counts the groups it leaves out", () => {
+    const r = make((k) => (k < 14 ? 100 : 5), () => 15, 20);
+    expect(r.segments).toHaveLength(14); expect(r.segmentsLeftOut).toBe(6);
+    for (const text of [segmentText(r), render(r, PLAIN).replace(/\s+/g, " "), toMarkdown(r)]) expect(text).toContain("6 more groups are neither compared nor listed.");
+  });
+  it("runs one test, not two, when there are only two groups", () => {
+    const r = make(() => 400, (k) => (k ? 15 : 5), 2), [a, b] = r.segments;
+    expect(a!.adjustedP).toBeCloseTo(b!.adjustedP!, 12); expect(a!.adjustedP).toBeCloseTo(compareIndependent(a!.result!, b!.result!), 12);
+  });
+  it("treats NA as a region, and as a blank among numbers and dates", () => {
+    const n = rng(3), rows = leads(600, 1, 61).map((x, i): Row => [i % 10 ? Math.round(50 + x.z * 15) : "NA", x.won ? "Won" : "Lost", ["NA", "EMEA", "APAC"][Math.floor(n() * 3)]!, i % 4 ? "2025-03-01" : "NA", i % 2 ? "NA" : i]);
+    const r = read([["Lead Score", "Outcome", "Region", "Create Date", "Visits"], ...rows]);
+    expect(r.segments.map((s) => s.name).sort()).toEqual(["APAC", "EMEA", "NA"]);
+    expect(r.excluded).toEqual([{ reason: "no score", count: 60 }]); expect(r.columns.created).toBe("Create Date");
+  });
+});
+
+describe("a quote mark left open", () => {
+  const rows = (last: string) => "company,lead_score,outcome\n" + leads(500, 0.9, 71).map((x, i) => `${i === 50 ? '"Bob the builder' : i === 400 ? last : `Acme ${i}`},${Math.round(50 + x.z * 15)},${x.won ? "Won" : "Lost"}`).join("\n");
+  it.each([['Steel 5" pipe'], ['Monitor 24"'], ['Steel 5"pipe']])("is caught when %s closes it hundreds of rows later", (last) => { expect(() => parseCsv(rows(last))).toThrow(/line 52/); });
+  it("leaves real notes with line breaks alone", () => {
+    const note = '"Called, no answer\nTry again, Monday\r\nAsked for ""5 seats"", then more\n\nThanks"';
+    expect(parseCsv(`note,lead_score,outcome\n${note} ,5,Won\n${note},6,Lost`).rows.map((r) => r[1])).toEqual(["5", "6"]);
+  });
+});
+
+describe("scores that are not percentages", () => {
+  const n = rng(81), make = (header: string, cell: (k: number) => string | number, of: number) => read([[header, "Outcome"], ...Array.from({ length: 900 }, (): Row => { const k = 1 + Math.floor(n() * of); return [cell(k), n() < k / of / 2 ? "Won" : "Lost"]; })]).calibration;
+  it.each([["words", (k: number) => ["Low", "Medium", "High"][k - 1]!, 3], ["1 to 10", (k: number) => k, 10], ["grades", (k: number) => ["C", "B", "A", "A+"][k - 1]!, 4]])("does not compare %s with a win rate", (_, cell, of) => { expect(make("Likelihood to close", cell, of)).toBeNull(); });
+  it("still does for a chance out of 100, with or without the sign", () => {
+    expect(make("Likelihood to close", (k) => k, 100)).not.toBeNull();
+    const small = make("score", (k) => `${k / 100}%`, 90)!;
+    expect(small.at(-1)!.predicted).toBeLessThan(0.01);
+  });
+});
+
+it("reads a narrow space as a thousands mark", () => {
+  const data = leads(600, 1, 91).map((x) => ({ s: Math.round(1000 + x.z * 200), o: x.won ? "Won" : "Lost" }));
+  const as = (mark: string) => read([["lead_score", "outcome"], ...data.map((d): Row => [d.s >= 1000 ? `${Math.floor(d.s / 1000)}${mark}${String(d.s % 1000).padStart(3, "0")}` : d.s, d.o])]).result!.auc;
+  for (const mark of ["\u202f", "\u2009", "\u00a0", " "]) expect(as(mark)).toBe(as(""));
 });

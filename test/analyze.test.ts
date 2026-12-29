@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { analyze, parseCsv, picks, shareFacts, shareSvg, toMarkdown, type Report } from "../src/core/index.js";
+import { analyze, compareIndependent, parseCsv, picks, shareFacts, shareSvg, toMarkdown, trendText, type Report } from "../src/core/index.js";
+import { challenge } from "../src/core/challenger.js";
+import { readField } from "../src/core/fields.js";
 import { rng } from "../src/core/math.js";
 import { demo, normals } from "./helpers.js";
 
@@ -24,6 +26,31 @@ describe("the four demo stories", () => {
     expect(a.leads + a.excluded.reduce((s, e) => s + e.count, 0)).toBe(a.rowsRead);
     expect(report("working-score")).toEqual(a);
   });
+});
+
+describe("the points table is tested on leads it never saw", () => {
+  const next = rng(5), n = 1000, a: string[] = [], b: string[] = [], won = new Uint8Array(n), created = Float64Array.from({ length: n }, (_, i) => i);
+  for (let i = 0; i < n; i++) { a.push(next() < 0.5 ? "x" : "y"); b.push(next() < 0.5 ? "p" : "q"); won[i] = next() < (a[i] === "x" ? 0.5 : 0.2) + (b[i] === "p" ? 0.15 : 0) ? 1 : 0; }
+  const fields = [readField("a", a), readField("b", b)], score = Float64Array.from({ length: n }, () => next());
+  const table = (w: Uint8Array) => { const c = challenge(fields, score, w, created); if (typeof c === "string") throw new Error(c); return c; };
+  it("gives the same table whatever happened to the test leads", () => {
+    const was = table(won), other = table(won.map((w, i) => (i < 700 ? w : 1 - w)));
+    expect(was.trainLeads).toBe(700); expect(was.rules.length).toBeGreaterThan(0);
+    expect(other.rules).toEqual(was.rules); expect(other.challenger.auc).toBeCloseTo(1 - was.challenger.auc, 10);
+  });
+  it("does learn from the older leads", () => { expect(table(won.map((w, i) => (i < 700 && i % 3 === 0 ? 1 - w : w))).rules).not.toEqual(table(won).rules); });
+});
+
+describe("results over time", () => {
+  // Ten weeks of leads. The score works in the first half and is noise in the second.
+  const g = normals(3), next = rng(4), start = Date.UTC(2025, 0, 1);
+  const r = analyze(csv([["lead_score", "outcome", "created_date"], ...Array.from({ length: 1400 }, (_, i) => { const w = next() < 0.4; return [Math.round(50 + 15 * g() + (w && i < 700 ? 20 : 0)), w ? "won" : "lost", new Date(start + Math.round((i * 70) / 1399) * 864e5).toISOString().slice(0, 10)]; })]), { resamples: 5 });
+  it("notices a score that stopped working", () => {
+    const t = r.cohortTrend!;
+    expect(t.pValue).toBe(compareIndependent(t.early, t.late)); expect(t.pValue).toBeLessThan(0.001);
+    expect(trendText(r)).toContain("unlikely to be luck alone");
+  });
+  it("counts weeks as weeks", () => { expect(r.weeks).toBeCloseTo(10, 10); });
 });
 
 describe("honesty rules", () => {

@@ -36,7 +36,8 @@ flowchart TD
 
 ## Decisions
 
-- **The privacy promise has two locks.** No code sends a file anywhere. Behind that, the production page carries a content security policy (`vite.config.ts`) that refuses fetches, beacons, forms, images from any server, and scripts from other sites. It cannot stop a page from opening another address. Example files and the icon ship inside the page because it cannot fetch them. `test/e2e/walk.mjs` tries to send data five ways and expects refusal. Hosts should also send the policy as a header, since a meta tag cannot set `frame-ancestors`.
+- **The privacy promise has two locks.** No code sends a file anywhere. Behind that, the production page carries a content security policy (`vite.config.ts`) that refuses fetches, beacons, forms, images from any server, and scripts from other sites. It cannot stop a page from opening another address. Example files and the icon ship inside the page because it cannot fetch them. `test/e2e/walk.mjs` tries to send data five ways and expects the browser to report each one as refused by the policy. A request that fails for another reason does not count. Hosts should also send the policy as a header, since a meta tag cannot set `frame-ancestors`.
+- **The page works offline once loaded.** The worker, the examples and the font for the share card are fetched as soon as the page has loaded. The same test cuts the connection and checks a file. There is no service worker, so a reload needs a connection.
 - **Work happens in a Web Worker**, so the page stays usable on large files.
 - **The share card is built from `ShareFacts`**, a type with seven fields and no room for a name or a row. A test fills a file with secret strings and looks for them in the card.
 - **Same file, same answer.** Every random step uses a fixed seed.

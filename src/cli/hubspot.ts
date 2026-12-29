@@ -42,6 +42,8 @@ export const HISTORY_LIMIT = 45;
 /** An extra column is left out when its past value is gone for more than this share of contacts. A judgement call. */
 const MANY_UNKNOWN = 0.05;
 const DAY = 86_400_000;
+/** A win undone sooner than this was a slip of the hand. One that lasted counts, even if the customer left later. A judgement call. */
+const WIN_HOLDS = DAY;
 
 export class PullError extends Error {}
 
@@ -103,6 +105,7 @@ export async function pullHubSpot(o: PullOptions): Promise<PullResult> {
   const isWon = among(o.won), isLost = among(o.lost);
   const dropped = { tooNew: 0, decidedAlready: 0, historyCut: 0, noCreateDate: 0, merged: 0, notReturned: 0 };
   const rows: { cells: string[]; others: AsOf[] }[] = [];
+  const filled = new Set<string>(); // properties that at least one contact has a value for
   const date = (t: number) => new Date(t).toISOString().slice(0, 10);
   let size = 100, seen = 0, open = 0;
 
@@ -139,13 +142,15 @@ export async function pullHubSpot(o: PullOptions): Promise<PullResult> {
     for (const id of wanted) {
       const c = got.get(id);
       if (!c) { dropped.notReturned++; continue; }
+      for (const p of history) if (c.propertiesWithHistory?.[p]?.some((v) => v.value)) filled.add(p);
       // A merge joins the histories of two contacts, so the score on a past day could belong to either.
       if (c.properties?.hs_merged_object_ids) { dropped.merged++; continue; }
       const created = Date.parse(c.properties?.createdate ?? c.createdAt ?? "");
       const when = created + o.days * DAY;
       const h = c.propertiesWithHistory ?? {};
       const past = (name: string) => (h[name] ?? []).map((v) => ({ value: v.value ?? "", t: Date.parse(v.timestamp) })).filter((v) => !Number.isNaN(v.t)).sort((x, y) => x.t - y.t);
-      const firstWin = past(o.outcomeProperty).find((v) => isWon(v.value));
+      const wins = past(o.outcomeProperty);
+      const firstWin = wins.find((v, i) => isWon(v.value) && (wins.slice(i).find((x) => !isWon(x.value))?.t ?? Infinity) - v.t >= WIN_HOLDS);
       const outcome = valueAt(h[o.outcomeProperty], when), lost = valueAt(h[lostProperty], when), score = valueAt(h[o.scoreProperty], when);
       // Won or lost by that day: the same rule for both, or a longer wait would drop wins and keep losses.
       if ((firstWin && firstWin.t <= when) || (lost.known && isLost(lost.value))) { dropped.decidedAlready++; continue; }
@@ -162,6 +167,10 @@ export async function pullHubSpot(o: PullOptions): Promise<PullResult> {
     o.onProgress?.(seen);
     after = page.paging?.next?.after;
   } while (after);
+
+  // HubSpot does not object to a name it does not know. It just sends nothing, and then every contact would look open.
+  const empty = history.filter((p) => !filled.has(p));
+  if (rows.length && empty.length) throw new PullError(`No contact has a value for ${empty.map((p) => `"${p}"`).join(" or ")}. Check the spelling. HubSpot needs the internal name, such as hs_lead_status, not the label.`);
 
   // Busy contacts lose their oldest values first, and won ones are busy. Many blanks would then give the outcome away.
   const unknown = extra.map((property, k) => { const contacts = rows.filter((r) => !r.others[k]!.known).length; return { property, contacts, leftOut: contacts > rows.length * MANY_UNKNOWN }; });

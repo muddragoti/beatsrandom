@@ -19,3 +19,18 @@ Fixed before release, after an independent review:
 - A quote mark that is never closed stops the file with its line number. Exact copies of a row are counted once.
 - Ranges no longer read "99 to 99".
 - The page can no longer load images from its own host.
+
+Fixed before release, after a second review:
+
+- An unrelated yes or no column, such as "Do Not Call", is never taken for the outcome. Salesforce's "Closed - Converted" and "Closed - Not Converted" are understood.
+- Open leads marked with a plain "no" are left out when a "Closed" or stage column shows them. Without one, the report warns.
+- An expected or mistyped close date in the future no longer switches off the check for leads that are too new.
+- "Create Date" and "Close Date" are chosen over "Last Activity Date" and "First Conversion Date". Every report names the columns and dates it used.
+- Two possible score columns that disagree give a question, not a verdict. All possible outcome columns are compared, not only the second.
+- Every group with enough results is compared, not only the 12 largest. Groups left out are counted. Two groups are compared once, not twice.
+- A stray quote mark that closes again hundreds of rows later stops the file with its line number.
+- Words, grades and 1 to 10 scores are no longer compared with win rates as if they were percentages.
+- `pull hubspot` ignores a win undone within a day, and stops at a property that no contact has a value for.
+- "NA" can be a region. A narrow space can mark thousands.
+- Results over time are in the terminal and the Markdown report too.
+- The page works without a connection once it has loaded. A question about columns now comes before the columns.

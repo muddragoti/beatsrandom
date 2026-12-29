@@ -1,18 +1,27 @@
-import type { AucResult, CalibrationBin, Cohort, Mapping, Maturity, Report, Segment, Table, Verdict } from "./types.js";
+import type { AucResult, CalibrationBin, Cohort, Mapping, Maturity, Report, Table, Verdict } from "./types.js";
 import { auc, compareIndependent } from "./auc.js";
 import { challenge } from "./challenger.js";
-import { columnValues, detectMapping, guessOutcome, OPEN } from "./columns.js";
+import { columnValues, detectMapping, guessOutcome, isNo, isOpen, openColumn, saysOnlyNo } from "./columns.js";
 import { InputError } from "./csv.js";
 import { ID_NAME, readField } from "./fields.js";
 import { findLeaks } from "./leaks.js";
 import { bands, calibration, capacityCurve } from "./lift.js";
 import { holm, quantile } from "./math.js";
+import { listed } from "./share.js";
 import { DAY, isBlank, readDates, readScores } from "./values.js";
 import { MIN_LOSSES, MIN_WINS, verdict } from "./verdict.js";
 
-export interface Options { mapping?: Partial<Mapping>; seed?: number; resamples?: number }
+export interface Options {
+  mapping?: Partial<Mapping>; seed?: number; resamples?: number;
+  /** The day the file is read, in milliseconds since 1970. Dates after it have not happened yet. Now, unless given. */
+  today?: number;
+}
 
 const SMALL = 10;
+/** Groups listed whatever their size, and the most that are ever compared. */
+const LISTED = 12, COMPARED = 50;
+/** A score out of 10, 20 or 50 is not a percentage. One that never passes this is not taken for a chance of winning. */
+const LIKE_PERCENT = 50;
 /** Above this share of leads too new to judge, the whole report leaves them out. A judgement call. */
 const MANY_TOO_NEW = 0.1;
 const NOT_PREDICTORS = /(^|[ _])(owner|rep|assigned|assignee)([ _]|$)/i;
@@ -21,15 +30,16 @@ const count = (n: number) => n.toLocaleString("en-US");
 /** The leads that go into the answer under one way of reading the file. */
 interface Selection {
   keep: number[]; score: Float64Array; won: Uint8Array; created: Float64Array | null; closed: Float64Array | null;
-  open: number; noScore: number; noScoreWins: number; badScore: number; tooNew: number;
+  open: number; /** Leads with a plain "no" that another column shows as open. */ notYet: number; settles: ReturnType<typeof openColumn>; noScore: number; noScoreWins: number; badScore: number; tooNew: number;
   wins: number; losses: number; maturity: Maturity | null; cutoff: number; result: AucResult | null; verdict: Verdict;
 }
-interface Dates { created: Float64Array | null; closed: Float64Array | null }
+interface Dates { created: Float64Array | null; closed: Float64Array | null; today: number }
 
 function select(t: Table, map: Mapping, values: Float64Array, dates: Dates, skip: Set<number>): Selection {
   const wonSet = new Set(map.won.map((v) => v.toLowerCase())), lostSet = new Set(map.lost.map((v) => v.toLowerCase()));
   let keep: number[] = [], outcome: number[] = [];
-  let open = 0, noScore = 0, noScoreWins = 0, badScore = 0, tooNew = 0;
+  const settles = saysOnlyNo(map) ? openColumn(t, [map.score, map.outcome]) : null;
+  let open = 0, notYet = 0, noScore = 0, noScoreWins = 0, badScore = 0, tooNew = 0;
   t.rows.forEach((row, i) => {
     if (skip.has(i)) return;
     const cell = row[map.outcome] ?? "", blank = isBlank(cell);
@@ -37,6 +47,7 @@ function select(t: Table, map: Mapping, values: Float64Array, dates: Dates, skip
     if (map.filledMeansWon) o = blank ? 0 : 1;
     else { const k = blank ? "" : cell.trim().toLowerCase(); o = wonSet.has(k) ? 1 : lostSet.has(k) ? 0 : -1; }
     if (o < 0) { open++; return; }
+    if (o === 0 && settles && !settles.decided.has((row[settles.column] ?? "").trim().toLowerCase())) { notYet++; return; }
     if (Number.isNaN(values[i]!)) { if (isBlank(row[map.score] ?? "")) { noScore++; noScoreWins += o; } else badScore++; return; }
     keep.push(i); outcome.push(o);
   });
@@ -54,7 +65,7 @@ function select(t: Table, map: Mapping, values: Float64Array, dates: Dates, skip
   const wins = outcome.reduce((a, b) => a + b, 0), losses = keep.length - wins, r = result(keep, outcome, values);
   return {
     keep, score: Float64Array.from(keep, (i) => values[i]!), won: Uint8Array.from(outcome), created: pick(dates.created), closed: pick(dates.closed),
-    open, noScore, noScoreWins, badScore, tooNew, wins, losses, maturity, cutoff, result: r, verdict: verdict(r, wins, losses),
+    open, notYet, settles, noScore, noScoreWins, badScore, tooNew, wins, losses, maturity, cutoff, result: r, verdict: verdict(r, wins, losses),
   };
 }
 
@@ -64,18 +75,19 @@ function result(rows: number[], outcome: number[], values: Float64Array, min = 1
 }
 
 /** How long wins take. Leads younger than nine in ten wins needed have not had a fair chance to be won. */
-function settling(keep: number[], outcome: number[], { created, closed }: Dates): { medianDays: number; p90Days: number; cutoff: number; young: number } | null {
+function settling(keep: number[], outcome: number[], { created, closed, today }: Dates): { medianDays: number; p90Days: number; cutoff: number; young: number } | null {
   if (!created || !closed) return null;
-  const days = keep.filter((i, k) => outcome[k] && closed[i]! >= created[i]!).map((i) => (closed[i]! - created[i]!) / DAY).sort((a, b) => a - b);
+  const days = keep.filter((i, k) => outcome[k] && closed[i]! >= created[i]! && closed[i]! <= today).map((i) => (closed[i]! - created[i]!) / DAY).sort((a, b) => a - b);
   if (days.length < 20) return null;
+  // The file reaches as far as its newest lead or win. An open or lost deal may carry a close date that is only hoped for.
   let last = -Infinity;
-  for (const i of keep) for (const d of [created[i]!, closed[i]!]) if (d > last) last = d;
+  keep.forEach((i, k) => { for (const d of outcome[k] ? [created[i]!, closed[i]!] : [created[i]!]) if (d > last && d <= today) last = d; });
   const p90Days = quantile(days, 0.9), cutoff = last - p90Days * DAY;
   return { medianDays: quantile(days, 0.5), p90Days, cutoff, young: keep.filter((i) => created[i]! > cutoff).length };
 }
 
 /** Reads the date columns. One that could be day-first or month-first follows the other when that one is clear. */
-function readBoth(t: Table, map: Mapping, warnings: string[]): Dates {
+function readBoth(t: Table, map: Mapping, today: number, warnings: string[]): Dates {
   const raw = [map.created, map.outcomeDate].map((c) => (c < 0 ? null : columnValues(t, c)));
   const first = raw.map((r) => r && readDates(r));
   const hint = first.some((d) => d && !d.ambiguous && d.dayFirst);
@@ -85,7 +97,7 @@ function readBoth(t: Table, map: Mapping, warnings: string[]): Dates {
     const x = d.ambiguous && hint ? readDates(raw[i]!, true) : d;
     return x.readable > 0 ? x.values : null;
   });
-  return { created: created!, closed: closed! };
+  return { created: created!, closed: closed!, today };
 }
 
 /** Rows that list a lead again: exact copies, and other rows with the same ID or email. */
@@ -111,8 +123,9 @@ function repeats(t: Table): { copies: Set<number>; again: Set<number>; column: s
 
 export function analyze(table: Table, options: Options = {}): Report {
   const map: Mapping = { ...detectMapping(table), ...options.mapping };
-  // A choice made by a person settles which column is the outcome.
-  if (options.mapping?.outcome !== undefined && options.mapping.rival === undefined) map.rival = -1;
+  // A choice made by a person settles which column it is.
+  if (options.mapping?.outcome !== undefined && !options.mapping.rivals) map.rivals = [];
+  if (options.mapping?.score !== undefined && !options.mapping.scoreRivals) map.scoreRivals = [];
   const list = table.headers.join(", ");
   if (map.score < 0) throw new InputError(`No score column was found. Columns in this file: ${list}. Choose the one that holds your lead score.`);
   if (map.outcome < 0) throw new InputError(`No outcome column was found. Columns in this file: ${list}. Choose the one that says whether each lead was won.`);
@@ -124,22 +137,28 @@ export function analyze(table: Table, options: Options = {}): Report {
   const warnings = [...table.warnings];
   const scoreRaw = columnValues(table, map.score);
   const scores = readScores(scoreRaw, table.delimiter);
-  const dates = readBoth(table, map, warnings);
+  const dates = readBoth(table, map, options.today ?? Date.now(), warnings);
   const { copies, again, column: idName } = repeats(table);
   const main = select(table, map, scores.values, dates, copies);
 
   // Other ways to read the same file. If one gives a different answer, there is no honest verdict to give.
-  let doubt: Verdict | null = null;
+  const doubts: { title: string; detail: string }[] = [];
   const consider = (other: Selection, title: string, detail: string, note: string) => {
-    if (other.verdict.kind === main.verdict.kind) warnings.push(note);
-    else doubt ??= { kind: "unclear", title, detail };
+    if (other.verdict.kind === main.verdict.kind) warnings.push(note); else doubts.push({ title, detail });
   };
-  if (map.rival !== undefined && map.rival >= 0 && map.rival !== map.score) {
-    const g = guessOutcome(columnValues(table, map.rival)), names = `"${outcomeName}" and "${table.headers[map.rival]}"`;
-    consider(select(table, { ...map, outcome: map.rival, won: g.won, lost: g.lost, filledMeansWon: g.filledMeansWon }, scores.values, dates, copies),
-      "Which column says who was won?", `Both ${names} could be it, and they give different answers. Choose the outcome column and check again.`,
-      `Both ${names} could say who was won. The first was used. The other leads to the same verdict.`);
-  }
+  const rivals = (used: number, others: number[] = [], read: (column: number) => Selection, title: string, could: string, choose: string) => {
+    const roles = [map.score, map.outcome, map.created, map.outcomeDate], names = (c: number[]) => listed([used, ...c].map((i) => `"${table.headers[i]}"`));
+    const differ: number[] = [], agree: number[] = [];
+    for (const c of others) if (!roles.includes(c)) (read(c).verdict.kind === main.verdict.kind ? agree : differ).push(c);
+    if (differ.length) doubts.push({ title, detail: `${names(differ)} could each ${could}, and they give different answers. Choose the ${choose} column and check again.` });
+    else if (agree.length) warnings.push(`${names(agree)} could each ${could}. "${table.headers[used]}" was used. ${agree.length === 1 ? "The other leads" : "The others lead"} to the same verdict.`);
+  };
+  rivals(map.outcome, map.rivals, (c) => {
+    const g = guessOutcome(columnValues(table, c));
+    return select(table, { ...map, outcome: c, won: g.won, lost: g.lost, filledMeansWon: g.filledMeansWon }, scores.values, dates, copies);
+  }, "Which column says who was won?", "say who was won", "outcome");
+  rivals(map.score, map.scoreRivals, (c) => select(table, { ...map, score: c }, readScores(columnValues(table, c), table.delimiter).values, dates, copies),
+    "Which column is your lead score?", "be the lead score", "score");
   if (scores.other) {
     const i = scores.values.findIndex((v, k) => v !== scores.other![k] && !isBlank(scoreRaw[k]!));
     const example = scoreRaw[i]?.trim() ?? "", say = [scores.values[i], scores.other[i]].map((v) => (v === undefined || Number.isNaN(v) ? "nothing readable" : String(v))).join(" or ");
@@ -157,25 +176,35 @@ export function analyze(table: Table, options: Options = {}): Report {
   const { keep, score, won, created, closed, cutoff, maturity, wins, losses } = main;
   const excluded = [
     { reason: "still open, or an outcome you did not count", count: main.open },
+    { reason: `still open, going by "${table.headers[main.settles?.column ?? -1]}"`, count: main.notYet },
     { reason: "no score", count: main.noScore },
     { reason: "score could not be read", count: main.badScore },
     { reason: "an exact copy of another row", count: copies.size },
     { reason: "too new to judge, or no created date to tell", count: main.tooNew },
   ].filter((e) => e.count > 0);
   if (main.noScore > table.rows.length * 0.1) warnings.push(`${count(main.noScore)} finished leads had no score, and ${count(main.noScoreWins)} of them were won. They are not in the result, so it describes scored leads only.`);
-  if (map.filledMeansWon) warnings.push(`Blank "${outcomeName}" cells were counted as lost. If some of those leads are still open, the answer is not reliable.`);
-  else {
-    const known = new Set([...map.won, ...map.lost].map((v) => v.toLowerCase())), rest = new Map<string, { label: string; n: number }>();
-    for (const r of table.rows) { const v = (r[map.outcome] ?? "").trim(), k = v.toLowerCase(); if (isBlank(v) || known.has(k) || OPEN.includes(k)) continue; const e = rest.get(k); if (e) e.n++; else rest.set(k, { label: v, n: 1 }); }
+  if (map.filledMeansWon && !main.settles) warnings.push(`Blank "${outcomeName}" cells were counted as lost. If some of those leads are still open, the answer is not reliable.`);
+  const known = new Set([...map.won, ...map.lost].map((v) => v.toLowerCase()));
+  if (!map.filledMeansWon) {
+    const cells = columnValues(table, map.outcome).map((v) => v.trim()).filter((v) => !isBlank(v));
+    if (saysOnlyNo(map) && !main.settles && cells.every((v) => known.has(v.toLowerCase()))) warnings.push(`Every "${cells.find((v) => map.lost.includes(v.toLowerCase()))}" in "${outcomeName}" was counted as lost. If some of those leads are still open, the answer is not reliable.`);
+  }
+  // Values that were neither won, lost nor plainly open, in the outcome and in the column that tells open leads from lost ones.
+  const unsure = (column: number, decided: Set<string>, skip: (v: string) => boolean) => {
+    const rest = new Map<string, { label: string; n: number }>();
+    for (const r of table.rows) { const v = (r[column] ?? "").trim(), k = v.toLowerCase(); if (isBlank(v) || decided.has(k) || isOpen(k) || skip(v)) continue; const e = rest.get(k); if (e) e.n++; else rest.set(k, { label: v, n: 1 }); }
     const top = [...rest.values()].sort((a, b) => b.n - a.n);
     if (top.length) warnings.push(`Counted as neither won nor lost: ${top.slice(0, 4).map((x) => `"${x.label}" (${count(x.n)})`).join(", ")}${top.length > 4 ? ` and ${count(top.length - 4)} more` : ""}. If any of these means won or lost, say so and check again.`);
-  }
+  };
+  if (!map.filledMeansWon) unsure(map.outcome, known, () => false);
+  if (main.settles) unsure(main.settles.column, main.settles.decided, isNo);
 
   const n = keep.length, distinctScores = new Set(score).size;
+  const name = (i: number) => table.headers[i] ?? null, columns = { score: name(map.score), outcome: name(map.outcome), created: name(map.created), closed: name(map.outcomeDate) };
   if (distinctScores === 1) warnings.push("Every lead has the same score, so it cannot rank anything.");
-  const base = { version: 1 as const, rowsRead: table.rows.length, leads: n, wins, losses, excluded, scoreKind: scores.kind, distinctScores, warnings };
-  if (doubt) {
-    return { ...base, result: null, verdict: doubt, bands: [], bandsAre: "values", capacity: [], calibration: null, cohorts: [], cohortTrend: null, maturity: null, weeks: null, segments: [], leaks: [], challenger: null, challengerSkipped: null };
+  const base = { version: 1 as const, rowsRead: table.rows.length, leads: n, wins, losses, excluded, columns, scoreKind: scores.kind, distinctScores, warnings };
+  if (doubts.length) {
+    return { ...base, result: null, verdict: { kind: "unclear", title: doubts[0]!.title, detail: doubts.map((d) => d.detail).join(" ") }, bands: [], bandsAre: "values", capacity: [], calibration: null, cohorts: [], cohortTrend: null, maturity: null, weeks: null, segments: [], segmentsLeftOut: 0, leaks: [], challenger: null, challengerSkipped: null };
   }
 
   const enough = wins >= MIN_WINS && losses >= MIN_LOSSES;
@@ -189,6 +218,7 @@ export function analyze(table: Table, options: Options = {}): Report {
   const leaky = new Set(leaks.map((l) => l.column));
   const usable = fields.filter((f) => (f.kind === "number" || f.kind === "category") && !leaky.has(f.name) && !NOT_PREDICTORS.test(f.name));
   const challenger = enough ? challenge(usable, score, won, created, cutoff, options.seed) : "There are not enough results yet.";
+  const groups = map.segment >= 0 && enough ? bySegment(score, won, keep.map((i) => table.rows[i]![map.segment] ?? "")) : { segments: [], segmentsLeftOut: 0 };
   const { cohorts, trend } = overTime(score, won, created, maturity?.setAside ? Infinity : cutoff);
 
   return {
@@ -197,7 +227,7 @@ export function analyze(table: Table, options: Options = {}): Report {
     capacity: main.result ? capacityCurve(score, won, options.seed, options.resamples) : [],
     calibration: enough ? maybeCalibrate(score, won, scores.kind, table.headers[map.score]!) : null,
     cohorts, cohortTrend: trend, maturity, weeks: weeksIn(created),
-    segments: map.segment >= 0 && enough ? bySegment(score, won, keep.map((i) => table.rows[i]![map.segment] ?? "")) : [],
+    ...groups,
     leaks,
     challenger: typeof challenger === "string" ? null : challenger,
     challengerSkipped: typeof challenger === "string" ? challenger : null,
@@ -208,10 +238,9 @@ function maybeCalibrate(score: Float64Array, won: Uint8Array, kind: string, head
   let min = Infinity, max = -Infinity, whole = true;
   for (const s of score) { min = Math.min(min, s); max = Math.max(max, s); if (!Number.isInteger(s)) whole = false; }
   const named = /prob|likel|propens|chance|percent|%/i.test(header);
-  if (min < 0) return null;
-  if (max <= 1 && !whole) return calibration(score, won);
-  if (max <= 100 && max > 1 && (kind === "percent" || named)) return calibration(score.map((s) => s / 100), won);
-  return null;
+  if (min < 0 || max > 100) return null;
+  if (kind === "percent" || (kind === "number" && named && max > LIKE_PERCENT)) return calibration(score.map((s) => s / 100), won);
+  return kind === "number" && max <= 1 && !whole ? calibration(score, won) : null;
 }
 
 function weeksIn(created: Float64Array | null): number | null {
@@ -257,26 +286,28 @@ function overTime(score: Float64Array, won: Uint8Array, created: Float64Array | 
   return { cohorts, trend: early && late ? { early, late, pValue: compareIndependent(early, late) } : null };
 }
 
-function bySegment(score: Float64Array, won: Uint8Array, raw: string[]): Segment[] {
+function bySegment(score: Float64Array, won: Uint8Array, raw: string[]): Pick<Report, "segments" | "segmentsLeftOut"> {
   const groups = new Map<string, { name: string; rows: number[] }>();
   raw.forEach((v, i) => {
     const name = isBlank(v) ? "Blank" : v.trim(), k = name.toLowerCase();
     const g = groups.get(k);
     if (g) g.rows.push(i); else groups.set(k, { name, rows: [i] });
   });
-  if (groups.size < 2) return [];
-  const top = [...groups.values()].sort((a, b) => b.rows.length - a.rows.length).slice(0, 12);
-  const tested = top.map((g) => {
-    const own = subset(score, won, g.rows), inside = new Set(g.rows);
-    const rest: number[] = [];
+  if (groups.size < 2) return { segments: [], segmentsLeftOut: 0 };
+  const top = [...groups.values()].sort((a, b) => b.rows.length - a.rows.length).slice(0, COMPARED)
+    .map((g) => ({ g, own: subset(score, won, g.rows) })).filter((x, i) => i < LISTED || x.own.result);
+  const tested = top.map(({ g, own }) => {
+    const inside = new Set(g.rows), rest: number[] = [];
     for (let i = 0; i < score.length; i++) if (!inside.has(i)) rest.push(i);
     const other = subset(score, won, rest).result;
     return { g, own, p: own.result && other ? compareIndependent(own.result, other) : null };
   });
-  const have = tested.filter((t) => t.p !== null);
-  const adjusted = new Map(holm(have.map((t) => t.p!)).map((p, i) => [have[i]!, p]));
-  return tested.map((t) => {
+  const have = tested.filter((t) => t.p !== null), p = have.map((t) => t.p!);
+  // Two groups are compared with each other, so both rows are one test and need no adjusting.
+  const adjusted = new Map((groups.size === 2 ? p : holm(p)).map((p, i) => [have[i]!, p]));
+  const segments = tested.map((t) => {
     const p = adjusted.get(t) ?? null;
     return { name: t.g.name, leads: t.g.rows.length, wins: t.own.wins, result: t.own.result, adjustedP: p, flagged: p !== null && p < 0.05 };
   });
+  return { segments, segmentsLeftOut: groups.size - segments.length };
 }

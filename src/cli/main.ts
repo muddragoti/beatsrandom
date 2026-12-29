@@ -2,7 +2,7 @@
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { analyze, answered, columnValues, detectMapping, guessOutcome, InputError, OPEN, parseCsv, shareFacts, shareSvg, toMarkdown, type Mapping, type Table } from "../core/index.js";
+import { analyze, answered, columnValues, detectMapping, guessOutcome, InputError, isOpen, parseCsv, shareFacts, shareSvg, toMarkdown, type Mapping, type Table } from "../core/index.js";
 import { PullError, pullHubSpot } from "./hubspot.js";
 import { COLOR, PLAIN, render } from "./terminal.js";
 
@@ -43,6 +43,12 @@ function column(t: Table, name: string): number {
   const i = t.headers.findIndex((h) => h.toLowerCase() === name.trim().toLowerCase());
   if (i < 0) throw new UsageError(`There is no column called "${name}". Columns in this file: ${t.headers.join(", ")}.`);
   return i;
+}
+
+/** The core asks for a choice in words that suit the web page too. This says how to make it here. */
+function flagFor(message: string): string {
+  const m = /^No (score|outcome) column|marked as a (win|loss)/.exec(message);
+  return !m ? "" : m[1] ? ` Name it with --${m[1]} "column name".` : ` Name them with ${m[2] === "win" ? "--won" : "--lost"} "first value,second value".`;
 }
 
 export interface Io { out(s: string): void; err(s: string): void; env: Record<string, string | undefined>; color: boolean; fetch?: typeof fetch }
@@ -105,11 +111,11 @@ export async function run(argv: string[], io: Io): Promise<number> {
     if (v.won || v.lost) {
       const o = m.outcome ?? found.outcome;
       const g = guessOutcome(o < 0 ? [] : columnValues(table, o));
-      m.filledMeansWon = false; m.rival = -1;
+      m.filledMeansWon = false; m.rivals = [];
       m.won = v.won ? list(v.won) : m.won ?? found.won;
       // Only values that clearly mean lost, or the single other value there is. An open stage is not a loss.
       const rest = g.unknown.filter((x) => !m.won!.includes(x));
-      const lost = g.lost.length ? g.lost : rest.length === 1 && !OPEN.includes(rest[0]!) ? rest : [];
+      const lost = g.lost.length ? g.lost : rest.length === 1 && !isOpen(rest[0]!) ? rest : [];
       m.lost = v.lost ? list(v.lost) : lost.filter((x) => !m.won!.includes(x));
       if (o >= 0 && !m.lost.length) throw new UsageError(`Say which values in "${table.headers[o]}" mean lost, with --lost. Values it holds: ${[...g.won, ...rest].slice(0, 12).join(", ")}.`);
     }
@@ -134,10 +140,9 @@ export async function run(argv: string[], io: Io): Promise<number> {
     }
     if (v.json) io.out(JSON.stringify(report, null, 2));
     else {
-      const used = { ...found, ...m }, name = (i: number) => table.headers[i] ?? "none";
       if (isDemo) io.out("\n  Invented leads, for demonstration only.");
       io.out(render(report, io.color ? COLOR : PLAIN));
-      io.out(`  Read "${name(used.score)}" as the score and "${name(used.outcome)}" as the outcome. Change them with --score and --outcome.\n`);
+      io.out(report.verdict.title.startsWith("Which column") ? "  Name the right columns with --score and --outcome, even if they are the ones above.\n" : "  Change these with --score, --outcome, --created and --closed.\n");
     }
     if (!answered(report)) return 3;
     if (floor !== null && report.result!.auc * 100 < floor) { io.err(`  Below the limit: ${(report.result!.auc * 100).toFixed(1)} in 100, and --fail-under is ${floor}.`); return 2; }
@@ -145,7 +150,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
   } catch (e) {
     const known = e instanceof InputError || e instanceof UsageError || e instanceof PullError || (e as { code?: string }).code?.startsWith("ERR_PARSE_ARGS");
     if (!known) throw e;
-    io.err(`\n  ${(e as Error).message}\n`);
+    io.err(`\n  ${(e as Error).message}${e instanceof InputError ? flagFor(e.message) : ""}\n`);
     return 1;
   }
 }

@@ -1,4 +1,5 @@
 import type { Table } from "./types.js";
+import { NA, naIsBlank } from "./values.js";
 
 export class InputError extends Error {}
 
@@ -19,6 +20,9 @@ export function detectDelimiter(text: string): string {
   return best;
 }
 
+/** A swallowed row looks like the rows around it. This many in one cell are not a note that happens to hold commas. */
+const SWALLOWED = 3;
+
 /**
  * RFC 4180 parser: quotes, doubled quotes, line breaks inside quotes, LF, CRLF and CR.
  * With `strict` it stops at a quote that was opened by mistake, which would otherwise swallow the rows after it.
@@ -32,7 +36,7 @@ export function parseRows(text: string, delimiter: string, limit = Infinity, str
   let i = 0;
   const stray = () => {
     const line = text.slice(0, opened).split(/\r\n|\n|\r/).length;
-    return new InputError(`A quote mark (") on line ${line} is never closed, so the rows after it cannot be read. Remove that mark and try again.`);
+    return new InputError(`A quote mark (") on line ${line} is not closed where it should be, so the rows after it cannot be read. Remove that mark and try again.`);
   };
   const end = () => {
     row.push(cell);
@@ -46,8 +50,12 @@ export function parseRows(text: string, delimiter: string, limit = Infinity, str
       if (c === '"') {
         if (text[i + 1] === '"') { cell += '"'; i += 2; continue; }
         quoted = false; i++;
-        const after = text[i];
-        if (strict && after !== undefined && after !== delimiter && !/\s/.test(after) && /[\r\n]/.test(cell)) throw stray();
+        if (strict && /[\r\n]/.test(cell)) {
+          let next = i;
+          while (text[next] === " ") next++;
+          const inside = cell.split(/\r\n|\n|\r/).slice(1, -1), width = rows[0]?.length;
+          if (![undefined, delimiter, "\r", "\n"].includes(text[next]) || (inside.length >= SWALLOWED && inside.every((l) => l.split(delimiter).length === width))) throw stray();
+        }
         continue;
       }
       const next = text.indexOf('"', i);
@@ -93,6 +101,9 @@ export function parseCsv(input: string): Table {
     if (r.length === headers.length) return r;
     ragged++;
     return headers.map((_, i) => r[i] ?? "");
+  });
+  headers.forEach((_, c) => {
+    if (rows.some((r) => NA.test(r[c]!)) && naIsBlank(rows.map((r) => r[c]!))) for (const r of rows) if (NA.test(r[c]!)) r[c] = "";
   });
   if (ragged > 0) warnings.push(`${ragged} ${ragged === 1 ? "row has" : "rows have"} a different number of cells from the header. Missing cells were treated as blank.`);
   return { headers, rows, delimiter, warnings };

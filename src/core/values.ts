@@ -1,13 +1,13 @@
 import type { ScoreKind } from "./types.js";
 
-const BLANKS = new Set(["", "-", "--", "n/a", "na", "null", "none", "nan", "undefined", "(blank)", "(no value)", "#n/a"]);
+const BLANKS = new Set(["", "-", "--", "n/a", "null", "none", "nan", "undefined", "(blank)", "(no value)", "#n/a"]);
 export const isBlank = (s: string): boolean => BLANKS.has(s.trim().toLowerCase());
 
 type Mark = "," | ".";
 interface Written { sign: string; body: string; power: string; /** The mark before the decimals, if the value itself settles it. */ decimal: Mark | null; /** "1,234" or "1.234": thousands or decimals? */ unclear: Mark | null }
 
 function written(raw: string): Written | null {
-  const s = raw.trim().replace(/^[$€£₹]\s?/, "").replace(/\s?%$/, "").replace(/[\u00a0 ]/g, "");
+  const s = raw.trim().replace(/^[$€£₹]\s?/, "").replace(/\s?%$/, "").replace(/\s/g, ""); // any space can mark thousands, narrow ones too
   const m = /^([-+]?)([\d.,]*\d[\d.,]*)(e[-+]?\d+)?$/i.exec(s);
   if (!m) return null;
   const body = m[2]!, out = { sign: m[1]!, body, power: m[3] ?? "", decimal: null, unclear: null };
@@ -163,6 +163,13 @@ export function readDates(raw: string[], hint = false): DateColumn {
   });
   return { values, ambiguous, dayFirst: first, readable };
 }
+
+/** "NA" is a blank among numbers and dates. Among words it can be a value, such as North America. */
+export function naIsBlank(raw: string[]): boolean {
+  const rest = raw.filter((v) => !isBlank(v) && !NA.test(v)).slice(0, 2000);
+  return rest.length > 0 && Math.max(rest.filter((v) => !Number.isNaN(parseNumber(v))).length / rest.length, dateShare(rest)) > 0.8;
+}
+export const NA = /^\s*na\s*$/i;
 
 /** Share of the filled cells that are dates. */
 export function dateShare(raw: string[]): number {

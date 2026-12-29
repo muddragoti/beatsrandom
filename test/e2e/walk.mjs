@@ -133,6 +133,32 @@ for (const width of [375, 768, 1366, 1920]) for (const theme of ["light", "dark"
   await page.click("text=Check these columns"); await page.waitForSelector(".score-line");
   check("choosing the outcome settles it", true);
   await again();
+  // Two score columns that disagree: the same, and choosing one gives its answer.
+  await give("scores.csv", "Lead Score,Credit Rating,Outcome\n" + Array.from({ length: 600 }, (_, i) => `${(i * 7) % 70 + (i % 3 ? 0 : 30)},${300 + (i * 37) % 501},${i % 3 ? "Lost" : "Won"}`).join("\n"));
+  await page.waitForSelector(".verdict h1");
+  check("two possible scores give no verdict", (await page.textContent(".verdict h1")) === "Which column is your lead score?" && !(await page.$(".score-line")) && !!(await page.$(".columns[open]")));
+  for (const theme of ["light", "dark"]) for (const width of [375, 1366]) {
+    await page.emulateMedia({ colorScheme: theme }); await page.setViewportSize({ width, height: 900 });
+    bad = await layout(page); check(`two scores layout ${width} ${theme}`, !bad.length, bad.join("; ")); await page.screenshot({ path: `${out}two-scores-${width}-${theme}.png`, fullPage: true });
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.selectOption('[data-role="score"]', { label: "Credit Rating" });
+  await page.click("text=Check these columns"); await page.waitForSelector(".score-line");
+  check("choosing the score settles it", (await page.textContent(".columns summary")).includes('"Credit Rating" as the score'), await page.textContent(".columns summary"));
+  await again();
+  let seed = 1; const dice = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  // Open deals beside a plain "no", sixteen groups, and dates: each must be said on the page.
+  await give("deals.csv", "Lead Score,Closed,Won,Create Date,Last Activity Date,Lead Source\n" + Array.from({ length: 4000 }, (_, i) => `${dice(70) + (i % 5 ? 0 : 25)},${i % 5 && i % 2 ? 0 : 1},${i % 5 ? 0 : 1},2025-0${1 + dice(9)}-01,2026-01-0${1 + dice(9)},Source ${1 + dice(16)}`).join("\n"));
+  await page.waitForSelector(".score-line");
+  check("open deals are left out by the closed column", (await page.textContent(".notes")).includes('1,600 rows left out: still open, going by "Closed"'), await page.textContent(".notes"));
+  check("the date used is named", (await page.textContent(".columns summary")).includes('"Create Date" as the date created'));
+  check("every group is listed", (await page.locator(".block", { hasText: "Does it work for every group?" }).locator(".range").count()) === 16);
+  for (const theme of ["light", "dark"]) for (const width of [375, 1366]) {
+    await page.emulateMedia({ colorScheme: theme }); await page.setViewportSize({ width, height: 900 });
+    bad = await layout(page); check(`deals layout ${width} ${theme}`, !bad.length, bad.join("; ")); await page.screenshot({ path: `${out}deals-${width}-${theme}.png`, fullPage: true });
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+  await again();
   // Wins take two months and most leads are newer than that.
   const on = (d) => new Date(Date.UTC(2026, 0, 1) + d * 864e5).toISOString().slice(0, 10);
   await give("new.csv", "created_date,score,won,won_date\n" + Array.from({ length: 1500 }, (_, i) => { const d = i / 10, s = (i * 37) % 101, w = (i * 53) % 101 < s * 0.6 && d + 60 <= 150; return `${on(d)},${s},${w ? "Yes" : "No"},${w ? on(d + 60) : ""}`; }).join("\n"));
@@ -158,16 +184,41 @@ for (const width of [375, 768, 1366, 1920]) for (const theme of ["light", "dark"
   await page.click('[data-example="leaky-score"]'); await page.waitForSelector(".verdict h1");
   const n = site.hits.length;
   const tries = await page.evaluate(async () => {
-    const r = {};
-    r.fetch = await fetch("/leak?x=1").then(() => "sent", () => "blocked");
-    r.beacon = await new Promise((res) => { document.addEventListener("securitypolicyviolation", () => res("blocked"), { once: true }); navigator.sendBeacon("/leak?x=2", "x"); setTimeout(() => res("sent"), 500); });
-    r.image = await new Promise((res) => { const i = new Image(); i.onload = () => res("sent"); i.onerror = () => res("blocked"); i.src = "https://example.invalid/leak.png"; });
-    r.ownImage = await new Promise((res) => { const i = new Image(); i.onload = () => res("sent"); i.onerror = () => res("blocked"); i.src = "/leak.png?x=3"; });
-    r.form = await new Promise((res) => { document.addEventListener("securitypolicyviolation", () => res("blocked"), { once: true }); const f = document.createElement("form"); f.action = "/leak"; f.method = "post"; document.body.append(f); f.submit(); setTimeout(() => res("sent"), 500); });
-    return r;
+    // Only the browser saying "refused by policy" counts. A request that fails for another reason proves nothing.
+    const refused = (directive, act) => new Promise((res) => {
+      const heard = (e) => { if (e.effectiveDirective === directive) { document.removeEventListener("securitypolicyviolation", heard); res("blocked"); } };
+      document.addEventListener("securitypolicyviolation", heard); act(); setTimeout(() => res("not refused"), 1000);
+    });
+    const image = (src) => () => { new Image().src = src; };
+    return {
+      fetch: await refused("connect-src", () => { fetch("/leak?x=1").catch(() => {}); }),
+      beacon: await refused("connect-src", () => { navigator.sendBeacon("/leak?x=2", "x"); }),
+      image: await refused("img-src", image("https://example.invalid/leak.png")),
+      ownImage: await refused("img-src", image("/leak.png?x=3")),
+      form: await refused("form-action", () => { const f = document.createElement("form"); f.action = "/leak"; f.method = "post"; document.body.append(f); f.submit(); }),
+    };
   });
   check("the browser blocks every way out", Object.values(tries).every((v) => v === "blocked"), JSON.stringify(tries));
   check("nothing reached the server", !site.hits.slice(n).some((p) => p.includes("leak")), site.hits.slice(n).join());
+  await ctx.close();
+}
+
+// The page keeps working when the connection goes: an example, a file and the share card, none of them opened before.
+{
+  const { ctx, page, noise } = await open(1366, "light");
+  await page.waitForLoadState("networkidle");
+  await ctx.setOffline(true);
+  const n = site.hits.length;
+  check("the browser is really offline", await page.evaluate(() => !navigator.onLine));
+  await page.click('[data-example="backwards-score"]'); await page.waitForSelector(".verdict h1", { timeout: 10_000 }).catch(() => {});
+  check("an example opens offline", (await page.textContent("h1")) === EXPECT["backwards-score"], await page.textContent("h1"));
+  await page.click("text=Check another file");
+  await page.setInputFiles("#file", { name: "mine.csv", mimeType: "text/csv", buffer: readFileSync(new URL("../../demo/working-score.csv", import.meta.url)) });
+  await page.waitForSelector(".verdict h1", { timeout: 10_000 }).catch(() => {});
+  check("a file gets a verdict offline", (await page.textContent("h1")) === EXPECT["working-score"], await page.textContent("h1"));
+  const [d] = await Promise.all([page.waitForEvent("download", { timeout: 10_000 }), page.click('button:text-is("Download card")')]).catch(() => [null]);
+  check("the card is made offline", d?.suggestedFilename() === "lead-score-check.png");
+  check("nothing was asked of the server offline", site.hits.length === n && noise.length === 0, [...site.hits.slice(n), ...noise].join(" | "));
   await ctx.close();
 }
 

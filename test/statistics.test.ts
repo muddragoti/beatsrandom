@@ -37,6 +37,20 @@ const leads = fc.array(fc.tuple(fc.integer({ min: -20, max: 20 }), fc.boolean())
   .filter((a) => a.some((x) => x[1]) && a.some((x) => !x[1]))
   .map((a) => ({ score: a.map((x) => x[0]), won: a.map((x): number => (x[1] ? 1 : 0)) }));
 
+describe("wins found by working the best leads first", () => {
+  // Half of 200 wins hold the top score, all else is tied below. At 20% of 1,000 leads the wins found are those at the top plus a share of the rest.
+  const won = Array.from({ length: 1000 }, (_, i) => (i < 200 ? 1 : 0)), score = won.map((w, i) => (w && i < 100 ? 2 : 1));
+  const curve = capacityCurve(score, won, 3, 2000), at = curve[10]!;
+  it("has a 95% range of the width that theory gives", () => {
+    // With T of 200 wins redrawn at the top, 200 leads reach T + (200 - T)^2 / (1000 - T) wins. T is binomial(200, 1/2), so its spread is the root of 50.
+    const found = (t: number) => t + ((200 - t) * (200 - t)) / (1000 - t), spread = Math.sqrt(50);
+    expect(at.found).toBeCloseTo(found(100), 10);
+    const width = found(100 + 1.96 * spread) - found(100 - 1.96 * spread);
+    expect((at.high - at.low) / width).toBeGreaterThan(0.9); expect((at.high - at.low) / width).toBeLessThan(1.1);
+  });
+  it("compares with a random order that finds wins in step with the leads worked", () => { for (const c of curve) expect(c.random).toBeCloseTo(200 * c.share, 10); });
+});
+
 describe("properties", () => {
   it("AUC equals the literal pair count, ties worth half", () => {
     fc.assert(fc.property(leads, ({ score, won }) => {

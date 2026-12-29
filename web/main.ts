@@ -1,7 +1,7 @@
 import "@fontsource-variable/gabarito/wght.css";
 import "@fontsource-variable/instrument-sans/wght.css";
 import "./style.css";
-import type { Mapping } from "../src/core/index.js";
+import { columnsText, type Mapping } from "../src/core/index.js";
 import type { Answer, Ask, OutcomeValues } from "./worker.js";
 import { coins } from "./charts.js";
 import { h, int } from "./dom.js";
@@ -29,17 +29,19 @@ let worker: Worker | null = null;
 let last = 0;
 const waiting = new Map<number, (a: Answer) => void>();
 type Question = Ask extends infer A ? (A extends Ask ? Omit<A, "id"> : never) : never;
+function wake(): Worker {
+  if (worker) return worker;
+  worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+  worker.onmessage = (m: MessageEvent<Answer>) => { waiting.get(m.data.id)?.(m.data); waiting.delete(m.data.id); };
+  worker.onerror = () => {
+    for (const [id, f] of waiting) f({ id, ok: false, problem: "Something went wrong while reading this file. Reload the page and try again." });
+    waiting.clear(); worker = null;
+  };
+  return worker;
+}
 function ask(q: Question): Promise<Answer> {
-  if (!worker) {
-    worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
-    worker.onmessage = (m: MessageEvent<Answer>) => { waiting.get(m.data.id)?.(m.data); waiting.delete(m.data.id); };
-    worker.onerror = () => {
-      for (const [id, f] of waiting) f({ id, ok: false, problem: "Something went wrong while reading this file. Reload the page and try again." });
-      waiting.clear(); worker = null;
-    };
-  }
   const id = ++last;
-  return new Promise((r) => { waiting.set(id, r); worker!.postMessage({ ...q, id }); });
+  return new Promise((r) => { waiting.set(id, r); wake().postMessage({ ...q, id }); });
 }
 
 // ---- examples -------------------------------------------------------------------------------------------------------
@@ -65,7 +67,7 @@ function start(problem?: string): void {
         h("p", { class: "lede" }, "Take one lead you won and one you lost. A good score ranks the winner higher. A coin gets it right half the time. This page checks yours."),
         input, drop,
         problem ? h("p", { class: "problem", role: "alert" }, problem) : null,
-        h("p", { class: "private" }, "Your file stays in this browser tab. Nothing on the page sends it, and the browser is told to block uploads and forms."),
+        h("p", { class: "private" }, "Your file stays in this browser tab. Nothing on the page sends it, and the browser is told to block uploads and forms. Once open, the page works without a connection."),
         h("div", { class: "examples" }, h("p", null, "No file handy? Open an example, made from invented leads."),
           h("div", null, EXAMPLES.map((e) => h("button", { type: "button", class: "second", "data-example": e.key, onclick: () => void example(e.key) }, e.name))))),
       h("div", { class: "hero-coins" }, coins(74, "Example: a score that picks the winner 74 times in 100. A coin gets 50.", true), h("p", null, "Example: a score that picks the winner 74 times in 100."))),
@@ -103,20 +105,22 @@ async function example(key: string): Promise<void> {
   const e = EXAMPLES.find((x) => x.key === key)!;
   const turn = ++shown;
   busy("the example");
-  const csv = (await e.get()).default;
-  if (turn === shown) await load(csv, `Example: ${e.name.toLowerCase()}`, true);
+  const csv = await e.get().then((x) => x.default, () => null);
+  if (turn !== shown) return;
+  if (csv === null) start("The example could not be loaded. Check your connection and try again.");
+  else await load(csv, `Example: ${e.name.toLowerCase()}`, true);
 }
 
 function show(a: Ready, name: string, invented: boolean): void {
-  const columns = columnPicker(a, name, invented);
+  const columns = columnPicker(a, name, invented), found = a.report ? results(a.report, { invented, weeks: a.weeks }) : [];
   main.replaceChildren(
     h("div", { class: "wrap file-bar" },
       h("div", null, h("strong", null, name), h("span", null, a.report ? `${a.report.leads === a.report.rowsRead ? "" : `${int(a.report.leads)} of `}${int(a.report.rowsRead)} rows used` : "")),
       h("div", null,
         invented ? h("select", { "aria-label": "Example", onchange: (ev: Event) => void example((ev.target as HTMLSelectElement).value) }, EXAMPLES.map((x) => h("option", { value: x.key, selected: name.endsWith(x.name.toLowerCase()) }, x.name))) : null,
         h("button", { type: "button", class: "second", onclick: () => { shown++; start(); window.scrollTo(0, 0); } }, "Check another file"))),
-    columns,
-    ...(a.report ? results(a.report, { invented, weeks: a.weeks }) : []));
+    // A question comes before the columns that answer it.
+    ...(a.report?.verdict.kind === "unclear" ? [...found, columns] : [columns, ...found]));
   document.title = a.report ? `${a.report.verdict.title} | beatsrandom` : "Choose the columns | beatsrandom";
   live.textContent = a.report ? `${a.report.verdict.title}. ${a.report.verdict.detail}` : a.problem ?? "";
   window.scrollTo(0, 0);
@@ -153,14 +157,13 @@ function columnPicker(a: Ready, name: string, invented: boolean): HTMLElement {
   const go = h("button", { type: "button", class: "first", onclick: async () => {
     go.disabled = true; go.textContent = "Checking";
     const turn = ++shown;
-    const r = await ask({ do: "analyze", mapping: { ...m, rival: -1 } }); // a person has now chosen the outcome
+    const r = await ask({ do: "analyze", mapping: { ...m, rivals: [], scoreRivals: [] } }); // a person has now chosen
     if (turn !== shown) return;
     if (r.ok) show(r, name, invented); else start(r.problem);
   } }, "Check these columns");
 
-  const outcomeName = a.headers[m.outcome], scoreName = a.headers[m.score];
   return h("section", { class: "wrap" }, h("details", { class: "columns", open: !a.report || a.report.verdict.kind === "unclear" },
-    h("summary", null, a.report ? `Score from "${scoreName}", outcome from "${outcomeName}". Change columns` : "Choose the columns"),
+    h("summary", null, a.report ? `${columnsText(a.report)} Change columns` : "Choose the columns"),
     a.problem ? h("p", { class: "problem", role: "alert" }, a.problem) : null,
     h("div", { class: "picks" }, pick("Lead score", "score", true), pick("Outcome", "outcome", true), pick("Date created", "created", false), pick("Date won or lost", "outcomeDate", false), pick("Compare groups by", "segment", false)),
     valuesBox, go));
@@ -170,3 +173,5 @@ function columnPicker(a: Ready, name: string, invented: boolean): HTMLElement {
 window.addEventListener("dragover", (e) => { e.preventDefault(); });
 window.addEventListener("drop", (e) => { e.preventDefault(); const f = e.dataTransfer?.files[0]; if (f) void load(f, f.name, false); });
 start();
+// Fetch the parts that are only needed later, so that the page keeps working if the connection goes.
+window.addEventListener("load", () => { wake(); void Promise.allSettled([...EXAMPLES.map((e) => e.get()), import("./font.js")]); });

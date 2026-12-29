@@ -180,6 +180,11 @@ describe("HubSpot pull, contacts it must not misjudge", () => {
     expect(states(r.csv)).toEqual(["Open", "Yes", "Yes", "Yes", "No", "Yes"]);
     expect(r.csv).toContain("3,2026-05-31,3,Yes,2026-06-20"); // dated from the win that lasted
   });
+  it("keeps HubSpot's order when two changes carry the same time", async () => {
+    // HubSpot sends the newest first, so here the blank came before the win and the loss.
+    const at = (id: number, last: string) => ({ ...one(id, 150, []), propertiesWithHistory: { ...one(id, 150, []).propertiesWithHistory, stage: [v(last, 160), v("", 160), v("lead", 150)] } });
+    expect(states((await pull([at(1, "customer"), at(2, "disqualified")])).csv)).toEqual(["Yes", "No"]);
+  });
   it("stops at a property name HubSpot does not know, instead of calling every lead open", async () => {
     const all = Array.from({ length: 5 }, (_, i) => one(i, 10, [["lead", 10], ["customer", 40]]));
     await expect(pull(all, { outcomeProperty: "lifecycle_stage" })).rejects.toThrow('No contact has a value for "lifecycle_stage". Check the spelling.');
@@ -229,12 +234,12 @@ describe("HubSpot pull, contacts it must not misjudge", () => {
 
 describe("questions the person has to answer", () => {
   const save = (text: string) => { const f = join(mkdtempSync(join(tmpdir(), "br-")), "x.csv"); writeFileSync(f, text); return f; };
-  const two = save("Credit Rating,Lead Score,Outcome\n" + Array.from({ length: 600 }, (_, i) => `${300 + (i * 37) % 501},${(i * 7) % 70 + (i % 3 ? 0 : 30)},${i % 3 ? "Lost" : "Won"}`).join("\n"));
+  const two = save("Credit Rating,Score,Outcome\n" + Array.from({ length: 600 }, (_, i) => `${300 + (i * 37) % 501},${(i * 7) % 70 + (i % 3 ? 0 : 30)},${i % 3 ? "Lost" : "Won"}`).join("\n"));
   it("asks which column is the score, says how to answer, and accepts the answer", async () => {
     const r = await cli([two]);
     expect(r.code).toBe(3); expect(r.out).toContain("Which column is your lead score?"); expect(r.out).toContain("--score and --outcome");
-    const y = await cli([two, "--score", "Lead Score"]);
-    expect(y.code).toBe(0); expect(y.out).toContain('Read "Lead Score" as the score'); expect(y.out).toContain("--created and --closed");
+    const y = await cli([two, "--score", "Score"]);
+    expect(y.code).toBe(0); expect(y.out).toContain('Read "Score" as the score'); expect(y.out).toContain("--created and --closed");
   });
   it.each([["Lead Score,Do Not Call\n1,1\n2,0", '--outcome "column name"'], ["Company,Outcome\nA,Won\nB,Lost", '--score "column name"'], ["Score,Outcome\n1,Won\n2,Won", '--lost "first value'], ["Score,Outcome\n1,Lost\n2,Lost", '--won "first value', "--outcome", "Outcome"]])("names the option that helps: %j", async (text, flag, ...args) => {
     const r = await cli([save(text), ...args]); expect(r.code).toBe(1); expect(r.err).toContain(flag);

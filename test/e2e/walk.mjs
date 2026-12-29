@@ -134,7 +134,8 @@ for (const width of [375, 768, 1366, 1920]) for (const theme of ["light", "dark"
   check("choosing the outcome settles it", true);
   await again();
   // Two score columns that disagree: the same, and choosing one gives its answer.
-  await give("scores.csv", "Lead Score,Credit Rating,Outcome\n" + Array.from({ length: 600 }, (_, i) => `${(i * 7) % 70 + (i % 3 ? 0 : 30)},${300 + (i * 37) % 501},${i % 3 ? "Lost" : "Won"}`).join("\n"));
+  const twoScores = (name) => `${name},Credit Rating,Outcome\n` + Array.from({ length: 600 }, (_, i) => `${(i * 7) % 70 + (i % 3 ? 0 : 30)},${300 + (i * 37) % 501},${i % 3 ? "Lost" : "Won"}`).join("\n");
+  await give("scores.csv", twoScores("Score"));
   await page.waitForSelector(".verdict h1");
   check("two possible scores give no verdict", (await page.textContent(".verdict h1")) === "Which column is your lead score?" && !(await page.$(".score-line")) && !!(await page.$(".columns[open]")));
   for (const theme of ["light", "dark"]) for (const width of [375, 1366]) {
@@ -145,6 +146,12 @@ for (const width of [375, 768, 1366, 1920]) for (const theme of ["light", "dark"
   await page.selectOption('[data-role="score"]', { label: "Credit Rating" });
   await page.click("text=Check these columns"); await page.waitForSelector(".score-line");
   check("choosing the score settles it", (await page.textContent(".columns summary")).includes('"Credit Rating" as the score'), await page.textContent(".columns summary"));
+  await again();
+  await give("named.csv", twoScores("Lead Score"));
+  await page.waitForSelector(".score-line");
+  check("a column called lead score is used, and the other is named", (await page.textContent(".notes")).includes('"Credit Rating" would give a different answer'), await page.textContent(".notes"));
+  await page.setViewportSize({ width: 375, height: 900 }); await page.click(".notes summary"); bad = await layout(page); check("the note fits a phone", !bad.length, bad.join("; ")); await page.screenshot({ path: `${out}named-375.png`, fullPage: true });
+  await page.setViewportSize({ width: 1366, height: 900 });
   await again();
   let seed = 1; const dice = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
   // Open deals beside a plain "no", sixteen groups, and dates: each must be said on the page.

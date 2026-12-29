@@ -8,11 +8,19 @@ const LOST = [...NO, "lost", "loss", "closedlost", "not converted", "unqualified
 const OPEN = ["in progress", "pending", "new", "nurture", "nurturing", "contacted", "qualified"];
 
 const SCORE_NAMES = /(^|[^a-z])(score|grade|rating|propensity|likelihood|probability|rank)([^a-z]|$)/;
-const OUTCOME_NAMES = /(^|[^a-z])(outcome|converted|conversion|won|is_?won|result|customer|status|stage|closed_?won|y|target|subscribed|purchased)([^a-z]|$)/;
+const OUTCOME_NAMES = /(^|[^a-z])(outcome|converted|conversion|won|win|result|customer|status|stage|closed_?won|y|target|subscribed|purchased)([^a-z]|$)/;
+/** Names that can mean a sale, but also a booked demo or a signed NDA. Used when the file has nothing clearer. */
+const MAYBE_OUTCOME = /(^|[^a-z])(sold|signed|bought|booked|sale|success|enrolled)([^a-z]|$)/;
+/** "Existing customer" says what a lead was before, not how it ended. */
+const BEFORE = /(^|[^a-z])(existing|previous|former|current|past|prior)([^a-z]|$)/;
 /** Dates that say when something else happened, or was hoped for. "First conversion" is a form fill in HubSpot. */
-const OTHER_DATES = /(^|[^a-z])(first|last|latest|recent|next|activity|modified|updated|changed|edited|due|birth|expected|estimated|planned|forecast|target|lost)([^a-z]|$)/;
-const ARRIVED_NAMES = /(^|[^a-z])(received|submitted|sign ?up|signed up|added|registered|enquiry|inquiry)([^a-z]|$)/;
+const OTHER_DATES = /(^|[^a-z])(first|last|latest|recent|next|activity|modified|updated|changed|edited|due|birth|expected|estimated|est|planned|projected|anticipated|forecast|target)([^a-z]|$)|^(?!.*(won|win)).*(^|[^a-z])lost([^a-z]|$)/;
+const ARRIVED_NAMES = /(^|[^a-z])(received|submitted|submission|opened|entry|entered|sign ?up|signed up|added|registered|enquiry|inquiry)([^a-z]|$)/;
+/** These arrive, start or are signed too, but they are not the lead. */
+const NOT_THE_LEAD = /(^|[^a-z])(payment|paid|invoice|proposal|quote|contract|demo|meeting|call|email|trial|renewal|start|end|follow|crm|import(ed)?|sync(ed)?|signed|stage|status)([^a-z]|$)/;
 const CLOSED_NAMES = /(clos|convert|won|outcome|customer|conversion).*(date|at|time|on)|(date|time).*(clos|convert|won)/;
+/** The same, for a column of dates that is just called "Closed" or "Date signed". */
+const CLOSED_BARE = /(^|[^a-z])(closed|won|converted|signed|purchased|sold)([^a-z]|$)/;
 /** A date with one of these names marks a win. "Stage changed" or "status date" does not. */
 const WON_DATE_NAMES = /(^|[^a-z])(won|win|convert(ed)?|conversion|customer|purchased?|subscribed|signed|sold|paid)([^a-z]|$)/;
 const SEGMENT_NAMES = /segment|region|source|channel|industry|country|tier|size|owner|rep(resentative)?$|team/;
@@ -65,60 +73,93 @@ export function guessOutcome(values: string[]): OutcomeGuess {
 function outcomeRank(header: string, values: string[]): number {
   const g = guessOutcome(values), name = norm(header), stage = /(^|[^a-z])(stage|status)([^a-z]|$)/.test(name);
   if (g.byDate) return WON_DATE_NAMES.test(name) && !OTHER_DATES.test(name) && !stage ? 7 : 0;
-  const named = OUTCOME_NAMES.test(name), flag = g.won.every((w) => YES.includes(w)), words = g.won.length > 0 && g.lost.length > 0;
+  if (BEFORE.test(name)) return 0;
+  const clear = OUTCOME_NAMES.test(name), named = clear || MAYBE_OUTCOME.test(name), flag = g.won.every((w) => YES.includes(w)), words = g.won.length > 0 && g.lost.length > 0;
   // Without a telling name, only a column that itself says won, lost or converted will do. A yes or no could be about anything.
   if (!named) return words && [...g.won, ...g.lost].some((v) => /won|win|lost|loss|converted/.test(v)) ? 13 : 0;
   if (g.filledMeansWon) return 8;
   if (words && !flag) return 14 + (g.confident ? 0.5 : 0);
-  if (words && g.confident) return 12;
+  if (words && g.confident) return clear ? 12 : 10;
   return g.won.length > 0 ? 6 : 0;
 }
+
+/** A win or two filed under the wrong stage does not change what a column is about. */
+const NEARLY_ALL = 0.9;
 
 /**
  * Finds a column that tells which leads are still open, for an outcome that only says yes or no. There, "no" can mean "not yet".
  * A row is open unless it holds one of the `decided` values there. Null when the file has no such column.
+ *
+ * The name is not enough. "Lead Status" may say how the deal stands, or only whether the lead was qualified. So the wins have
+ * to agree: in a column about the deal, a won lead is not filed under a value that open and lost leads have too.
  */
-export function openColumn(t: Table, not: number[]): { column: number; decided: Set<string> } | null {
+export function openColumn(t: Table, not: number[], won: (row: number) => boolean): { column: number; decided: Set<string> } | null {
+  const agrees = (values: string[], decided: Set<string>, lostOnly = false) => {
+    const all = new Map<string, number>(), wins = new Map<string, number>();
+    let total = 0, fits = 0;
+    values.forEach((v, i) => { const k = isBlank(v) ? "" : v.trim().toLowerCase(); all.set(k, (all.get(k) ?? 0) + 1); if (won(i)) { wins.set(k, (wins.get(k) ?? 0) + 1); total++; } });
+    for (const [k, n] of wins) if (lostOnly ? !decided.has(k) : decided.has(k) || (k !== "" && n >= NEARLY_ALL * all.get(k)!)) fits += n;
+    return total > 0 && fits >= NEARLY_ALL * total;
+  };
   const names = t.headers.map((h) => norm(h).replace(/[^a-z ]/g, "").trim());
-  const find = (name: RegExp, ok: (values: string[]) => boolean) => names.findIndex((h, i) => !not.includes(i) && name.test(h) && ok(columnValues(t, i)));
-  const flag = find(CLOSED_FLAG, (v) => { const keys = [...distinct(v).keys()].filter((k) => k !== ""); return keys.length > 0 && keys.every((k) => YES.includes(k) || NO.includes(k)); });
+  const find = (name: RegExp, ok: (values: string[]) => boolean, fits: (values: string[], name: string) => boolean) =>
+    names.findIndex((h, i) => { if (not.includes(i) || !name.test(h)) return false; const v = columnValues(t, i); return ok(v) && fits(v, h); });
+  const ended = (v: string[]) => { const g = guessOutcome(v); return new Set([...g.won, ...g.lost, "closed"]); };
+  const flag = find(CLOSED_FLAG, (v) => { const keys = [...distinct(v).keys()].filter((k) => k !== ""); return keys.length > 0 && keys.every((k) => YES.includes(k) || NO.includes(k)); }, (v, name) => agrees(v, new Set(YES), name.includes("lost")));
   if (flag >= 0) return { column: flag, decided: new Set(YES) };
-  const stage = find(STAGE_NAME, (v) => distinct(v).has("closed") || guessOutcome(v).lost.some((k) => !isNo(k)));
-  if (stage < 0) return null;
-  const g = guessOutcome(columnValues(t, stage));
-  return { column: stage, decided: new Set([...g.won, ...g.lost, "closed"]) };
+  const stage = find(STAGE_NAME, (v) => distinct(v).has("closed") || guessOutcome(v).lost.some((k) => !isNo(k)), (v) => agrees(v, ended(v)));
+  return stage < 0 ? null : { column: stage, decided: ended(columnValues(t, stage)) };
 }
+/** True for a header such as "Lead Score" or "HubSpot lead score". Nothing else has to be asked then. */
+export const isLeadScore = (header: string): boolean => /(^|[^a-z])lead score([^a-z]|$)/.test(norm(header));
 export const isNo = (value: string): boolean => NO.includes(value.trim().toLowerCase());
 /** True when losses are only marked by a plain "no" or a blank. */
 export const saysOnlyNo = (map: Mapping): boolean => map.filledMeansWon || map.lost.every(isNo);
 
+/** Enough cells to tell what a column holds. In a file sorted by date, the first rows may be blank. */
+function firstFilled(values: string[], max = 2000): string[] {
+  const out: string[] = [];
+  for (const v of values) { if (!isBlank(v)) out.push(v); if (out.length === max) break; }
+  return out;
+}
+/** True when the file holds dates at all, whatever they are called. */
+export const hasDates = (t: Table): boolean => t.headers.some((_, i) => { const v = firstFilled(columnValues(t, i), 200); return v.length > 0 && dateShare(v) > 0.8; });
+
 /** Proposes a role for each column from its name and its values. The person can override every choice. */
 export function detectMapping(t: Table): Mapping {
   const taken = new Set<number>();
-  /** Columns that could play a role, best name first, then in the order of the file. */
-  const find = (rank: (name: string) => number, fits: (values: string[]) => boolean): number[] => {
+  /** Columns that could play a role: best name first, then the fullest, then in the order of the file. */
+  const find = (rank: (name: string) => number, fits: (filled: string[], all: string[]) => boolean): { i: number }[] => {
     const found = t.headers.map((h, i) => ({ i, rank: taken.has(i) ? 0 : rank(norm(h)) }))
-      .filter((c) => c.rank > 0 && fits(columnValues(t, c.i).slice(0, 2000))).sort((a, b) => b.rank - a.rank).map((c) => c.i);
-    if (found.length) taken.add(found[0]!);
+      .filter((c) => { if (c.rank <= 0) return false; const all = columnValues(t, c.i); return fits(firstFilled(all), all); })
+      .map((c) => ({ ...c, filled: columnValues(t, c.i).filter((v) => !isBlank(v)).length })).sort((a, b) => b.rank - a.rank || b.filled - a.filled);
+    if (found.length) taken.add(found[0]!.i);
     return found;
   };
+  const best = (found: { i: number }[]) => found[0]?.i ?? -1;
   const dates = (v: string[]) => dateShare(v) > 0.8;
 
   // Outcome first: a column whose values say won and lost is the strongest signal in the file.
-  const ranks = t.headers.map((h, i) => outcomeRank(h, columnValues(t, i).slice(0, 5000)));
+  const ranks = t.headers.map((h, i) => outcomeRank(h, columnValues(t, i)));
   const top = Math.max(0, ...ranks), outcome = top > 0 ? ranks.indexOf(top) : -1;
   // Other columns that could be the outcome too. The report checks whether they would change the answer.
   const rivals = ranks.flatMap((r, i) => (top > 0 && i !== outcome && r >= Math.min(12, top) ? [i] : []));
   if (outcome >= 0) taken.add(outcome);
 
-  const [score = -1, ...scoreRivals] = find((n) => (SCORE_NAMES.test(n) ? 1 + Number(/score/.test(n)) + Number(/lead/.test(n)) : 0), (v) => {
-    const filled = v.filter((x) => !isBlank(x)).length;
-    return filled > 0 && dateShare(v) <= 0.5 && readScores(v, t.delimiter).values.filter((x) => !Number.isNaN(x)).length / filled > 0.8;
-  });
-  const [outcomeDate = -1] = find((n) => (OTHER_DATES.test(n) || !CLOSED_NAMES.test(n) ? 0 : /clos|won/.test(n) ? 2 : 1), dates);
-  const [created = -1] = find((n) => (OTHER_DATES.test(n) ? 0 : /creat/.test(n) ? 3 : ARRIVED_NAMES.test(n) ? 2 : /^(lead )?date$/.test(n) ? 1 : 0), dates);
-  const [segment = -1] = find((n) => Number(SEGMENT_NAMES.test(n)), (v) => { const n = distinct(v, 31).size; return n >= 2 && n <= 30; });
+  const scores = find((n) => (SCORE_NAMES.test(n) ? 1 + Number(/score/.test(n)) + Number(/lead/.test(n)) : 0), (v) =>
+    v.length > 0 && dateShare(v) <= 0.5 && readScores(v, t.delimiter).values.filter((x) => !Number.isNaN(x)).length / v.length > 0.8);
+  const score = best(scores), scoreRivals = scores.slice(1).map((c) => c.i);
+  const g = outcome >= 0 ? guessOutcome(columnValues(t, outcome)) : { won: [], lost: [], filledMeansWon: false, byDate: false };
+  const closes = best(find((n) => (OTHER_DATES.test(n) ? 0 : CLOSED_NAMES.test(n) ? (/clos|won/.test(n) ? 3 : 2) : CLOSED_BARE.test(n) ? 1 : 0), dates));
+  const outcomeDate = closes < 0 && g.byDate ? outcome : closes;
+  const created = best(find((n) => {
+    if (OTHER_DATES.test(n)) return 0;
+    if (NOT_THE_LEAD.test(n)) return /creat/.test(n) ? 1 : 0;
+    if (/creat/.test(n)) return 4;
+    if (/^(lead )?date$|became a lead/.test(n)) return 3;
+    return ARRIVED_NAMES.test(n) ? 2 : !CLOSED_NAMES.test(n) && !WON_DATE_NAMES.test(n) && /(^|[^a-z])(date|time|timestamp)([^a-z]|$)/.test(n) ? 1 : 0;
+  }, dates));
+  const segment = best(find((n) => Number(SEGMENT_NAMES.test(n)), (_, all) => { const n = distinct(all.slice(0, 2000), 31).size; return n >= 2 && n <= 30; }));
 
-  const g = outcome >= 0 ? guessOutcome(columnValues(t, outcome)) : { won: [], lost: [], filledMeansWon: false };
   return { score, outcome, created, outcomeDate, segment, rivals, scoreRivals, won: g.won, lost: g.lost, filledMeansWon: g.filledMeansWon };
 }

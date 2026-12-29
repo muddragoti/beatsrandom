@@ -148,7 +148,7 @@ export async function pullHubSpot(o: PullOptions): Promise<PullResult> {
       const created = Date.parse(c.properties?.createdate ?? c.createdAt ?? "");
       const when = created + o.days * DAY;
       const h = c.propertiesWithHistory ?? {};
-      const past = (name: string) => (h[name] ?? []).map((v) => ({ value: v.value ?? "", t: Date.parse(v.timestamp) })).filter((v) => !Number.isNaN(v.t)).sort((x, y) => x.t - y.t);
+      const past = (name: string) => (h[name] ?? []).map((v) => ({ value: v.value ?? "", t: Date.parse(v.timestamp) })).filter((v) => !Number.isNaN(v.t)).reverse().sort((x, y) => x.t - y.t);
       const wins = past(o.outcomeProperty);
       const firstWin = wins.find((v, i) => isWon(v.value) && (wins.slice(i).find((x) => !isWon(x.value))?.t ?? Infinity) - v.t >= WIN_HOLDS);
       const outcome = valueAt(h[o.outcomeProperty], when), lost = valueAt(h[lostProperty], when), score = valueAt(h[o.scoreProperty], when);

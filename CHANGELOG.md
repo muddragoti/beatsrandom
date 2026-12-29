@@ -34,3 +34,12 @@ Fixed before release, after a second review:
 - "NA" can be a region. A narrow space can mark thousands.
 - Results over time are in the terminal and the Markdown report too.
 - The page works without a connection once it has loaded. A question about columns now comes before the columns.
+
+Fixed before release, after a third review:
+
+- A "Lead Status" that only says who was qualified no longer decides which leads are open. Lost leads were being dropped, which made weak scores look strong.
+- "Won/Lost Date", "Submission Date", "Date Opened" and other common date names are recognised. "Est. Close Date" and "Payment Received Date" are not mistaken for them. If only one of the two dates is found, the report says so.
+- Yes or no columns called "Sold", "Win", "Signed" and similar are taken for the outcome.
+- A column called "Lead Score" is used without a question. Another score that would give a different answer is named in a note.
+- A score that is blank for the oldest leads is still found.
+- HubSpot changes with the same timestamp keep their order.

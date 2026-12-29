@@ -1,7 +1,7 @@
 import type { AucResult, CalibrationBin, Cohort, Mapping, Maturity, Report, Table, Verdict } from "./types.js";
 import { auc, compareIndependent } from "./auc.js";
 import { challenge } from "./challenger.js";
-import { columnValues, detectMapping, guessOutcome, isNo, isOpen, openColumn, saysOnlyNo } from "./columns.js";
+import { columnValues, detectMapping, guessOutcome, hasDates, isLeadScore, isNo, isOpen, openColumn, saysOnlyNo } from "./columns.js";
 import { InputError } from "./csv.js";
 import { ID_NAME, readField } from "./fields.js";
 import { findLeaks } from "./leaks.js";
@@ -38,7 +38,9 @@ interface Dates { created: Float64Array | null; closed: Float64Array | null; tod
 function select(t: Table, map: Mapping, values: Float64Array, dates: Dates, skip: Set<number>): Selection {
   const wonSet = new Set(map.won.map((v) => v.toLowerCase())), lostSet = new Set(map.lost.map((v) => v.toLowerCase()));
   let keep: number[] = [], outcome: number[] = [];
-  const settles = saysOnlyNo(map) ? openColumn(t, [map.score, map.outcome]) : null;
+  const said = columnValues(t, map.outcome), won = said.map((v) => (map.filledMeansWon ? !isBlank(v) : wonSet.has(v.trim().toLowerCase())));
+  // A column that has its own word for open does not need help from another one.
+  const settles = saysOnlyNo(map) && !said.some(isOpen) ? openColumn(t, [map.score, map.outcome], (i) => won[i]!) : null;
   let open = 0, notYet = 0, noScore = 0, noScoreWins = 0, badScore = 0, tooNew = 0;
   t.rows.forEach((row, i) => {
     if (skip.has(i)) return;
@@ -149,8 +151,14 @@ export function analyze(table: Table, options: Options = {}): Report {
   const rivals = (used: number, others: number[] = [], read: (column: number) => Selection, title: string, could: string, choose: string) => {
     const roles = [map.score, map.outcome, map.created, map.outcomeDate], names = (c: number[]) => listed([used, ...c].map((i) => `"${table.headers[i]}"`));
     const differ: number[] = [], agree: number[] = [];
-    for (const c of others) if (!roles.includes(c)) (read(c).verdict.kind === main.verdict.kind ? agree : differ).push(c);
-    if (differ.length) doubts.push({ title, detail: `${names(differ)} could each ${could}, and they give different answers. Choose the ${choose} column and check again.` });
+    for (const c of others) {
+      if (roles.includes(c)) continue;
+      const { kind } = read(c).verdict;
+      if (kind === main.verdict.kind) agree.push(c); else if (kind !== "not-enough-data" || used === map.outcome) differ.push(c); // a score few leads have cannot disagree
+    }
+    const byName = used === map.score && isLeadScore(table.headers[used]!) && !others.some((c) => isLeadScore(table.headers[c]!));
+    if (differ.length && byName) warnings.push(`"${table.headers[used]}" was used as the score, going by its name. ${listed(differ.map((i) => `"${table.headers[i]}"`))} would give a different answer. If your team works from ${differ.length === 1 ? "that one" : "one of those"}, choose it and check again.`);
+    else if (differ.length) doubts.push({ title, detail: `${names(differ)} could each ${could}, and they give different answers. Choose the ${choose} column and check again.` });
     else if (agree.length) warnings.push(`${names(agree)} could each ${could}. "${table.headers[used]}" was used. ${agree.length === 1 ? "The other leads" : "The others lead"} to the same verdict.`);
   };
   rivals(map.outcome, map.rivals, (c) => {
@@ -198,6 +206,11 @@ export function analyze(table: Table, options: Options = {}): Report {
   };
   if (!map.filledMeansWon) unsure(map.outcome, known, () => false);
   if (main.settles) unsure(main.settles.column, main.settles.decided, isNo);
+
+  if ((map.created < 0 || map.outcomeDate < 0) && hasDates(table)) {
+    const missing = [map.created < 0 ? "when leads were created" : "", map.outcomeDate < 0 ? "when they were won" : ""].filter(Boolean).join(" or ");
+    warnings.push(`No column was recognised as saying ${missing}. So leads too new to judge were not looked for. If there is one, choose it and check again.`);
+  }
 
   const n = keep.length, distinctScores = new Set(score).size;
   const name = (i: number) => table.headers[i] ?? null, columns = { score: name(map.score), outcome: name(map.outcome), created: name(map.created), closed: name(map.outcomeDate) };

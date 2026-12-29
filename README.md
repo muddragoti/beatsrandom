@@ -25,7 +25,7 @@ On your own file:
 node dist/cli/main.js leads.csv
 ```
 
-The file needs a score and a won or lost column. Scores can be numbers, percentages, grades such as `A+` or `B2`, or words such as hot, warm and cold. A created date, a close date and a group such as lead source unlock more. Columns are found for you, and every answer names the ones it used, dates included, so you can correct the guess. If two columns could each be the score or the outcome and they disagree, you get a question instead of an answer.
+The file needs a score and a won or lost column. Scores can be numbers, percentages, grades such as `A+` or `B2`, or words such as hot, warm and cold. A created date, a close date and a group such as lead source unlock more. Columns are found for you, and every answer names the ones it used, dates included, so you can correct the guess. If two columns could each be the score or the outcome, no name settles it, and they disagree, you get a question instead of an answer.
 
 Watch out for a plain yes or no. In a column called "Won", "No" can mean lost or still open. If the file also has a "Closed" column or a deal stage, open leads are left out. If not, you get a warning.
 

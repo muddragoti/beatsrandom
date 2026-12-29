@@ -65,6 +65,9 @@ export function shareSvg(f: ShareFacts, options: { fontFace?: string; invented?:
         : `<circle cx="${x}" cy="${y}" r="15.5" fill="none" stroke="#b9c0d4" stroke-width="3"/>`,
     );
   }
+  // About 50 letters fit beside the coins at the usual size. Longer lines are set smaller.
+  const small = (y: number, text: string) =>
+    `<text x="64" y="${y}" font-size="${Math.min(24, Math.floor((24 * 50) / text.length))}" fill="#55607f">${text}</text>`;
   const lines = twoLines(f.title),
     title = lines
       .map((l, i) =>
@@ -79,8 +82,8 @@ ${fontFace ? `<style>${fontFace}</style>\n` : ""}<rect width="1200" height="630"
 ${title}
 <text x="58" y="372" font-size="196" font-weight="700" fill="#2447d6">${f.picks}</text>
 <text x="64" y="426" font-size="30" font-weight="500">winners picked in 100 tries. A coin gets 50.</text>
-<text x="64" y="470" font-size="24" fill="#55607f">Likely range ${f.range}, from ${int(f.leads)} leads and ${int(f.wins)} wins</text>
-<text x="64" y="506" font-size="24" fill="#55607f">${f.money === null ? `The best-scored 20% of leads hold ${f.topFifth}% of wins` : `The best 20% of leads hold ${f.topFifth}% of wins, ${f.money}% of the money`}</text>${f.but ? `\n<text x="64" y="542" font-size="24" fill="#8f4216" font-weight="500">${esc(f.but)}</text>` : ""}
+${small(470, `Likely range ${f.range}, from ${int(f.leads)} leads and ${int(f.wins)} wins`)}
+${small(506, f.money === null ? `The best-scored 20% of leads hold ${f.topFifth}% of wins` : `The best-scored 20% hold ${f.topFifth}% of wins, ${f.money}% of the money`)}${f.but ? `\n<text x="64" y="542" font-size="24" fill="#8f4216" font-weight="500">${esc(f.but)}</text>` : ""}
 <text x="64" y="590" font-size="26" font-weight="700">beatsrandom</text>${invented ? `\n<text x="232" y="590" font-size="24" fill="#8f4216" font-weight="500">Invented example data</text>` : ""}
 ${coins.join("")}
 <line x1="690" x2="1138" y1="295" y2="295" stroke="#b5561f" stroke-width="4" stroke-dasharray="10 7"/>

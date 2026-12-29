@@ -381,6 +381,7 @@ for (const width of [375, 768, 1366, 1920])
       for (const width of [375, 1366]) {
         await page.emulateMedia({ colorScheme: theme });
         await page.setViewportSize({ width, height: 900 });
+        await page.waitForTimeout(300);
         bad = await layout(page);
         check(`${name} layout ${width} ${theme}`, !bad.length, bad.join("; "));
         await page.screenshot({ path: `${out}${name}-${width}-${theme}.png`, fullPage: true });
@@ -436,6 +437,24 @@ for (const width of [375, 768, 1366, 1920])
   check(
     "the share of the money is shown",
     /hold \d+% of the money won/.test(await page.textContent(".money")),
+  );
+  const [card] = await Promise.all([page.waitForEvent("download"), page.click("text=Card as SVG")]);
+  const svg = readFileSync(await card.path(), "utf8").replace(/<style>.*?<\/style>/s, "");
+  const spill = await page.evaluate((text) => {
+    const box = document.createElement("div");
+    box.innerHTML = text;
+    document.body.append(box);
+    const out = [...box.querySelectorAll("text")]
+      .map((t) => [t.textContent, t.getBBox()])
+      .filter(([, b]) => b.x < 640 && b.x + b.width > 648)
+      .map(([t, b]) => `${t} ends at ${Math.round(b.x + b.width)}`);
+    box.remove();
+    return out;
+  }, svg);
+  check(
+    "the text on the card stays clear of the coins",
+    svg.includes("<svg") && !spill.length,
+    spill.join("; "),
   );
   await both("money");
   await page.setViewportSize({ width: 1366, height: 900 });

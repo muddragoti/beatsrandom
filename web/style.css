@@ -122,6 +122,12 @@ main:focus {
   margin: auto;
   height: 64px;
 }
+.top nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
 .brand {
   display: flex;
   gap: 10px;
@@ -1161,6 +1167,10 @@ dd {
   .wrap,
   .top {
     width: calc(100% - 32px);
+  }
+  /* "Source" and "Dark" fit beside the name. Screen readers still get the whole words. */
+  .top .rest {
+    font-size: 0;
   }
   .bar,
   .range,

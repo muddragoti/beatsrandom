@@ -17,7 +17,7 @@ const isDark = () =>
   (document.documentElement.dataset.theme ??
     (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
 const nameTheme = () => {
-  themeButton.textContent = isDark() ? "Light mode" : "Dark mode";
+  themeButton.replaceChildren(isDark() ? "Light" : "Dark", h("span", { class: "rest" }, " mode"));
 };
 themeButton.addEventListener("click", () => {
   const next = isDark() ? "light" : "dark";

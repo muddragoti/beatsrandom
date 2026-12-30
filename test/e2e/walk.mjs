@@ -137,6 +137,42 @@ for (const width of [375, 768, 1366, 1920])
     await ctx.close();
   }
 
+// On GitHub Pages the header has one more link. Here that address is answered from the local build.
+for (const width of [320, 375, 768, 1366]) {
+  const ctx = await browser.newContext({ viewport: { width, height: 812 } });
+  await ctx.route("https://someone.github.io/beatsrandom/**", async (route) => {
+    const path = new URL(route.request().url()).pathname.replace("/beatsrandom/", "");
+    await route.fulfill({ response: await ctx.request.get(site.url + path) });
+  });
+  const page = await ctx.newPage();
+  await page.goto("https://someone.github.io/beatsrandom/");
+  await page.waitForSelector("h1");
+  check(
+    `${width} published page links to its source`,
+    (await page.getAttribute("#source", "href")) === "https://github.com/someone/beatsrandom",
+  );
+  const [brand, source, theme] = await page.$$eval(".brand, #source, #theme", (all) =>
+    all.map((e) => {
+      const r = document.createRange();
+      r.selectNodeContents(e);
+      const b = r.getBoundingClientRect();
+      return { left: b.left, right: b.right, middle: (b.top + b.bottom) / 2, lines: b.height };
+    }),
+  );
+  check(
+    `${width} published page header is one line`,
+    brand.right + 8 <= source.left &&
+      source.right + 8 <= theme.left &&
+      theme.right <= width &&
+      Math.abs(source.middle - theme.middle) < 3 &&
+      Math.max(source.lines, theme.lines) < 30,
+    JSON.stringify([brand, source, theme]),
+  );
+  const bad = await layout(page);
+  check(`${width} published page layout`, !bad.length, bad.join("; "));
+  await page.screenshot({ path: `${out}published-${width}.png` });
+  await ctx.close();
+}
 // Every action, once, at desktop width.
 {
   const { ctx, page, noise } = await open(1366, "light");

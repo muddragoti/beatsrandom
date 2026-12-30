@@ -69,6 +69,13 @@ function twoLines(title: string): string[] {
   return cut ?? [title];
 }
 
+const ASKED = "Does our lead score beat a coin flip?";
+const MEANS = ["times in 100 it ranks a lead you won", "above one you lost. A coin gets 50."] as const;
+const DASHED = "Dashed line: where a coin would stop";
+const HOLDS = "Holds if scores are from the day each lead arrived";
+const WIDE = 0.59,
+  WIDE_BOLD = 0.72;
+
 /** A 1200 by 630 picture for posts and slides. `fontFace` may carry an embedded @font-face rule. */
 export function shareSvg(f: ShareFacts, options: { fontFace?: string; invented?: boolean } = {}): string {
   const { fontFace = "", invented = false } = options;
@@ -82,31 +89,35 @@ export function shareSvg(f: ShareFacts, options: { fontFace?: string; invented?:
         : `<circle cx="${x}" cy="${y}" r="15.5" fill="none" stroke="#b9c0d4" stroke-width="3"/>`,
     );
   }
+  // Without its own font the card gets whatever the computer has. On Linux that is often a wide one, so the lines
+  // are set small enough for that. `em` is the width of an average letter there.
+  const fit = (size: number, text: string, em: number, room = 584) =>
+    fontFace ? size : Math.min(size, Math.floor(room / (text.length * em)));
   // About 50 letters fit beside the coins at the usual size. Longer lines are set smaller.
   const small = (y: number, text: string) =>
-    `<text x="64" y="${y}" font-size="${Math.min(24, Math.floor((24 * 50) / text.length))}" fill="#55607f">${text}</text>`;
+    `<text x="64" y="${y}" font-size="${fit(Math.min(24, Math.floor((24 * 50) / text.length)), text, WIDE)}" fill="#55607f">${text}</text>`;
   const lines = twoLines(f.title),
     title = lines
       .map((l, i) =>
         lines.length === 1
-          ? `<text x="64" y="176" font-size="50" font-weight="700">${esc(l)}</text>`
-          : `<text x="64" y="${160 + 48 * i}" font-size="43" font-weight="700">${esc(l)}</text>`,
+          ? `<text x="64" y="176" font-size="${fit(50, l, WIDE_BOLD)}" font-weight="700">${esc(l)}</text>`
+          : `<text x="64" y="${160 + 48 * i}" font-size="${Math.min(...lines.map((x) => fit(43, x, WIDE_BOLD)))}" font-weight="700">${esc(l)}</text>`,
       )
       .join("\n");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" font-family="Gabarito, 'Segoe UI', system-ui, sans-serif" fill="#16203f" role="img" aria-label="${esc(f.title)}. Shown a lead you won and one you lost, it ranks the winner higher ${f.picks} times in 100. A coin gets 50.">
 ${fontFace ? `<style>${fontFace}</style>\n` : ""}<rect width="1200" height="630" fill="#fff"/><rect x="664" width="536" height="630" fill="#eef1fa"/>
-<text x="64" y="104" font-size="30" font-weight="500" fill="#55607f">Does our lead score beat a coin flip?</text>
+<text x="64" y="104" font-size="${fit(30, ASKED, WIDE)}" font-weight="500" fill="#55607f">${ASKED}</text>
 ${title}
 <text x="58" y="362" font-size="190" font-weight="700" fill="#2447d6">${f.picks}</text>
-<text x="64" y="408" font-size="27" font-weight="500">times in 100 it ranks a lead you won</text>
-<text x="64" y="440" font-size="27" font-weight="500">above one you lost. A coin gets 50.</text>
+<text x="64" y="408" font-size="${fit(27, MEANS[0], WIDE)}" font-weight="500">${MEANS[0]}</text>
+<text x="64" y="440" font-size="${fit(27, MEANS[0], WIDE)}" font-weight="500">${MEANS[1]}</text>
 ${small(478, `Likely range ${f.range}, from ${int(f.leads)} leads and ${int(f.wins)} wins`)}
-${NO_PAYOFF.includes(f.kind) ? "" : small(510, f.money === null ? `The best-scored 20% of leads hold ${f.topFifth}% of wins` : `The best-scored 20% hold ${f.topFifth}% of wins, ${f.money}% of the money`)}${f.but ? `\n<text x="64" y="544" font-size="24" fill="#8f4216" font-weight="500">${esc(f.but)}</text>` : ""}
-<text x="64" y="590" font-size="26" font-weight="700">beatsrandom</text>${invented ? `\n<text x="232" y="590" font-size="24" fill="#8f4216" font-weight="500">Invented example data</text>` : ""}
+${NO_PAYOFF.includes(f.kind) ? "" : small(510, f.money === null ? `The best-scored 20% of leads hold ${f.topFifth}% of wins` : `The best-scored 20% hold ${f.topFifth}% of wins, ${f.money}% of the money`)}${f.but ? `\n<text x="64" y="544" font-size="${fit(24, f.but, WIDE)}" fill="#8f4216" font-weight="500">${esc(f.but)}</text>` : ""}
+<text x="64" y="590" font-size="26" font-weight="700">beatsrandom${invented ? `<tspan dx="16" font-size="24" fill="#8f4216" font-weight="500">Invented example data</tspan>` : ""}</text>
 ${coins.join("")}
 <line x1="690" x2="1138" y1="295" y2="295" stroke="#b5561f" stroke-width="4" stroke-dasharray="10 7"/>
-<text x="716" y="566" font-size="24" fill="#8f4216" font-weight="500">Dashed line: where a coin would stop</text>
-${f.dayOne ? "" : `<text x="716" y="598" font-size="20" fill="#55607f">Holds if scores are from the day each lead arrived</text>\n`}</svg>`;
+<text x="716" y="566" font-size="${fit(24, DASHED, WIDE, 460)}" fill="#8f4216" font-weight="500">${DASHED}</text>
+${f.dayOne ? "" : `<text x="716" y="598" font-size="${fit(20, HOLDS, WIDE, 460)}" fill="#55607f">${HOLDS}</text>\n`}</svg>`;
 }
 
 /** "a, b and c". */

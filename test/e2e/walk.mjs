@@ -1,8 +1,9 @@
 // Walks the production build in a real browser: every example, every action, four widths, light and dark.
-// Needs `npm run build:web` first and Chrome installed (or CHROME_PATH).
+// Needs `npm run build` first and Chrome installed (or CHROME_PATH).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { shareSvg } from "../../dist/core/index.js";
 import { launchOptions, serve } from "./server.mjs";
 
 const out = fileURLToPath(new URL("./out/", import.meta.url));
@@ -35,6 +36,36 @@ async function open(width, theme, extra = {}) {
   await page.goto(site.url);
   await page.waitForSelector("h1");
   return { ctx, page, noise };
+}
+/** Cards as the terminal makes them: every headline and note in the source, with the longest figures. */
+function terminalCards() {
+  const read = (f) => readFileSync(new URL(`../../src/core/${f}.ts`, import.meta.url), "utf8");
+  const quoted = (text) => [...text.matchAll(/"([A-Z][^"]+)"/g)].map((m) => m[1]);
+  const titles = ["analyze", "verdict"].flatMap((f) =>
+    [...read(f).matchAll(/title(?::|\s*=)([^;]*?)(?:,\n|;)/g)].flatMap((m) => quoted(m[1])),
+  );
+  const notes = quoted(read("share").split("but: r.exceptions")[1].split("};")[0]);
+  notes.push("Not for 12 of 40 groups of leads", "Except for the best-scored 10%");
+  const some = {
+    kind: "comfortable",
+    picks: 88,
+    range: "88 to 100",
+    leads: 1234567,
+    wins: 123456,
+    topFifth: 88,
+  };
+  const all = [
+    ...titles.map((title) => ({ title, but: "" })),
+    ...notes.map((but) => ({ title: "Only just", but })),
+  ];
+  check(
+    "the headlines were found",
+    titles.length > 15 && notes.length > 8,
+    `${titles.length} ${notes.length}`,
+  );
+  return all.flatMap((x) =>
+    [null, 88].map((money) => shareSvg({ ...some, ...x, money, dayOne: false }, { invented: true })),
+  );
 }
 /** Anything wider than the window, any clipped or squeezed text, any control too small to tap. */
 const layout = (page) =>
@@ -654,23 +685,38 @@ for (const width of [375, 768, 1366, 1920])
     /hold \d+% of the money won/.test(await page.textContent(".money")),
   );
   const [card] = await Promise.all([page.waitForEvent("download"), page.click("text=Card as SVG")]);
-  const svg = readFileSync(await card.path(), "utf8").replace(/<style>.*?<\/style>/s, "");
-  const spill = await page.evaluate((text) => {
-    const box = document.createElement("div");
-    box.innerHTML = text;
-    document.body.append(box);
-    const out = [...box.querySelectorAll("text")]
-      .map((t) => [t.textContent, t.getBBox()])
-      .filter(([, b]) => b.x < 640 && b.x + b.width > 648)
-      .map(([t, b]) => `${t} ends at ${Math.round(b.x + b.width)}`);
-    box.remove();
-    return out;
-  }, svg);
-  check(
-    "the text on the card stays clear of the coins",
-    svg.includes("<svg") && !spill.length,
-    spill.join("; "),
-  );
+  const svg = readFileSync(await card.path(), "utf8");
+  check("the card brings its own font", svg.includes("@font-face"));
+  // That font is on the page as well, under a longer name. A card from the terminal has none, so the computer picks
+  // one. Verdana is as wide as the usual one on Linux.
+  const bare = svg.replace(/<style>.*?<\/style>/s, ""),
+    named = (text, font) => text.replace(/font-family="[^"]*"/, `font-family="${font}"`);
+  const cards = [
+    named(bare, "Gabarito Variable"),
+    ...terminalCards().flatMap((c) => [c, named(c, "Verdana, DejaVu Sans")]),
+  ];
+  const spill = await page.evaluate(async (texts) => {
+    await document.fonts.load('700 20px "Gabarito Variable"');
+    return texts.flatMap((text) => {
+      const box = document.createElement("div");
+      box.innerHTML = text;
+      document.body.append(box);
+      const found = [...box.querySelectorAll("text")].map((t) => [
+        t.textContent,
+        t.getBBox(),
+        t.getAttribute("y"),
+      ]);
+      const out = found
+        .filter(([, b]) => b.x + b.width > (b.x < 640 ? 648 : 1190))
+        .map(([t, b]) => `${t} ends at ${Math.round(b.x + b.width)}`);
+      for (const [t, a, y] of found)
+        for (const [u, b, z] of found)
+          if (a.x < b.x && a.x + a.width > b.x && y === z) out.push(`${t} runs into ${u}`);
+      box.remove();
+      return out;
+    });
+  }, cards);
+  check("the text on every card stays in its place", !spill.length, [...new Set(spill)].join("; "));
   await both("money");
   await page.setViewportSize({ width: 1366, height: 900 });
   await again();

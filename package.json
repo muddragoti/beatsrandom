@@ -4,12 +4,12 @@
   "description": "Does your lead score beat a coin flip? Audit any lead score from a CSV or Excel file, in your browser or your terminal.",
   "type": "module",
   "license": "MIT",
-  "homepage": "https://YOUR-GITHUB-NAME.github.io/beatsrandom/",
+  "homepage": "https://muddragoti.github.io/beatsrandom/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/YOUR-GITHUB-NAME/beatsrandom.git"
+    "url": "git+https://github.com/muddragoti/beatsrandom.git"
   },
-  "bugs": "https://github.com/YOUR-GITHUB-NAME/beatsrandom/issues",
+  "bugs": "https://github.com/muddragoti/beatsrandom/issues",
   "bin": {
     "beatsrandom": "dist/cli/main.js"
   },

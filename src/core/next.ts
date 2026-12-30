@@ -46,8 +46,9 @@ export function nextStep(r: Report): string {
         : `Use it to drop bad fits. Do not use it to choose whom to call first among the rest.${table}`;
     case "groups-not-leads":
       return `Do not use it to order the leads of one group. Somebody who calls all groups can start with those that win most, and needs no score for that.${table}`;
+    case "groups-or-score":
     case "calls-or-score":
-      return `Add the number of calls each lead got in its first week, and check again. Without that figure, have reps work some leads in random order for a few weeks, all to the same plan, then check those.${table}`;
+      return `${v.ask}${table}`;
     case "called-not-buyers":
       return `Have reps work some leads in random order for a few weeks, all to the same plan, then check those.${table}`;
     default:

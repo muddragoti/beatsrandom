@@ -25,7 +25,18 @@ import { moneyInTopFifth } from "./money.js";
 import type { Rebuilt } from "./history.js";
 import { nextStep } from "./next.js";
 import { companies, effort, keepsGrowing, tries } from "./related.js";
-import { readBoth, repeats, select, type Selection, type Source } from "./select.js";
+import {
+  beforeFloor,
+  groupsOf,
+  monthsOf,
+  pilesOf,
+  placeWithin,
+  readBoth,
+  repeats,
+  select,
+  type Selection,
+  type Source,
+} from "./select.js";
 import { listed } from "./share.js";
 import { topOnly } from "./top.js";
 import { isBlank, readScores } from "./values.js";
@@ -66,8 +77,9 @@ export function analyze(file: Table, options: Options = {}): Report {
     if (options.mapping.lostFilled === undefined) map.lostFilled = false;
   }
   if (options.mapping?.score !== undefined && !options.mapping.scoreRivals) map.scoreRivals = [];
-  // Two scores named for a comparison leave no doubt about which columns are meant.
-  if (map.versus !== undefined && map.versus >= 0) map.scoreRivals = [];
+  // The one it is compared with is no rival for its place. Any other still is.
+  if (map.versus !== undefined && map.scoreRivals)
+    map.scoreRivals = map.scoreRivals.filter((c) => c !== map.versus);
   const list = table.headers.join(", ");
   const unread = map.score < 0 && unreadScore(table);
   if (unread)
@@ -130,7 +142,7 @@ export function analyze(file: Table, options: Options = {}): Report {
     },
     { reason: `still open, going by "${name(main.settles?.column ?? -1)}"`, count: main.notYet },
     { reason: "marked as a bad fit, so never a real prospect", count: main.badFit },
-    { reason: "the one score that many lost and few won leads have", count: main.floor },
+    { reason: "a score that many lost and few won leads have", count: main.floor },
     { reason: "no score", count: main.noScore },
     { reason: "score could not be read", count: main.badScore },
     { reason: "an exact copy of another row", count: copies.size },
@@ -303,7 +315,7 @@ export function analyze(file: Table, options: Options = {}): Report {
       : { bands: [], are: "values" as const };
 
   if (enough && map.versus !== undefined && map.versus >= 0 && map.versus !== map.score) {
-    base.versus = against(source, main, map.versus, raw, options.rebuilt !== undefined);
+    base.versus = against(source, main, map.versus, options.rebuilt !== undefined);
     if (!base.versus)
       warnings.push(
         `"${name(map.versus)}" could not be compared: too few of these leads have a score there.`,
@@ -372,19 +384,57 @@ function examples(cells: string[]): string {
   return listed(all.length > 8 ? [...all.slice(0, 8), `${all.length - 8} more values`] : all);
 }
 
+/** One way to compare two scores more closely than over all leads at once. */
+interface Look {
+  /** How it compares them, as the start of a sentence. */
+  how: string;
+  a: ArrayLike<number>;
+  b: ArrayLike<number>;
+  won: number[];
+  firms: number[] | null;
+}
+
+/**
+ * The comparisons that a lead has to survive. What flatters a single score flatters it here too: scores that were cleared for lost
+ * leads, points for a region that wins more, and scores that rose over a year in which more was won.
+ */
+function looks(s: Source, base: Selection, rows: number[], a: number[], b: number[], won: number[]): Look[] {
+  const cleared = new Set<number>();
+  for (const x of [a, b]) {
+    const piles = new Set(pilesOf(x, won).map((p) => p.value));
+    x.forEach((v, i) => piles.has(v) && cleared.add(i));
+  }
+  const kept = rows.map((_, i) => i).filter((i) => !cleared.has(i)),
+    of = <T>(x: ArrayLike<T>) => kept.map((i) => x[i]!),
+    firms = base.company && of(rows.map((k) => base.company![k]!)),
+    w = of(won),
+    out: Look[] = [];
+  const without = cleared.size
+    ? `Without the ${count(cleared.size)} leads that have a score many lost and few won leads share`
+    : "";
+  if (without) out.push({ how: without, a: of(a), b: of(b), won: w, firms });
+  const within = (group: number[] | null, how: string) => {
+    if (!group || new Set(group).size < 2) return;
+    const place = (x: number[]) => placeWithin(Float64Array.from(of(x)), group);
+    out.push({ how, a: place(a), b: place(b), won: w, firms });
+  };
+  const leads = of(rows).map((k) => base.keep[k]!);
+  within(
+    base.created && monthsOf(Float64Array.from(of(rows), (k) => base.created![k]!)),
+    "Among leads created in the same month",
+  );
+  within(groupsOf(s, leads), `Among leads with the same "${s.table.headers[s.map.segment] ?? ""}"`);
+  return out;
+}
+
 /**
  * Judges another score on the leads that have both. The one that is ahead has to pass every check that a score on its own has to
- * pass, or a score that was cleared for lost leads would beat an honest one.
+ * pass, and to stay ahead in every closer comparison. Otherwise a score that was cleared for lost leads would beat an honest one.
  */
-function against(
-  s: Source,
-  main: Selection,
-  column: number,
-  raw: Float64Array,
-  rebuilt: boolean,
-): Versus | null {
+function against(s: Source, main: Selection, column: number, rebuilt: boolean): Versus | null {
   const { table: t, map } = s,
-    { keep, won, company } = main,
+    base = main.floor ? beforeFloor(s) : main,
+    { keep, won, company } = base,
     read = readScores(columnValues(t, column), t.delimiter).values,
     rows = [...keep.keys()].filter((k) => !Number.isNaN(read[keep[k]!]!)),
     w = rows.map((k) => won[k]!),
@@ -404,22 +454,48 @@ function against(
   };
   const a = pointing(
       map.score,
-      rows.map((k) => raw[k]!),
+      rows.map((k) => s.values[keep[k]!]!),
     ),
     b = pointing(
       column,
       rows.map((k) => read[keep[k]!]!),
     ),
     d = comparePaired(a, b, w, firms),
-    ahead = d.pValue >= 0.05 ? null : d.difference > 0 ? "other" : "score";
-  // The leads that have both, with the scores of the one that is ahead.
-  const values = new Float64Array(t.rows.length).fill(NaN),
-    lead = ahead === "other" ? b : a;
-  rows.forEach((k, i) => (values[keep[k]!] = lead[i]!));
-  const alone =
-      ahead &&
-      select({ ...s, map: { ...map, score: ahead === "other" ? column : map.score }, values }).verdict,
-    ok = ahead && !rebuilt && beatsCoin(alone!);
+    ahead = d.pValue >= SURE_ENOUGH ? null : d.difference > 0 ? "other" : "score",
+    closer = looks(s, base, rows, a, b, w);
+  const says = (x: Look) => {
+    const n = x.won.reduce((p, q) => p + q, 0);
+    return n < MIN_WINS || x.won.length - n < MIN_LOSSES
+      ? `${x.how}, too few are left to compare.`
+      : `${x.how}, it is ${picks(auc(x.a, x.won).auc)} in 100 for "${t.headers[map.score]}" and ${picks(auc(x.b, x.won).auc)} for "${t.headers[column]}".`;
+  };
+  let doubt: string;
+  if (ahead) {
+    // The leads that have both, with the scores of the one that is ahead.
+    const values = new Float64Array(t.rows.length).fill(NaN),
+      lead = ahead === "other" ? b : a;
+    rows.forEach((k, i) => (values[keep[k]!] = lead[i]!));
+    const alone = select({
+      ...s,
+      map: { ...map, score: ahead === "other" ? column : map.score },
+      values,
+    }).verdict;
+    const fails = closer.find((x) => {
+      const n = x.won.reduce((p, q) => p + q, 0);
+      if (n < MIN_WINS || x.won.length - n < MIN_LOSSES) return true;
+      const e = comparePaired(x.a, x.b, x.won, x.firms);
+      return e.pValue >= SURE_ENOUGH || e.difference > 0 !== (ahead === "other");
+    });
+    doubt = !beatsCoin(alone) ? `${alone.title}. ${alone.detail}` : fails ? says(fails) : "";
+  } else {
+    const far = (x: Look) =>
+      [
+        [x.a, a],
+        [x.b, b],
+      ].some(([now, then]) => Math.abs(auc(now!, x.won).auc - auc(then!, w).auc) >= WORTH_SAYING);
+    const other = closer.find(far);
+    doubt = other ? says(other) : "";
+  }
   return {
     column: t.headers[column]!,
     leads: rows.length,
@@ -430,11 +506,15 @@ function against(
     differenceHigh: d.high,
     pValue: d.pValue,
     ahead,
-    better: ok ? ahead : null,
-    doubt: ok || !ahead ? "" : rebuilt ? "" : `${alone!.title}. ${alone!.detail}`,
+    better: ahead && !rebuilt && !doubt ? ahead : null,
+    doubt: rebuilt ? "" : doubt,
     turned,
   };
 }
+/** Below this, one score is ahead of another by more than chance. */
+const SURE_ENOUGH = 0.05,
+  /** A closer look that moves neither figure this much is not worth a sentence. */
+  WORTH_SAYING = 0.03;
 
 /** Leads with a status nobody explained, as a share of the lost ones, from which on they can change the win rates. */
 const MANY_UNSURE = 0.05;

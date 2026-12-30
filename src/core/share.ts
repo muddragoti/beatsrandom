@@ -47,9 +47,11 @@ export function shareFacts(r: Report): ShareFacts | null {
               ? "Measured among leads that were called"
               : r.verdict.kind === "calls-or-score"
                 ? "High scores also got more calls"
-                : r.top
-                  ? `Except for the best-scored ${Math.max(1, Math.round((100 * r.top.leads) / r.leads))}%`
-                  : "",
+                : r.verdict.kind === "groups-or-score"
+                  ? "Groups of leads may explain it"
+                  : r.top
+                    ? `Except for the best-scored ${Math.max(1, Math.round((100 * r.top.leads) / r.leads))}%`
+                    : "",
   };
 }
 
@@ -162,7 +164,7 @@ export function versusText(r: Report): string {
     return `${v.better === "other" ? other : mine} is clearly better ${both}: ${Math.max(a, b)} in 100 against ${Math.min(a, b)}.${turned}${fair}`;
   if (v.ahead)
     return `${v.ahead === "other" ? other : mine} is ahead ${both}, with ${Math.max(a, b)} in 100 against ${Math.min(a, b)}. That does not make it better. A closer look at it says: ${v.doubt}${turned}`;
-  return `There is no clear difference ${both}: ${figures}.${Math.max(v.score.low, v.other.low) <= 0.5 ? " And neither clearly beats a coin." : ""}${turned}${fair}`;
+  return `There is no clear difference ${both}: ${figures}.${v.doubt ? ` ${v.doubt}` : ""}${Math.max(v.score.low, v.other.low) <= 0.5 ? " And neither clearly beats a coin." : ""}${turned}${fair}`;
 }
 
 const pc = (x: number, d = 0) => `${(x * 100).toFixed(d)}%`;

@@ -68,6 +68,8 @@ export type VerdictKind =
   | "called-not-buyers"
   /** High scores were called more, and a total of calls cannot say whether that or the score explains the wins. */
   | "calls-or-score"
+  /** Groups follow the score so closely that nobody can tell from the file which of the two came first. */
+  | "groups-or-score"
   /** Some groups score higher and win more, but among leads of one group it is no help. */
   | "groups-not-leads"
   /** No better than a coin over all leads, but the few best-scored ones do win far more often. */
@@ -79,6 +81,8 @@ export interface Verdict {
   kind: VerdictKind;
   title: string;
   detail: string;
+  /** What would settle an open question. */
+  ask?: string;
 }
 
 export interface Band {
@@ -161,7 +165,7 @@ export interface Versus {
   ahead: "score" | "other" | null;
   /** The one to use. Null when neither is ahead, or when something else explains the lead. */
   better: "score" | "other" | null;
-  /** Why the one that is ahead is not called better. Empty when there is nothing to say. */
+  /** Why the one that is ahead is not called better, or what a closer look shows when none is. Empty when there is nothing to say. */
   doubt: string;
   /** Names of columns that were turned around, because 1 seems to be the best there. */
   turned: string[];

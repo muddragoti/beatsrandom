@@ -41,8 +41,8 @@ export interface Source {
 }
 export interface Tries {
   column: number;
-  /** Counted over the first days of every lead, so that it does not go on growing for the ones that go well. */
-  early: boolean;
+  /** Counted over this many first days of every lead, so that it does not go on growing for the ones that go well. Null for a total. */
+  firstDays: number | null;
   values: Float64Array;
 }
 export interface Company {
@@ -65,8 +65,8 @@ export interface Way {
   open?: (row: number) => boolean;
   /** Losses that were never real prospects. */
   notBadFits?: boolean;
-  /** Leave out leads with this score. */
-  notScore?: number;
+  /** Leave out leads with one of these scores. */
+  notScores?: ReadonlySet<number>;
 }
 
 /** The leads that go into the answer under one way of reading the file. */
@@ -86,7 +86,7 @@ export interface Selection {
   /** Leads left out because no date says how old they are. */ undated: number;
   /** Leads left out because nobody ever called them. */ uncalled: number;
   /** Lost leads left out because they never were a fit. */ badFit: number;
-  /** Leads left out because of a lowest score that no won lead has. */ floor: number;
+  /** Leads left out because of a score that many lost and few won leads have. */ floor: number;
   wins: number;
   losses: number;
   /** The values that made each lead count as won or lost, with how many leads each stands for. */
@@ -158,7 +158,7 @@ function pick(s: Source, way: Way): Selection {
       left.notYet++;
     else if (way.onlyCalled && s.effort && !s.effort.called(i)) left.uncalled++;
     else if (!won[i] && way.notBadFits && isBadFit(by)) left.badFit++;
-    else if (values[i] === way.notScore) left.floor++;
+    else if (way.notScores?.has(values[i]!)) left.floor++;
     else if (!Number.isNaN(values[i]!)) kept.push({ row: i, won: Number(won[i]), by });
     else if (noScore(row[map.score] ?? "")) {
       left.noScore++;
@@ -234,7 +234,7 @@ function pick(s: Source, way: Way): Selection {
 }
 
 /** Replaces each score by its place, between 0 and 1, among the scores of its group. */
-function placeWithin(score: Float64Array, group: number[]): Float64Array {
+export function placeWithin(score: Float64Array, group: number[]): Float64Array {
   const rows = new Map<number, number[]>(),
     out = new Float64Array(score.length);
   group.forEach((g, i) => {
@@ -250,16 +250,19 @@ function placeWithin(score: Float64Array, group: number[]): Float64Array {
 /** Below this, the gap between the two ways to compare is no accident. */
 const SURE = 0.01;
 
+export const monthsOf = (created: Float64Array): number[] =>
+  Array.from(created, (t) => {
+    const d = new Date(t);
+    return Number.isNaN(t) ? -1 : d.getUTCFullYear() * 12 + d.getUTCMonth();
+  });
+
 /**
  * Compares each lead with others created in the same month when that changes the answer or the figure. A rep chooses between leads that are
  * there at the same time. Each score is then replaced by its place among the scores of its month.
  */
 function byMonth(x: Selection): Selection {
   if (!x.created || !x.result) return x;
-  const month = Array.from(x.created, (t) => {
-      const d = new Date(t);
-      return Number.isNaN(t) ? -1 : d.getUTCFullYear() * 12 + d.getUTCMonth();
-    }),
+  const month = monthsOf(x.created),
     own = aucWithin(x.score, x.won, month, x.company);
   if (!own || own.pValue >= SURE) return x;
   const v = judge(own.result, x);
@@ -329,37 +332,66 @@ const SAME = 3;
  * help in choosing among real prospects. So a good answer has to hold without them too.
  */
 export function select(s: Source, way: Way = {}): Selection {
-  return insideGroups(s, aboveFloor(s, way, sameWork(s, way)));
+  return insideGroups(s, aboveFloor(s, way, beforeFloor(s, way)));
 }
+/** The same, before leads are left out for a score that may have been cleared. */
+export const beforeFloor = (s: Source, way: Way = {}): Selection => sameWork(s, way);
 
 /** One score has to hold this share of the lost leads before it is looked at, and at most half as large a share of the won ones. */
 const PILE = 0.1,
   FEWER_WON = 0.5,
+  /** On a scale of five or fewer, the lowest value holds many of the won leads too. */
+  SHORT_SCALE = 5,
+  FEWER_ON_SHORT = 2 / 3,
   /** A score that is not the lowest also has to be this many times as common as a usual one. */
   CROWDED = 5,
-  /** With fewer different scores than this above it, leaving it out would leave nothing to judge. */
-  STILL_A_SCORE = 5;
+  /** With no more different scores than this, the lowest one carries much of what a good score knows. */
+  FEW_SCORES = 10;
 
-/** The score that far more lost leads have than one would expect, if there is one. */
-function pileOf(own: number[], x: Selection): { value: number; lost: number; won: number } | null {
+export interface Pile {
+  value: number;
+  lost: number;
+  won: number;
+}
+
+/**
+ * The scores that far more lost leads have than one would expect. Beside the first there can be others, as when each reason for a
+ * loss sets a score of its own. The next one always has to be crowded. The new lowest one would do on any short scale.
+ */
+export function pilesOf(own: number[], won: ArrayLike<number>): Pile[] {
+  const out: Pile[] = [];
+  let left = own.map((value, k) => ({ value, won: won[k]! }));
+  for (;;) {
+    const pile = pileOf(left, out.length > 0);
+    if (!pile) return out;
+    out.push(pile);
+    left = left.filter((x) => x.value !== pile.value);
+  }
+}
+
+function pileOf(leads: { value: number; won: number }[], crowdedOnly: boolean): Pile | null {
   const at = new Map<number, { value: number; lost: number; won: number }>();
-  own.forEach((value, k) => {
+  for (const { value, won } of leads) {
     const e = at.get(value) ?? { value, lost: 0, won: 0 };
-    if (x.won[k]) e.won++;
+    if (won) e.won++;
     else e.lost++;
     at.set(value, e);
-  });
-  if (at.size <= STILL_A_SCORE) return null;
+  }
+  // Without it, two scores have to be left to compare.
+  if (at.size < 3) return null;
   const all = [...at.values()].sort((a, b) => a.lost + a.won - b.lost - b.won),
     usual = all[Math.floor(all.length / 2)]!,
-    floor = own.reduce((a, b) => Math.min(a, b), Infinity);
+    floor = all.reduce((a, e) => Math.min(a, e.value), Infinity),
+    wins = all.reduce((a, e) => a + e.won, 0),
+    losses = leads.length - wins,
+    fewer = at.size <= SHORT_SCALE ? FEWER_ON_SHORT : FEWER_WON;
   return (
     all
       .filter(
         (e) =>
-          e.lost >= PILE * x.losses &&
-          e.won / x.wins <= (FEWER_WON * e.lost) / x.losses &&
-          (e.value === floor || e.lost + e.won >= CROWDED * (usual.lost + usual.won)),
+          e.lost >= PILE * losses &&
+          e.won / wins <= (fewer * e.lost) / losses &&
+          ((!crowdedOnly && e.value === floor) || e.lost + e.won >= CROWDED * (usual.lost + usual.won)),
       )
       .sort((a, b) => b.lost - a.lost)[0] ?? null
   );
@@ -367,26 +399,35 @@ function pileOf(own: number[], x: Selection): { value: number; lost: number; won
 
 /**
  * Some systems set a score to zero once a lead is lost. Then that one score gives the loss away, and any score looks good.
+ *
+ * On a short scale the lowest score is crowded with lost leads under a good score too, and without it a good score loses much of its
+ * edge. There a doubt is only a remark, unless the other leads show that less than half of the edge is left.
  * So the answer has to hold among the leads that score something else.
  */
 function aboveFloor(s: Source, way: Way, x: Selection): Selection {
   if (!beatsCoin(x.verdict) || x.verdict.kind === "called-not-buyers") return x;
   const own = x.keep.map((i) => s.values[i]!),
-    pile = pileOf(own, x);
-  if (!pile) return x;
-  const { value, lost, won } = pile,
-    lowest = !own.some((v) => v < value);
+    piles = pilesOf(own, x.won);
+  if (!piles.length) return x;
+  const values = new Set(piles.map((p) => p.value)),
+    lost = piles.reduce((a, p) => a + p.lost, 0),
+    won = piles.reduce((a, p) => a + p.won, 0),
+    lowest = piles.length === 1 && !own.some((v) => v < piles[0]!.value),
+    scores = new Set(own).size;
   const real = byMonth(
     pick(s, {
       ...way,
       onlyCalled: way.onlyCalled || x.uncalled > 0,
       notBadFits: x.badFit > 0,
-      notScore: value,
+      notScores: values,
     }),
   );
   if (real.losses < MIN_LOSSES || real.wins < MIN_WINS || !real.result) return x;
   const cells = columnValues(s.table, s.map.score),
-    label = cells[x.keep[own.indexOf(value)]!]!.trim(),
+    label = [...values]
+      .sort((a, b) => a - b)
+      .map((v) => cells[x.keep[own.indexOf(v)]!]!.trim())
+      .join(" or "),
     many = `${lost.toLocaleString("en-US")} lost leads and ${won || "no"} won ${won === 1 ? "one" : "ones"} score ${label}${lowest ? ", the lowest score there is" : ", far more than any other score"}.`,
     all = picks(x.result!.auc),
     // With fewer leads the range is wider. That alone is no reason to take an answer back.
@@ -401,6 +442,16 @@ function aboveFloor(s: Source, way: Way, x: Selection): Selection {
             `${many} If scores are cleared when a lead is lost, those say nothing. Without them the score picks the winner ${picks(real.result.auc)} times in 100 (likely range ${span(real.result.low, real.result.high)}).`,
           ],
         };
+  const left = scores - values.size,
+    half = 0.5 + (x.result!.auc - 0.5) / 2;
+  if (left < 3 || (scores <= FEW_SCORES && real.result.high >= half))
+    return {
+      ...x,
+      notes: [
+        ...x.notes,
+        `${many} Among all other leads it is ${than(real.verdict)} a coin. With so few different scores that can be a good score at work. But if your system sets the score to ${label} once a lead is lost, that is no skill at all.`,
+      ],
+    };
   return {
     ...real,
     verdict: {
@@ -437,13 +488,12 @@ const than = (v: Verdict): string =>
 const FROM_SCORE =
   /(^|[^a-z])(score|grade|rating|tier|band|level|class|priority|bucket|decile|fit|temperature)([^a-z]|$)/i;
 
-/** From this share on, the groups divide leads by score as well as any groups of their size could. */
-const BANDS = 0.95;
+/** With this share of leads in the group that their score predicts, groups may have been made from the score. A judgement call. */
+const BANDS = 0.85;
 
-/** True when groups are hardly more than the score cut into bands, such as a team for each range of scores. */
+/** True when groups are hardly more than the score cut into bands, such as a team for each range of scores, with a few exceptions. */
 function areBands(score: Float64Array, group: number[]): boolean {
   const place = midranks(score),
-    middle = (score.length + 1) / 2,
     rows = new Map<number, { n: number; sum: number }>();
   group.forEach((g, i) => {
     const e = rows.get(g) ?? { n: 0, sum: 0 };
@@ -451,53 +501,71 @@ function areBands(score: Float64Array, group: number[]): boolean {
     e.sum += place[i]!;
     rows.set(g, e);
   });
-  const between = (n: number, mean: number) => n * (mean - middle) ** 2;
-  let real = 0,
-    best = 0,
-    start = 0;
-  for (const { n, sum } of [...rows.values()].sort((a, b) => a.sum / a.n - b.sum / b.n)) {
-    real += between(n, sum / n);
-    best += between(n, start + (n + 1) / 2);
+  // From the worst-scored group to the best one, each gets as long a stretch of the leads in score order as it has leads.
+  const stretch = new Map<number, [number, number]>();
+  let start = 0;
+  for (const [g, { n }] of [...rows].sort(([, a], [, b]) => a.sum / a.n - b.sum / b.n)) {
+    stretch.set(g, [start, start + n]);
     start += n;
   }
-  return best > 0 && real >= BANDS * best;
+  const fits = group.filter((g, i) => {
+    const [from, to] = stretch.get(g)!;
+    return place[i]! > from && place[i]! <= to + 0.5;
+  }).length;
+  return fits >= BANDS * group.length;
+}
+
+/** The group of each of these leads, from the column used for groups. Null when there is none that could explain a score. */
+export function groupsOf(s: Source, keep: number[]): number[] | null {
+  const c = s.map.segment;
+  if (c < 0 || FROM_SCORE.test(s.table.headers[c]!)) return null;
+  const cells = columnValues(s.table, c),
+    ids = new Map<string, number>(),
+    group = keep.map((i) => {
+      const k = isBlank(cells[i]!) ? "" : cells[i]!.trim().toLowerCase();
+      if (!ids.has(k)) ids.set(k, ids.size);
+      return ids.get(k)!;
+    });
+  return ids.size < 2 || ids.size > keep.length / 10 ? null : group;
 }
 
 /**
  * One team or region can both score higher and win more. Then a score looks good over all leads although it is no help to anybody who
  * calls the leads of one of them. So the answer has to hold among leads of the same group.
+ *
+ * Where each group is a range of scores it cannot hold, whatever the score is worth. Then the question is which came first. A team
+ * that gets the best leads was made from the score, a region was not. The file does not say, so the report asks.
  */
 function insideGroups(s: Source, x: Selection): Selection {
   const c = s.map.segment;
-  if (c < 0 || !x.result || !beatsCoin(x.verdict) || FROM_SCORE.test(s.table.headers[c]!)) return x;
-  const cells = columnValues(s.table, c),
-    ids = new Map<string, number>(),
-    group = x.keep.map((i) => {
-      const k = isBlank(cells[i]!) ? "" : cells[i]!.trim().toLowerCase();
-      if (!ids.has(k)) ids.set(k, ids.size);
-      return ids.get(k)!;
-    });
-  if (ids.size < 2 || ids.size > x.keep.length / 10) return x;
+  if (!x.result || !beatsCoin(x.verdict)) return x;
+  const group = groupsOf(s, x.keep);
+  if (!group) return x;
   const own = aucWithin(x.score, x.won, group, x.company);
   if (!own || own.pValue >= SURE) return x;
   const name = `"${s.table.headers[c]}"`,
     v = judge(own.result, x),
     n = picks(own.result.auc),
     range = span(own.result.low, own.result.high);
-  if (areBands(x.score, group))
+  const banded = areBands(x.score, group),
+    works = holds({ result: own.result, verdict: v }, x);
+  if (banded && !works)
     return {
       ...x,
-      banded: true,
-      notes: [
-        ...x.notes,
-        `${name} follows the score almost exactly. If your team assigns it by the score, that is as it should be. If it was there first, as a region is, the score may only tell those groups apart: among leads of the same group it picks the winner ${n} times in 100 (likely range ${range}).`,
-      ],
+      banded,
+      verdict: {
+        kind: "groups-or-score",
+        title: "The score, or the groups?",
+        detail: `${name} follows the score almost exactly. Over all leads the score picks the winner ${picks(x.result.auc)} times in 100. Among leads of the same group it is ${than(v)} a coin. Two things can cause that. Either ${name} is decided by the score, as when the best leads go to the senior team. Then the score works, and each group holds too narrow a range of it to show that. Or the groups were there first, as countries are. Then the score only tells them apart, and is no help inside any of them. The file does not say which.`,
+        ask: `If ${name} is decided by the score, check again without it as the column for groups. If the groups were there first, do not use the score to order the leads of one group.`,
+      },
     };
-  if (holds({ result: own.result, verdict: v }, x))
+  if (works)
     return Math.abs(n - picks(x.result.auc)) < SAME
-      ? x
+      ? { ...x, banded }
       : {
           ...x,
+          banded,
           notes: [
             ...x.notes,
             `Some ${name} groups score higher and win more, which helps the score. Among leads of the same group it picks the winner ${n} times in 100 (likely range ${range}).`,
@@ -537,7 +605,7 @@ const EACH_NUMBER = 8;
  * because they go on, so only the lost ones can show whether effort followed the score. If it did, the answer has to hold among
  * leads that were called about as often.
  *
- * Where it does not, the kind of count decides. Calls of the first week settle it. A total does not: reps who follow a good score,
+ * Where it does not, the kind of count decides. Calls of the first week settle it if deals take longer than that. A total does not: reps who follow a good score,
  * and go on calling the leads that go well, leave the same traces as a useless score that everybody followed. Then the question
  * stays open, and the report says so.
  */
@@ -574,13 +642,15 @@ function sameEffort(s: Source, said: Selection, x: Selection): Selection {
             `${gap} More effort wins more leads, whatever the score. Among leads worked about as much, the score picks the winner ${picks(own.result.auc)} times in 100 (likely range ${span(own.result.low, own.result.high)}).`,
           ],
         };
-  if (!s.tries!.early)
+  const doubt = whyOpen(s.tries!, name, x);
+  if (doubt)
     return {
       ...said,
       verdict: {
         kind: "calls-or-score",
         title: "The score, or the extra calls?",
-        detail: `${gap} Over all leads the score picks the winner ${picks(said.result!.auc)} times in 100. Among leads worked about as much, it is ${than(v)} a coin. Two things can cause that. Either extra calls won those deals, which makes any score look good. Or the score is good, and won leads got more calls because they were going well. A total cannot tell which. The number of calls in each lead's first week would, in a column such as "Calls in first week".`,
+        ask: doubt.ask,
+        detail: `${gap} Over all leads the score picks the winner ${picks(said.result!.auc)} times in 100. Among leads worked about as much, it is ${than(v)} a coin. Two things can cause that. Either extra calls won those deals, which makes any score look good. Or the score is good, and won leads got more calls because they were going well. ${doubt.why}`,
       },
     };
   return {
@@ -593,6 +663,41 @@ function sameEffort(s: Source, said: Selection, x: Selection): Selection {
       detail: `${gap} Among leads worked about as much, the score is ${than(v)} a coin. It only looks better, with ${picks(said.result!.auc)} in 100, because high scores were called more.`,
     },
   };
+}
+
+/** What settles the question for any score, as long as somebody has the patience. */
+const TRIAL =
+  "have reps work some leads in random order for a few weeks, all to the same plan, then check those.";
+/** With more of the won deals than this closed while calls were still being counted, those calls are a result too. */
+const QUICK = 0.1;
+
+/**
+ * Why a count of calls cannot say whether they came before the success or because of it. Null when it can: calls of the first days do,
+ * as long as hardly any deal was won within those days.
+ */
+function whyOpen(t: Tries, name: string, x: Selection): { why: string; ask: string } | null {
+  if (t.firstDays === null)
+    return {
+      why: 'A total cannot tell which. The number of calls in each lead\'s first week would, in a column such as "Calls in first week".',
+      ask: `Add the number of calls each lead got in its first week, and check again. Without that figure, ${TRIAL}`,
+    };
+  const days = x.keep
+      .map((_, i) => i)
+      .filter((i) => x.won[i])
+      .map((i) => ((x.closed?.[i] ?? NaN) - (x.created?.[i] ?? NaN)) / DAY)
+      .filter((d) => !Number.isNaN(d)),
+    quick = days.filter((d) => d <= t.firstDays!).length;
+  if (days.length < x.wins / 2)
+    return {
+      why: `${name} settles that if deals take longer than the days it counts. This file does not say how long they take.`,
+      ask: `Add the date each lead was created and the date it was won, and check again. Without those, ${TRIAL}`,
+    };
+  return quick <= QUICK * days.length
+    ? null
+    : {
+        why: `${name} cannot tell which, because ${quick.toLocaleString("en-US")} of ${days.length.toLocaleString("en-US")} deals were won within the days it counts.`,
+        ask: `Your deals close too fast for a count of calls to settle this. Instead, ${TRIAL}`,
+      };
 }
 
 function amongProspects(s: Source, way: Way): Selection {

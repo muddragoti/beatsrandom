@@ -15,7 +15,10 @@ const FILES = Number(process.argv[2] ?? 200),
 const yes = (v) => /^(Yes|Only just)/.test(v.title),
   no = (v) => !yes(v),
   /** Either a yes, or a question that says what is missing. Never "it is not the score". */
-  notRefused = (v) => yes(v) || v.kind === "calls-or-score";
+  notRefused = (v) => yes(v) || v.kind === "calls-or-score" || v.kind === "groups-or-score",
+  DAY = 864e5,
+  START = Date.UTC(2025, 0, 1),
+  day = (x) => new Date(START + Math.floor(x) * DAY).toISOString().slice(0, 10);
 
 /** Useless. High scores are called more in the first week, and calls are what wins. */
 const pushed = (r) => {
@@ -24,11 +27,25 @@ const pushed = (r) => {
   return [scale(skill), r() < 0.06 * calls, calls];
 };
 /** Useful, reps call high scores more, and go on calling the leads that go well. */
-const followed = (early) => (r) => {
+const followed = (more) => (r) => {
   const skill = 2 * r() - 1,
     won = r() < chance(-1.5 + 1.6 * skill),
     first = Math.max(1, Math.round(4 + 1.5 * skill + 3 * (r() - 0.5)));
-  return [scale(skill), won, early ? first : first + (won ? 2 : 0)];
+  return [scale(skill), won, first + (won ? more : 0)];
+};
+/** The same, with the days on which each lead came and was won. */
+const dated = (make, wait) => (r) => [...make(r), day(300 * r()), wait * (0.5 + r())];
+/** Useful. Leads go to three teams by their score, except for some that are handed on at random. */
+const routed = (moved) => (r) => {
+  const skill = 2 * r() - 1,
+    s = scale(skill),
+    team = r() < moved ? ["Senior", "Core", "Junior"][Math.floor(3 * r())] : null;
+  return [s, r() < chance(-1.5 + 1.6 * skill), team ?? (s >= 58 ? "Senior" : s >= 42 ? "Core" : "Junior")];
+};
+/** Useless, and some lost leads were set to another score. */
+const cleared = (score, to) => (r) => {
+  const won = r() < 0.25;
+  return [won ? score(r) : (to(r) ?? score(r)), won, "North"];
 };
 
 /** Each returns [score, won, another column]. The skill of a lead runs from -1 to 1. */
@@ -46,15 +63,17 @@ const kinds = [
   ],
   ["Useless inside each region", no, "Region", teams(0.8, (_, g) => [0.05, 0.2, 0.4][g])],
   [
-    "Useful, and leads go to three teams by their score",
-    yes,
-    "Owner Team",
+    "The same, and no two regions share a score",
+    no,
+    "Region",
     (r) => {
-      const skill = 2 * r() - 1,
-        s = scale(skill);
-      return [s, r() < chance(-1.5 + 1.6 * skill), s >= 58 ? "Senior" : s >= 42 ? "Core" : "Junior"];
+      const g = Math.floor(3 * r());
+      return [6 + 30 * g + Math.floor(28 * r()), r() < [0.05, 0.2, 0.4][g], REGIONS[g]];
     },
   ],
+  ["Useful, and leads go to three teams by their score", notRefused, "Owner Team", routed(0)],
+  ["The same, and 5 in 100 are handed on at random", notRefused, "Owner Team", routed(0.05)],
+  ["The same, and 10 in 100 are handed on at random", notRefused, "Owner Team", routed(0.1)],
   [
     "Useful, and 3 leads in 10 honestly score 0",
     yes,
@@ -112,9 +131,29 @@ const kinds = [
       return [scale(skill), r() < 0.03 * calls, r() < 0.25 ? "" : calls];
     },
   ],
-  ["Useful, reps follow it, all calls counted", notRefused, "Number of calls", followed(false)],
-  ["Useful, reps follow it, calls of the first week", yes, "Calls in first week", followed(true)],
-  ["Useless, reps follow it, calls of the first week", no, "Calls in first week", pushed],
+  [
+    "Useless, a grade from A to D, and 4 in 10 lost leads were set to D",
+    no,
+    "Region",
+    cleared(
+      (r) => "ABCD"[Math.floor(4 * r())],
+      (r) => (r() < 0.4 ? "D" : null),
+    ),
+  ],
+  [
+    "Useless, and lost leads were set to 0 or to 5",
+    no,
+    "Region",
+    cleared(
+      (r) => scale(2 * r() - 1),
+      (r) => [0, 5][Math.floor(4 * r())] ?? null,
+    ),
+  ],
+  ["Useful, reps follow it, all calls counted", notRefused, "Number of calls", followed(2)],
+  ["Useful, reps follow it, calls of 90 days", notRefused, "Calls within 90 days", followed(2)],
+  ["Useful, reps follow it, calls of the first week", yes, "Calls in first week", dated(followed(0), 40)],
+  ["The same, but deals are won within days", notRefused, "Calls in first week", dated(followed(2), 4)],
+  ["Useless, reps follow it, calls of the first week", no, "Calls in first week", dated(pushed, 40)],
 ];
 
 let wrong = 0;
@@ -123,10 +162,11 @@ for (const [name, right, column, make] of kinds) {
   let good = 0;
   for (let s = 0; s < FILES; s++) {
     const r = rng(s * 7919 + 1),
-      rows = [`Lead ID,Lead Score,Outcome,${column}`];
+      rows = [`Lead ID,Lead Score,Outcome,${column},Create Date,Close Date`];
     for (let i = 0; i < LEADS; i++) {
-      const [score, won, other] = make(r);
-      rows.push(`L${i},${score},${won ? "Won" : "Lost"},${other}`);
+      const [score, won, other, created = "", wait = 0] = make(r),
+        closed = won && created ? new Date(Date.parse(created) + wait * DAY).toISOString().slice(0, 10) : "";
+      rows.push(`L${i},${score},${won ? "Won" : "Lost"},${other},${created},${closed}`);
     }
     const { verdict } = analyze(parseCsv(rows.join("\n")), { resamples: 5 });
     seen[verdict.title] = (seen[verdict.title] ?? 0) + 1;

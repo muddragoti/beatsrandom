@@ -48,14 +48,13 @@ describe("groups that are the score cut into bands", () => {
   it("do not take a good score's credit, nor name a team it fails", () => {
     for (let seed = 1; seed <= 10; seed++) {
       const r = make(seed, byScore);
-      expect(beatsCoin(r.verdict)).toBe(true);
+      expect(beatsCoin(r.verdict) || r.verdict.kind === "groups-or-score").toBe(true);
       expect(r.exceptions).toEqual([]);
-      expect(r.caveats.join()).toContain('"Owner Team" follows the score almost exactly');
     }
   });
   it("are told from groups that only lean the same way", () => {
     const r = make(1, (s, x) => (x < 0.5 ? byScore(s) : byScore(99 - s)));
-    expect(r.caveats.join()).not.toContain("follows the score almost exactly");
+    expect(r.verdict.detail).not.toContain("follows the score almost exactly");
   });
 });
 
@@ -107,12 +106,18 @@ describe("calls that follow the score", () => {
     const r = rng(seed),
       z = normals(seed + 40);
     return check([
-      ["Lead Score", header, "Outcome"],
-      ...many(1500, () => {
+      ["Lead Score", header, "Outcome", "Create Date", "Close Date"],
+      ...many(1500, (i) => {
         const q = z(),
           first = Math.max(1, Math.round(4 + 1.3 * q + z())),
           won = r() < (skill ? chance(-1.6 + skill * q) : Math.min(0.9, 0.06 * first));
-        return [Math.max(0, Math.min(100, Math.round(50 + 18 * q))), first + (won ? more : 0), end(won)];
+        return [
+          Math.max(0, Math.min(100, Math.round(50 + 18 * q))),
+          first + (won ? more : 0),
+          end(won),
+          day(START + (i % 200) * DAY),
+          won ? day(START + ((i % 200) + 40) * DAY) : "",
+        ];
       }),
     ]);
   };

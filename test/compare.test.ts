@@ -120,7 +120,7 @@ describe("a score that is good for another reason", () => {
     expect(cleared.verdict.title).toBe("It only knows who scores 0");
     expect(cleared.result!.auc).toBeLessThan(0.56);
     expect(cleared.next).toContain("Find out when those scores were set");
-    expect(cleared.excluded.some((e) => e.reason.startsWith("the one score"))).toBe(true);
+    expect(cleared.excluded.some((e) => e.reason.startsWith("a score that many lost"))).toBe(true);
     expect(shareFacts(cleared)!.but).toBe("Measured without one very common score");
   });
   it("is not doubted when many leads honestly score zero and the rest is sorted well", () => {

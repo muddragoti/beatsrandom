@@ -1,9 +1,11 @@
 import { InputError, tableOf } from "./csv.js";
+import { listed } from "./share.js";
 import type { Table } from "./types.js";
 
 /**
  * Reads one sheet of an Excel workbook, which is a zip file of XML files. Only what a list of leads needs: text, numbers,
- * dates and yes or no. Formulas count with the result that Excel stored beside them.
+ * dates and yes or no. Formulas count with the result that Excel stored beside them. Without one the file is refused, because a
+ * missing score or date must not pass for a blank.
  */
 
 const CANNOT =
@@ -78,6 +80,10 @@ function plain(xml: string): string {
 
 /** Calls back for every tag, with its name but not its prefix, its attributes, and the text in front of it. */
 function eachTag(xml: string, tag: (name: string, attributes: string, before: string) => void): void {
+  if (xml.includes("<!"))
+    xml = xml.replace(/<!--[^]*?-->|<!\[CDATA\[([^]*?)\]\]>/g, (_, text?: string) =>
+      (text ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"),
+    );
   let i = 0;
   for (;;) {
     const open = xml.indexOf("<", i),
@@ -178,20 +184,31 @@ function columnOf(reference: string): number {
 /** Excel has no more columns than this. */
 const COLUMNS = 16384;
 
-function sheetRows(xml: string, shared: string[], dates: boolean[], since1904: boolean): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [],
+interface Sheet {
+  rows: string[][];
+  /** The columns, as they are counted in `rows`, that hold formulas without a stored result. */
+  unsolved: number[];
+}
+
+function sheetRows(xml: string, shared: string[], dates: boolean[], since1904: boolean): Sheet {
+  // Only the cells that hold something. A single value far to the right must not make every row as wide.
+  const found: [number, string][][] = [],
+    columns = new Set<number>(),
+    unsolved = new Set<number>();
+  let row: [number, string][] = [],
     column = -1,
     type = "",
     style = 0,
     value = "",
     phonetic = false,
-    width = 0;
+    formula = false;
   const put = () => {
+    // A formula whose result is an empty text says so.
+    if (value === "" && formula && type !== "str" && column >= 0 && column < COLUMNS) unsolved.add(column);
     if (value === "") return;
     let text: string;
     if (type === "s") text = shared[Number(value)] ?? "";
-    else if (type === "b") text = value === "1" ? "TRUE" : "FALSE";
+    else if (type === "b") text = /^(1|true)$/i.test(value.trim()) ? "TRUE" : "FALSE";
     else if (type === "e") text = "";
     else if (type === "" || type === "n") {
       const n = Number(value);
@@ -199,17 +216,16 @@ function sheetRows(xml: string, shared: string[], dates: boolean[], since1904: b
     } else if (type === "d") text = value.replace("T", " ");
     else text = plain(value);
     if (text === "" || column < 0 || column >= COLUMNS) return;
-    while (row.length < column) row.push("");
-    row[column] = text;
+    row.push([column, text]);
   };
   eachTag(xml, (name, attributes, before) => {
     if (name === "row") {
       row = [];
       column = -1;
     } else if (name === "/row") {
-      if (row.some((c) => c.trim() !== "")) {
-        rows.push(row);
-        width = Math.max(width, row.length);
+      if (row.some(([, c]) => c.trim() !== "")) {
+        found.push(row);
+        for (const [c] of row) columns.add(c);
       }
     } else if (name === "c") {
       const r = attribute(attributes, "r");
@@ -217,49 +233,69 @@ function sheetRows(xml: string, shared: string[], dates: boolean[], since1904: b
       type = attribute(attributes, "t") ?? "";
       style = Number(attribute(attributes, "s") ?? 0);
       value = "";
-    } else if (name === "rPh") phonetic = true;
+      formula = false;
+    } else if (name === "f") formula = true;
+    else if (name === "rPh") phonetic = true;
     else if (name === "/rPh") phonetic = false;
     else if (name === "/v" || (name === "/t" && !phonetic)) value += before;
     else if (name === "/c") put();
   });
-  for (const r of rows) while (r.length < width) r.push("");
-  return rows;
+  const all = [...new Set([...columns, ...unsolved])].sort((a, b) => a - b),
+    place = new Map(all.map((c, i) => [c, i]));
+  const rows = found.map((r) => {
+    const cells = Array<string>(all.length).fill("");
+    for (const [c, text] of r) cells[place.get(c)!] = text;
+    return cells;
+  });
+  return { rows, unsolved: [...unsolved].map((c) => place.get(c)!).sort((a, b) => a - b) };
 }
 
 /** The sheet with the most rows that is not hidden. If there is a choice, a note says which one was read. */
 export async function readWorkbook(zip: Uint8Array): Promise<Table> {
   try {
-    const inside = parts(zip),
+    // Office treats names that differ only in capitals as one file.
+    const inside = new Map([...parts(zip)].map(([name, p]) => [name.toLowerCase(), p])),
       open = async (path: string) => {
-        const p = inside.get(path);
+        const p = inside.get(path.toLowerCase());
         return p ? unpack(zip, p) : "";
       },
       book = await open("xl/workbook.xml"),
       targets = new Map<string, string>(),
       sheets: { name: string; path: string }[] = [];
+    const other = { sharedStrings: "xl/sharedStrings.xml", styles: "xl/styles.xml" };
     let since1904 = false;
     eachTag(await open("xl/_rels/workbook.xml.rels"), (name, a) => {
       if (name !== "Relationship") return;
       const target = attribute(a, "Target") ?? "";
-      targets.set(attribute(a, "Id") ?? "", target.startsWith("/") ? target.slice(1) : `xl/${target}`);
+      const path = target.startsWith("/") ? target.slice(1) : `xl/${target}`;
+      targets.set(attribute(a, "Id") ?? "", path);
+      // The workbook says where its texts and styles are. The usual place is only a habit.
+      const kind = /\/(sharedStrings|styles)$/.exec(attribute(a, "Type") ?? "")?.[1];
+      if (kind) other[kind as keyof typeof other] = path;
     });
     eachTag(book, (name, a) => {
       if (name === "workbookPr") since1904 = /^(1|true)$/.test(attribute(a, "date1904") ?? "");
       if (name !== "sheet" || /hidden/i.test(attribute(a, "state") ?? "")) return;
       const path = targets.get(attribute(a, "\\w+:id") ?? "");
-      if (path && inside.has(path)) sheets.push({ name: attribute(a, "name") ?? "", path });
+      if (path && inside.has(path.toLowerCase())) sheets.push({ name: attribute(a, "name") ?? "", path });
     });
     if (!sheets.length) throw new InputError(CANNOT);
-    const shared = sharedText(await open("xl/sharedStrings.xml")),
-      dates = dateStyles(await open("xl/styles.xml"));
-    let best: { name: string; rows: string[][] } | undefined,
+    const shared = sharedText(await open(other.sharedStrings)),
+      dates = dateStyles(await open(other.styles));
+    let best: ({ name: string } & Sheet) | undefined,
       filled = 0;
     for (const s of sheets) {
-      const rows = sheetRows(await open(s.path), shared, dates, since1904);
-      if (rows.length) filled++;
-      if (!best || rows.length > best.rows.length) best = { name: s.name, rows };
+      const sheet = sheetRows(await open(s.path), shared, dates, since1904);
+      if (sheet.rows.length) filled++;
+      if (!best || sheet.rows.length > best.rows.length) best = { name: s.name, ...sheet };
     }
     const table = tableOf(best!.rows, ",");
+    if (best!.unsolved.length) {
+      const names = best!.unsolved.map((c) => `"${table.headers[c]}"`);
+      throw new InputError(
+        `${listed(names.length > 4 ? [...names.slice(0, 4), `${names.length - 4} more columns`] : names)} ${names.length > 1 ? "hold" : "holds"} formulas without a result, as files written by a script often do. Open the workbook in Excel or another spreadsheet program, save it, and try again.`,
+      );
+    }
     if (filled > 1)
       table.warnings.unshift(
         `This workbook has ${filled} sheets with something in them. Only "${best!.name}" was read, because it has the most rows.`,

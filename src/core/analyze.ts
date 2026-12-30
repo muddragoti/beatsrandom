@@ -28,6 +28,7 @@ import { companies, effort, keepsGrowing, tries } from "./related.js";
 import {
   beforeFloor,
   groupsOf,
+  isOrigin,
   monthsOf,
   pilesOf,
   placeWithin,
@@ -40,7 +41,17 @@ import {
 import { listed } from "./share.js";
 import { topOnly } from "./top.js";
 import { isBlank, readScores } from "./values.js";
-import { beatsCoin, FAR, MIN_LOSSES, MIN_WINS, picks, side, span, verdict } from "./verdict.js";
+import {
+  beatsCoin,
+  FEW_COMPANIES,
+  FAR,
+  MIN_LOSSES,
+  MIN_WINS,
+  picks,
+  side,
+  span,
+  verdict,
+} from "./verdict.js";
 
 export interface Options {
   mapping?: Partial<Mapping>;
@@ -120,7 +131,7 @@ export function analyze(file: Table, options: Options = {}): Report {
     values: scores.values,
     dates: readBoth(table, map, options.today ?? Date.now(), warnings),
     skip: copies,
-    company: companies(table),
+    company: companies(table, map.company),
     effort: effort(table, taken),
     tries: tries(table, taken),
   };
@@ -168,6 +179,10 @@ export function analyze(file: Table, options: Options = {}): Report {
   const alone = company && main.result && auc(score, won).se,
     crowd = alone ? Math.max(1, (main.result!.se / alone) ** 2) : 1;
   const firms = company && new Set(company).size;
+  if (main.verdict.title === FEW_COMPANIES)
+    warnings.push(
+      `"${source.company!.name}" was read as the company of each lead. If it holds something else, such as your own entities, choose another one or none.`,
+    );
   if (firms && keep.length / firms >= COLLEAGUES && crowd > 1)
     warnings.push(
       `The ${count(keep.length)} leads come from ${count(firms)} companies, going by "${source.company!.name}". Colleagues tend to be won or lost together, so the likely ranges are wider than for as many strangers.`,
@@ -334,7 +349,7 @@ export function analyze(file: Table, options: Options = {}): Report {
   );
   const usable = candidates.filter((f) => !keepsGrowing(f.name));
   const challenger = enough
-    ? challenge(usable, score, won, created, cutoff, options.seed, company)
+    ? challenge(usable, main.own ?? score, won, created, cutoff, options.seed, company)
     : "There are not enough results yet.";
   const groups =
     map.segment >= 0 && enough
@@ -358,10 +373,12 @@ export function analyze(file: Table, options: Options = {}): Report {
     ),
     next: "",
     top,
-    money: enough ? moneyInTopFifth(table, keep, score, won, options.seed, company) : null,
+    money: enough ? moneyInTopFifth(table, keep, main.own ?? score, won, options.seed, company) : null,
     bands: band.bands,
     bandsAre: band.are,
-    capacity: main.result ? capacityCurve(score, won, options.seed, options.resamples, company) : [],
+    capacity: main.result
+      ? capacityCurve(main.own ?? score, won, options.seed, options.resamples, company)
+      : [],
     calibration: enough ? maybeCalibrate(raw, won, scores.kind, table.headers[map.score]!, crowd) : null,
     cohorts,
     cohortTrend: trend,
@@ -423,7 +440,9 @@ function looks(s: Source, base: Selection, rows: number[], a: number[], b: numbe
     base.created && monthsOf(Float64Array.from(of(rows), (k) => base.created![k]!)),
     "Among leads created in the same month",
   );
-  within(groupsOf(s, leads), `Among leads with the same "${s.table.headers[s.map.segment] ?? ""}"`);
+  const by = s.table.headers[s.map.segment] ?? "";
+  // A better score may well be better because it knows what a demo request is worth.
+  if (!isOrigin(by)) within(groupsOf(s, leads), `Among leads with the same "${by}"`);
   return out;
 }
 

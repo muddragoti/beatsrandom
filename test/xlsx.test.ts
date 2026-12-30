@@ -138,4 +138,57 @@ describe("Excel workbooks", () => {
   it("still reads text", async () => {
     expect((await readTable(text("Score,Outcome\n1,Won\n"))).rows).toEqual([["1", "Won"]]);
   });
+
+  const names = "Lead Score,Outcome".split(","),
+    lead = (cells: string) => `<row>${cells}</row>`;
+  it("asks for a saved file when formulas have no result, and accepts an empty one", async () => {
+    const made = (cell: string) =>
+      readTable(
+        book(
+          inline(...names) +
+            lead(`<c r="A2">${cell}</c><c r="B2"><v>1</v></c>`) +
+            lead('<c r="A3"><v>7</v></c><c r="B3"><v>0</v></c>'),
+        ),
+      );
+    for (const cell of ["<f>1+1</f>", "<f>1+1</f><v></v>", "<f>1+1</f><v/>"])
+      await expect(made(cell)).rejects.toThrow(
+        /^"Lead Score" holds formulas without a result.*save it, and try again/,
+      );
+    const empty = await readTable(
+      book(inline(...names) + lead('<c r="A2" t="str"><f>""</f><v></v></c><c r="B2"><f>0+1</f><v>1</v></c>')),
+    );
+    expect(empty.rows).toEqual([["", "1"]]);
+  });
+  it("does not make every row as wide as one stray value", async () => {
+    const rows = Array.from({ length: 5000 }, (_, i) =>
+      lead(
+        `<c r="A${i + 2}"><v>${i}</v></c><c r="B${i + 2}"><v>1</v></c>${i % 2 ? `<c r="XFD${i + 2}"><v>9</v></c>` : ""}`,
+      ),
+    );
+    const t = await readTable(book(inline(...names) + rows.join("")));
+    expect(t.headers).toEqual([...names, "Column 3"]);
+    expect(t.rows[1]).toEqual(["1", "1", "9"]);
+  });
+  it("finds the texts where the workbook says they are, whatever the capitals", async () => {
+    const rels = (target: string) => ({
+      "xl/_rels/workbook.xml.rels": `<Relationships><Relationship Id="r1" Target="worksheets/sheet1.xml"/><Relationship Id="r2" Type="http://x/relationships/sharedStrings" Target="${target}"/></Relationships>`,
+    });
+    const rows = `${lead('<c t="s"><v>0</v></c><c t="s"><v>1</v></c>')}${lead("<c><v>5</v></c><c><v>1</v></c>")}`,
+      texts = "<sst><si><t>Lead Score</t></si><si><t><![CDATA[Won & <lost>]]></t></si></sst>";
+    for (const [target, name] of [
+      ["SharedStrings.xml", "xl/SharedStrings.xml"],
+      ["sharedStrings.xml", "xl/SharedStrings.xml"],
+      ["/other/texts.xml", "other/texts.xml"],
+    ] as const)
+      expect((await readTable(book(rows, { ...rels(target), [name]: texts }))).headers).toEqual([
+        "Lead Score",
+        "Won & <lost>",
+      ]);
+  });
+  it("reads yes and no written as words, and passes over comments", async () => {
+    const t = await readTable(
+      book(inline(...names) + lead('<!-- a <c> > b --><c t="b"><v>true</v></c><c t="b"><v>false</v></c>')),
+    );
+    expect(t.rows).toEqual([["TRUE", "FALSE"]]);
+  });
 });

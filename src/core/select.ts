@@ -1,5 +1,5 @@
 import type { AucResult, Mapping, Maturity, Table, Verdict } from "./types.js";
-import { auc, aucWithin, midranks } from "./auc.js";
+import { auc, aucWithin, midranks, withinIfGood } from "./auc.js";
 import {
   columnValues,
   EVERYONE_ELSE,
@@ -97,8 +97,10 @@ export interface Selection {
   verdict: Verdict;
   /** Which of the leads that count belong to one company. Null when that is not known, or when each has its own. */
   company: Int32Array | null;
-  /** The groups are nearly the same thing as the score, cut into bands. Comparing within them would say nothing. */
+  /** Each group holds too little of the score's range to compare one with the rest, as when groups are the score cut into bands. */
   banded?: boolean;
+  /** The scores over all leads, where `score` holds places among leads of one group or with as many calls. */
+  own?: Float64Array;
   /** What has to be said beside the verdict about how leads were compared. */
   notes: string[];
 }
@@ -488,6 +490,10 @@ const than = (v: Verdict): string =>
 const FROM_SCORE =
   /(^|[^a-z])(score|grade|rating|tier|band|level|class|priority|bucket|decile|fit|temperature)([^a-z]|$)/i;
 
+/** What brought a lead in. It is known on the first day, scores count it, and a rep chooses between leads of different kinds. */
+const ORIGIN = /(^|[^a-z])(source|channel|campaign|medium)([^a-z]|$)/i;
+export const isOrigin = (header: string): boolean => ORIGIN.test(header.replace(/([a-z])([A-Z])/g, "$1 $2"));
+
 /** With this share of leads in the group that their score predicts, groups may have been made from the score. A judgement call. */
 const BANDS = 0.85;
 
@@ -534,7 +540,10 @@ export function groupsOf(s: Source, keep: number[]): number[] | null {
  * calls the leads of one of them. So the answer has to hold among leads of the same group.
  *
  * Where each group is a range of scores it cannot hold, whatever the score is worth. Then the question is which came first. A team
- * that gets the best leads was made from the score, a region was not. The file does not say, so the report asks.
+ * that gets the best leads was made from the score, a region was not. The file does not say, so the report asks. It also asks where
+ * the groups hold so little of the score's range that a good score could show no more than this one did.
+ *
+ * Where a lead came from is no such group. A score that puts demo requests above a cold list helps whoever chooses between them.
  */
 function insideGroups(s: Source, x: Selection): Selection {
   const c = s.map.segment;
@@ -560,6 +569,26 @@ function insideGroups(s: Source, x: Selection): Selection {
         ask: `If ${name} is decided by the score, check again without it as the column for groups. If the groups were there first, do not use the score to order the leads of one group.`,
       },
     };
+  if (!works && isOrigin(s.table.headers[c]!))
+    return {
+      ...x,
+      banded: true,
+      notes: [
+        ...x.notes,
+        `Most of this comes from ${name}. Among leads with the same one, the score picks the winner ${n} times in 100 (likely range ${range}), which is ${than(v)} a coin. So it helps to choose between leads of different kinds, and hardly between two of the same kind.`,
+      ],
+    };
+  if (!works && own.result.high >= withinIfGood(x.score, x.won, group))
+    return {
+      ...x,
+      banded: true,
+      verdict: {
+        kind: "groups-or-score",
+        title: "The score, or the groups?",
+        detail: `Some ${name} groups score higher and win more. Over all leads the score picks the winner ${picks(x.result.auc)} times in 100. Among leads of the same group it is ${than(v)} a coin. That does not settle it, because each group holds only a part of all scores, and there even a good score has little to show. Either the score works, or ${name} explains both the scores and the wins. The file does not say which.`,
+        ask: `If ${name} is one of the things your score counts, or is decided by the score, check again without it as the column for groups. If not, do not use the score to order the leads of one group.`,
+      },
+    };
   if (works)
     return Math.abs(n - picks(x.result.auc)) < SAME
       ? { ...x, banded }
@@ -574,6 +603,7 @@ function insideGroups(s: Source, x: Selection): Selection {
   return {
     ...x,
     score: placeWithin(x.score, group),
+    own: x.score,
     result: own.result,
     verdict: {
       kind: "groups-not-leads",
@@ -607,7 +637,7 @@ const EACH_NUMBER = 8;
  *
  * Where it does not, the kind of count decides. Calls of the first week settle it if deals take longer than that. A total does not: reps who follow a good score,
  * and go on calling the leads that go well, leave the same traces as a useless score that everybody followed. Then the question
- * stays open, and the report says so.
+ * stays open, and the report says so. The same goes for a plan that gives each score its own number of calls.
  */
 function sameEffort(s: Source, said: Selection, x: Selection): Selection {
   const calls = x.keep.map((i) => s.tries!.values[i]!),
@@ -642,7 +672,15 @@ function sameEffort(s: Source, said: Selection, x: Selection): Selection {
             `${gap} More effort wins more leads, whatever the score. Among leads worked about as much, the score picks the winner ${picks(own.result.auc)} times in 100 (likely range ${span(own.result.low, own.result.high)}).`,
           ],
         };
-  const doubt = whyOpen(s.tries!, name, x);
+  const doubt =
+    whyOpen(s.tries!, name, x) ??
+    // Where calls were planned by the score, leads with as many calls have nearly the same score.
+    (own.result.high >= withinIfGood(x.score, x.won, band)
+      ? {
+          why: `${name} follows the score so closely that leads worked about as much hardly differ in score. There even a good score has little to show, so this file cannot tell which.`,
+          ask: `To settle this, ${TRIAL}`,
+        }
+      : null);
   if (doubt)
     return {
       ...said,
@@ -656,6 +694,7 @@ function sameEffort(s: Source, said: Selection, x: Selection): Selection {
   return {
     ...x,
     score: placeWithin(x.score, band),
+    own: x.score,
     result: own.result,
     verdict: {
       kind: "called-not-buyers",

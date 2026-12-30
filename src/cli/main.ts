@@ -39,6 +39,7 @@ const HELP = `
                                          "none" counts everyone who was not won as lost
     --created <column>  --closed <column>
     --segment <column>                   groups to compare, such as a region. "none" for no groups
+    --company <column>                   which leads belong to one company. "none" if no column says so
     --versus <column>                    another score in the file, to compare with the first
     --history <file>  --days <n>         HubSpot's export of the score's property history. Puts back the
                                          score each lead had n days after it was created (default 1)
@@ -178,6 +179,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
         created: { type: "string" },
         closed: { type: "string" },
         segment: { type: "string" },
+        company: { type: "string" },
         since: { type: "string" },
         versus: { type: "string" },
         history: { type: "string" },
@@ -293,6 +295,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
     if (v.created) m.created = column(table, v.created);
     if (v.closed) m.outcomeDate = column(table, v.closed);
     if (v.segment) m.segment = v.segment.trim().toLowerCase() === "none" ? -1 : column(table, v.segment);
+    if (v.company) m.company = v.company.trim().toLowerCase() === "none" ? -1 : column(table, v.company);
     if (v.versus) {
       m.versus = column(table, v.versus);
       if (m.score === m.versus) throw new UsageError("--score and --versus name the same column.");

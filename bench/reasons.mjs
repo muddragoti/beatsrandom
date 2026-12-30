@@ -42,6 +42,23 @@ const routed = (moved) => (r) => {
     team = r() < moved ? ["Senior", "Core", "Junior"][Math.floor(3 * r())] : null;
   return [s, r() < chance(-1.5 + 1.6 * skill), team ?? (s >= 58 ? "Senior" : s >= 42 ? "Core" : "Junior")];
 };
+/** Useful. Points for where a lead came from, and for behaviour that matters a little whatever the source. */
+const sourced = (r) => {
+  const [source, points, rate] = [
+      ["Demo request", 40, 0.3],
+      ["Webinar", 25, 0.17],
+      ["Content download", 10, 0.09],
+      ["Cold list", 0, 0.05],
+    ][Math.floor(4 * r())],
+    active = r();
+  return [Math.round(points + 30 * active), r() < chance(Math.log(rate / (1 - rate)) + active - 0.5), source];
+};
+/** Useful. The call plan gives each tenth of the scores its own number of calls, and calls change nothing. */
+const planned = (r) => {
+  const skill = 2 * r() - 1,
+    s = Math.max(0, Math.min(100, Math.round(50 + 50 * skill)));
+  return [s, r() < chance(-1.5 + 1.6 * skill), 1 + Math.min(9, Math.floor(s / 10.001))];
+};
 /** Useless, and some lost leads were set to another score. */
 const cleared = (score, to) => (r) => {
   const won = r() < 0.25;
@@ -153,6 +170,8 @@ const kinds = [
   ["Useful, reps follow it, calls of 90 days", notRefused, "Calls within 90 days", followed(2)],
   ["Useful, reps follow it, calls of the first week", yes, "Calls in first week", dated(followed(0), 40)],
   ["The same, but deals are won within days", notRefused, "Calls in first week", dated(followed(2), 4)],
+  ["Useful, with points for where a lead came from", yes, "Lead Source", sourced],
+  ["Useful, and a call plan follows it", notRefused, "Calls in first week", dated(planned, 40)],
   ["Useless, reps follow it, calls of the first week", no, "Calls in first week", dated(pushed, 40)],
 ];
 

@@ -18,4 +18,4 @@ First version.
 - **HubSpot scores of day one.** From HubSpot's own export of a property's history, in the browser or the terminal, or with a read-only key. Not yet tried on a real account.
 - **Ways to take it along.** Share card, Markdown, JSON, and an exit code for builds.
 
-Several rounds of review by independent AI agents came before this version. What they found is now covered by tests, most of it in `test/misread.test.ts`, `test/exports.test.ts`, `test/traps.test.ts`, `test/compare.test.ts`, `test/second-review.test.ts` and `test/credit.test.ts`.
+Several rounds of review by independent AI agents came before this version. What they found is now covered by tests, most of it in `test/misread.test.ts`, `test/exports.test.ts`, `test/traps.test.ts`, `test/compare.test.ts`, `test/second-review.test.ts`, `test/credit.test.ts` and `test/third-review.test.ts`.

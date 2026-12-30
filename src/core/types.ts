@@ -34,6 +34,8 @@ export interface Mapping {
   since?: number;
   /** Another score in the same file, to be compared with the first. */
   versus?: number;
+  /** The column that says which leads belong to one company. -1 when none does. Left out, the column is found by its name. */
+  company?: number;
   /** Other columns that could be the outcome, or the score. Leave them out, or empty, once a person has chosen. */
   rivals?: number[];
   scoreRivals?: number[];

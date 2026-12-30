@@ -101,7 +101,7 @@ ${title}
 <text x="64" y="408" font-size="27" font-weight="500">times in 100 it ranks a lead you won</text>
 <text x="64" y="440" font-size="27" font-weight="500">above one you lost. A coin gets 50.</text>
 ${small(478, `Likely range ${f.range}, from ${int(f.leads)} leads and ${int(f.wins)} wins`)}
-${f.kind === "too-good" || f.kind === "too-bad" ? "" : small(510, f.money === null ? `The best-scored 20% of leads hold ${f.topFifth}% of wins` : `The best-scored 20% hold ${f.topFifth}% of wins, ${f.money}% of the money`)}${f.but ? `\n<text x="64" y="544" font-size="24" fill="#8f4216" font-weight="500">${esc(f.but)}</text>` : ""}
+${NO_PAYOFF.includes(f.kind) ? "" : small(510, f.money === null ? `The best-scored 20% of leads hold ${f.topFifth}% of wins` : `The best-scored 20% hold ${f.topFifth}% of wins, ${f.money}% of the money`)}${f.but ? `\n<text x="64" y="544" font-size="24" fill="#8f4216" font-weight="500">${esc(f.but)}</text>` : ""}
 <text x="64" y="590" font-size="26" font-weight="700">beatsrandom</text>${invented ? `\n<text x="232" y="590" font-size="24" fill="#8f4216" font-weight="500">Invented example data</text>` : ""}
 ${coins.join("")}
 <line x1="690" x2="1138" y1="295" y2="295" stroke="#b5561f" stroke-width="4" stroke-dasharray="10 7"/>
@@ -117,8 +117,9 @@ export const listed = (x: string[]): string =>
 export const between = (low: number, high: number, show: (x: number) => string): string =>
   show(low) === show(high) ? show(low) : `${show(low)} to ${show(high)}`;
 
-/** A score that knew the answer has no pay-off worth showing. */
-export const payoff = (r: Report): boolean => r.verdict.kind !== "too-good" && r.verdict.kind !== "too-bad";
+/** Nor has a score that owes its wins to something else, or one that knew the answer, a pay-off worth showing. */
+const NO_PAYOFF = ["too-good", "too-bad", "groups-not-leads", "called-not-buyers"];
+export const payoff = (r: Report): boolean => !NO_PAYOFF.includes(r.verdict.kind);
 
 /** What the big number counts. Without this, "71 in 100" is easily read as 71 sales from 100 calls. */
 export const pairText =
@@ -282,10 +283,13 @@ export function challengerText(r: Report): string {
   if (!c) return "";
   if (r.verdict.kind === "too-good" || r.verdict.kind === "too-bad")
     return "Your score seems to have changed after deals were decided, so comparing the two is not fair. The points table shows what is realistic from information known earlier.";
-  if (c.verdict === "no-clear-difference") return "There is no clear difference between them.";
+  const all = ["groups-not-leads", "called-not-buyers"].includes(r.verdict.kind)
+    ? "Here both are measured over all leads. "
+    : "";
+  if (c.verdict === "no-clear-difference") return `${all}There is no clear difference between them.`;
   if (c.verdict === "challenger-wins")
     return c.challenger.low > 0.5
-      ? "The points table is clearly better, and anyone can read it."
+      ? `${all}The points table is clearly better, and anyone can read it.`
       : "The points table did better, but neither is clearly ahead of a coin.";
   if (c.score.low > 0.5 && r.result && r.result.low > 0.5) return "Your score is clearly better. Keep it.";
   return "The points table did worse. That does not make your score good, because it is not clearly ahead of a coin.";

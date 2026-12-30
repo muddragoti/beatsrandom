@@ -426,6 +426,35 @@ for (const width of [375, 768, 1366, 1920])
       Number(await page.textContent(".score-line strong")) > 85,
   );
   await again();
+  // A column of the user's own entities is taken for the lead's company, until somebody says that there is none.
+  const entity = Array.from({ length: 900 }, (_, i) => {
+    const q = (i * 37) % 100;
+    return `${q},${(i * 61) % 100 < 5 + q / 2 ? "Won" : "Lost"},${["Acme US", "Acme EU", "Acme APAC"][i % 3]},${["Demo request", "Cold list"][q + (i % 7) * 8 > 70 ? 0 : 1]}`;
+  });
+  await page.setInputFiles("input[type=file]", {
+    name: "entities.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(["Lead Score,Status,Company,Lead Source", ...entity].join("\n")),
+  });
+  await page.waitForFunction(() =>
+    document.querySelector(".verdict")?.textContent.includes("Not enough companies yet"),
+  );
+  await page.click(".columns > summary");
+  const company = page.locator('[data-role="company"]');
+  check(
+    "the column of companies is looked for by its name",
+    (await company.evaluate((x) => x.selectedOptions[0].text)) === "Found by its name",
+  );
+  await company.selectOption({ label: "None" });
+  await page.click("text=Check these columns");
+  await page.waitForFunction(() => document.querySelector(".verdict h1")?.textContent.startsWith("Yes"));
+  await page.click(".columns > summary");
+  check(
+    "a file without companies can be judged",
+    (await company.evaluate((x) => x.selectedOptions[0].text)) === "None",
+  );
+  await page.screenshot({ path: `${out}company-choice.png`, fullPage: true });
+  await again();
   // Two score columns that disagree: the same, and choosing one gives its answer.
   const twoScores = (name) =>
     `${name},Credit Rating,Outcome\n` +

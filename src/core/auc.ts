@@ -128,6 +128,78 @@ export function auc(
   );
 }
 
+/** How the chance to win rises with the place in score order, as a logistic curve. */
+function chances(score: Float64Array, won: Uint8Array): Float64Array {
+  const x = midranks(score).map((p) => (2 * p - 1) / score.length - 1);
+  let a = 0,
+    b = 0;
+  for (let step = 0; step < 25; step++) {
+    let g = 0,
+      h = 0,
+      aa = 1e-9,
+      ab = 0,
+      bb = 1e-9;
+    x.forEach((v, i) => {
+      const p = 1 / (1 + Math.exp(-a - b * v)),
+        w = p * (1 - p);
+      g += won[i]! - p;
+      h += (won[i]! - p) * v;
+      aa += w;
+      ab += w * v;
+      bb += w * v * v;
+    });
+    const d = aa * bb - ab * ab,
+      da = (bb * g - ab * h) / d,
+      db = (aa * h - ab * g) / d;
+    a += Math.max(-2, Math.min(2, da));
+    b += Math.max(-2, Math.min(2, db));
+    if (Math.abs(da) + Math.abs(db) < 1e-6) break;
+  }
+  return Float64Array.from(x, (v) => 1 / (1 + Math.exp(-a - b * v)));
+}
+
+/**
+ * The AUC to expect inside groups when nothing but the score decides who wins. Groups that follow the score each hold a small part
+ * of its range, so even a very good score has little to show there. A result inside groups speaks against the score only if it is
+ * lower than this.
+ */
+export function withinIfGood(score: Float64Array, won: Uint8Array, group: ArrayLike<number>): number {
+  const p = chances(score, won),
+    order = Array.from(score, (_, i) => i).sort((a, b) => score[a]! - score[b]!),
+    rows = new Map<number, number[]>();
+  for (const i of order) {
+    const r = rows.get(group[i]!);
+    if (r) r.push(i);
+    else rows.set(group[i]!, [i]);
+  }
+  let right = 0,
+    pairs = 0;
+  for (const r of rows.values()) {
+    let below = 0,
+      all = 0;
+    for (let k = 0; k < r.length;) {
+      // Leads with the same score are a coin toss, and one lead makes no pair with itself.
+      let end = k,
+        w = 0,
+        l = 0,
+        own = 0;
+      for (; end < r.length && score[r[end]!] === score[r[k]!]; end++) {
+        const q = p[r[end]!]!;
+        w += q;
+        l += 1 - q;
+        own += q * (1 - q);
+      }
+      right += w * below + (w * l - own) / 2;
+      below += l;
+      all += w;
+      pairs -= own;
+      k = end;
+    }
+    pairs += all * below;
+  }
+  return pairs > 0 ? right / pairs : 0.5;
+}
+
 /**
  * The AUC among leads of the same period only, and how it compares with the AUC over all of them.
  * A rep chooses between leads that are there at the same time. Over all periods, scores and win rates that both rose make a

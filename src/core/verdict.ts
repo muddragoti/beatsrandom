@@ -27,6 +27,7 @@ export function firmsIn(company: ArrayLike<number>): Firms {
     largest: all.reduce((a, m) => Math.max(a, m), 0),
   };
 }
+export const FEW_COMPANIES = "Not enough companies yet";
 /** Too few companies, or too much weight on a few of them, for a range that can be trusted. */
 export const tooFewFirms = (f: Firms): boolean => f.count < MIN_COMPANIES || f.alike < MIN_ALIKE;
 /** Few scores made on day one get this far, so an answer beyond it comes with a condition. */
@@ -88,7 +89,7 @@ export function verdict(
       few = firms.count < MIN_COMPANIES;
     return {
       kind: "not-enough-data",
-      title: "Not enough companies yet",
+      title: FEW_COMPANIES,
       detail: `These ${leads} leads come from ${few ? `only ${firms.count} ${firms.count === 1 ? "company" : "companies"}` : `${firms.count.toLocaleString("en-US")} companies, and a few of those hold most of them. The largest has ${firms.largest.toLocaleString("en-US")}`}. Colleagues tend to be won or lost together, so that is closer to ${few ? firms.count : Math.round(firms.alike)} results than to ${leads}. A fair answer needs leads from ${few ? `at least ${MIN_COMPANIES}` : "more"} companies${few ? "" : " of about the same size"}.`,
     };
   }

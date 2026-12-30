@@ -14,8 +14,11 @@ const COMPANY =
     /^((associated|primary|parent|lead|contact|person|deal|organi[sz]ation|client) )*(company|account|organi[sz]ation|employer|business|domain|website)( (name|id|ids|domain|domain name|record id|website|url))*$/,
   FIRM = /^((firm|client)( (name|id))?|customer (name|id|account))$/,
   /** Names that could also hold a yes or no, a plan or a kind of business. */
-  VAGUE = /^(.* )?(business|account|client|domain|website)$/,
-  EMAIL = /(^| )(e ?mail)( address)?$/;
+  VAGUE = /^(.* )?(business|account|client|domain|website|organi[sz]ation|employer)$/,
+  EMAIL = /(^| )(e ?mail)( address)?$/,
+  /** The address of a colleague, not of the lead. */
+  OURS =
+    /(^| )(owner|rep|sales|seller|assigned|assignee|created|creator|manager|sdr|bdr|ae|from|sender)( |$)/;
 /** Written where nobody knew the company, or where there is none. These leads have nothing to do with each other. */
 const NO_COMPANY =
   /^(no company|not applicable|(independent )?(agent|realtor|broker)|sole (proprietor|trader)|unknown|none|other|individual|private|personal|self|self[- ]?employed|freelance(r)?|consultant|consulting|independent|contractor|retired|unemployed|student|test|tbd|tba|n\/?a|home|\[?not provided\]?|not (known|given|provided|set))$/;
@@ -63,8 +66,11 @@ const COMPANIES = 10;
  *
  * The company name decides. The email domain is used where the name was left blank, and to join two spellings of one name. It never
  * joins further than that: if A shares a name with B, and B shares a domain with C, a whole file could end up as one company.
+ *
+ * A person can name the column instead, which then decides alone, or say with -1 that there is none.
  */
-export function companies(t: Table): Company | null {
+export function companies(t: Table, chosen?: number): Company | null {
+  if (chosen === -1) return null;
   const names = t.headers.map(words),
     read = (c: number, key: (v: string) => string) => {
       const keys = t.rows.map((r) => (isBlank(r[c] ?? "") ? "" : key(r[c]!.trim().toLowerCase()))),
@@ -73,19 +79,24 @@ export function companies(t: Table): Company | null {
       return { name: t.headers[c]!, keys, filled, different, vague: VAGUE.test(names[c]!) };
     };
   const nobody = (v: string) => NO_COMPANY.test(v) || PERSONAL.test(v) || PROVIDER.test(v);
+  const mail = (c: number) =>
+      read(c, (v) => {
+        const domain = v.split("@")[1] ?? "";
+        return PERSONAL.test(domain) || PROVIDER.test(domain) ? "" : domain;
+      }),
+    isMail = (n: string) => EMAIL.test(n) && !OURS.test(n),
+    is = (c: number, n: string) =>
+      chosen === undefined ? COMPANY.test(n) || FIRM.test(n) : c === chosen && !EMAIL.test(n);
   const named = names
-    .flatMap((n, c) => (COMPANY.test(n) || FIRM.test(n) ? [read(c, (v) => (nobody(v) ? "" : plain(v)))] : []))
-    .filter((x) => x.different >= (x.vague ? COMPANIES : 2) && x.different < x.filled)
+    .flatMap((n, c) => (is(c, n) ? [read(c, (v) => (nobody(v) ? "" : plain(v)))] : []))
+    .filter((x) => x.different >= (x.vague && chosen === undefined ? COMPANIES : 2) && x.different < x.filled)
     .sort((a, b) => b.filled - a.filled)[0];
-  const at = names.findIndex((n) => EMAIL.test(n)),
-    email =
-      at < 0
-        ? null
-        : read(at, (v) => {
-            const domain = v.split("@")[1] ?? "";
-            return PERSONAL.test(domain) || PROVIDER.test(domain) ? "" : domain;
-          });
-  const used = [named, email && email.different >= COMPANIES ? email : null].filter((x) => !!x);
+  // A second address, such as a private one, may stand first and say nothing about a company.
+  const email = names
+    .flatMap((n, c) => ((chosen === undefined ? isMail(n) : c === chosen && EMAIL.test(n)) ? [mail(c)] : []))
+    .filter((x) => x.different >= COMPANIES)
+    .sort((a, b) => b.filled - a.filled)[0];
+  const used = [named, email].filter((x) => !!x);
   if (!used.length) return null;
 
   const blank = t.rows.map(() => ""),

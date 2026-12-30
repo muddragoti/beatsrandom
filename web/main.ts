@@ -357,6 +357,9 @@ function show(a: Ready, name: string, invented: boolean): void {
   main.focus({ preventScroll: true });
 }
 
+/** The choice to look for the column of companies by its name. No column has this number. */
+const BY_NAME = -9;
+
 // ---- choosing columns -----------------------------------------------------------------------------------------------
 function columnPicker(a: Ready, name: string, invented: boolean): HTMLElement {
   const m: Mapping = { ...a.mapping };
@@ -365,7 +368,7 @@ function columnPicker(a: Ready, name: string, invented: boolean): HTMLElement {
   const valuesBox = h("div", { class: "values" });
   const pick = (
     label: string,
-    key: "score" | "outcome" | "lostColumn" | "created" | "outcomeDate" | "segment" | "versus",
+    key: "score" | "outcome" | "lostColumn" | "created" | "outcomeDate" | "segment" | "company" | "versus",
     need: boolean,
     none = need ? "Choose a column" : "None",
   ) =>
@@ -378,7 +381,9 @@ function columnPicker(a: Ready, name: string, invented: boolean): HTMLElement {
         {
           "data-role": key,
           onchange: async (e: Event) => {
-            m[key] = Number((e.target as HTMLSelectElement).value);
+            const chosen = Number((e.target as HTMLSelectElement).value);
+            if (key === "company" && chosen === BY_NAME) return void delete m.company;
+            m[key] = chosen;
             if (key !== "outcome" && key !== "lostColumn") return;
             const r = await ask({ do: key === "outcome" ? "outcome" : "lost", column: m[key] });
             if (!r.ok) return;
@@ -403,7 +408,10 @@ function columnPicker(a: Ready, name: string, invented: boolean): HTMLElement {
             drawValues();
           },
         },
-        h("option", { value: -1, selected: (m[key] ?? -1) === -1 }, none),
+        key === "company"
+          ? h("option", { value: BY_NAME, selected: m.company === undefined }, "Found by its name")
+          : null,
+        h("option", { value: -1, selected: (m[key] ?? (key === "company" ? BY_NAME : -1)) === -1 }, none),
         key === "lostColumn"
           ? h(
               "option",
@@ -546,6 +554,7 @@ function columnPicker(a: Ready, name: string, invented: boolean): HTMLElement {
         pick("Date created", "created", false),
         pick("Date won or lost", "outcomeDate", false),
         pick("Compare groups by", "segment", false),
+        pick("Company of each lead", "company", false),
         pick("Compare with another score", "versus", false),
         h(
           "label",

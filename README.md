@@ -12,9 +12,12 @@ It runs in your browser or your terminal, and your leads are never uploaded. The
 
 ## Try it
 
-It is not on npm yet, so for now run it from the source. You need Node 22 or newer.
+**[Open it in your browser](https://YOUR-GITHUB-NAME.github.io/beatsrandom/).** It comes with example files, so you need nothing of your own.
+
+For the terminal it is not on npm yet, so for now run it from the source. You need Node 22 or newer.
 
 ```sh
+git clone https://github.com/YOUR-GITHUB-NAME/beatsrandom && cd beatsrandom
 npm ci
 npm run build
 node dist/cli/main.js demo          # invented leads, in the terminal

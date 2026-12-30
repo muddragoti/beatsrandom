@@ -14,16 +14,12 @@ It runs in your browser or your terminal, and your leads are never uploaded. The
 
 **[Open it in your browser](https://muddragoti.github.io/beatsrandom/).** It comes with example files, so you need nothing of your own.
 
-For the terminal it is not on npm yet, so for now run it from the source. You need Node 22 or newer.
+For the terminal you need Node 22 or newer.
 
 ```sh
-git clone https://github.com/muddragoti/beatsrandom && cd beatsrandom
-npm ci
-npm run build
-node dist/cli/main.js demo          # invented leads, in the terminal
-npx vite preview                    # the web app, at the address it prints
-node dist/cli/main.js leads.csv     # your own file
-node dist/cli/main.js leads.csv --score "Old Score" --versus "New Score"
+npx beatsrandom demo          # invented leads, in the terminal
+npx beatsrandom leads.csv     # your own file
+npx beatsrandom leads.csv --score "Old Score" --versus "New Score"
 ```
 
 The file needs a score and a won or lost column. They are found for you, and every answer names the ones it used. If the file can be read in two ways that disagree, you get a question instead of an answer. Who was lost is the hard part, because "no" can also mean "not yet" ([how that is settled](docs/statistics.md#the-verdict)). To say it yourself, add `--lost-column "Lead Status" --lost "no response,chose competitor"`.
@@ -55,7 +51,7 @@ On HubSpot, the score of that day can be put back from the property history: wit
 
 ## In a build
 
-`npm link` puts the command `beatsrandom` on your path.
+`npm install --global beatsrandom` puts the command `beatsrandom` on your path.
 
 ```sh
 beatsrandom leads.csv --json                 # the full report

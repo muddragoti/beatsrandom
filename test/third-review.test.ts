@@ -207,3 +207,17 @@ describe("the column that says which leads belong together", () => {
     expect([named.name, new Set(named.ids).size]).toEqual(["Parent", 20]);
   });
 });
+
+describe("a score that stopped working late", () => {
+  it("still gets its other columns checked for the answer", () => {
+    const r = rng(9),
+      x = check(["Lead Score", "Status", "Create Date", "Call Length"], 2400, (i) => {
+        const s = 2 * r() - 1,
+          won = r() < chance(-1.2 + (i < 2150 ? 1.6 * s : -0.8 * s));
+        return [scale(50 + 50 * s), end(won), day(i / 8), Math.round(100 * r() + (won ? 200 : 0))];
+      });
+    expect(x.verdict.title).toBe("The score changed over time");
+    expect(x.cohortTrend).toBeNull(); // not found between the halves, but at a later day
+    expect(x.leaks.map((l) => l.column)).toEqual(["Call Length"]);
+  });
+});

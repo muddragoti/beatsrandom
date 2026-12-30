@@ -257,7 +257,7 @@ export function analyze(file: Table, options: Options = {}): Report {
   const used = new Set([map.score, map.outcome, lostIn, map.created, map.outcomeDate, map.versus ?? -1]),
     enough = main.verdict.kind !== "not-enough-data",
     // A score that changed leaves no doubt about who was won, so the other columns can still be looked at.
-    readable = enough && (!doubts.open.length || Boolean(moved ?? turned));
+    readable = enough && (!doubts.open.length || Boolean(moved || turned));
   const fields = readable
     ? table.headers
         .map((h, i) => ({ h, i }))

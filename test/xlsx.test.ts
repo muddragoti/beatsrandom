@@ -185,6 +185,52 @@ describe("Excel workbooks", () => {
     expect(analyze(note).leads).toBe(200);
     expect(() => analyze(note, { mapping: { created: 2 } })).toThrow(/^"Note" holds formulas/);
   });
+  /** Every cell of the last column is a formula without a result. */
+  const unsolved = (...head: string[]) =>
+    readTable(
+      book(
+        inline(...head) +
+          Array.from({ length: 200 }, (_, i) =>
+            lead(
+              `<c><v>${i % 7}</v></c><c t="str"><v>${i % 3 ? "Lost" : "Won"}</v></c>${"<c><v>1</v></c>".repeat(head.length - 3)}<c><f>1+1</f></c>`,
+            ),
+          ).join(""),
+      ),
+    );
+  it.each([
+    "Calls in first week",
+    "Number of calls",
+    "Company",
+    "Work Email",
+    "Region",
+    "Lead Source",
+    "Created Date",
+    "Close Date",
+    "Deal Stage",
+    "Lead Rating Score",
+  ])("asks for a saved file when %s could have changed the answer", async (name) => {
+    const t = await unsolved("Lead Score", "Converted", name);
+    expect(() => analyze(t)).toThrow(`"${name}" holds formulas without a result`);
+    expect(() => analyze(t)).toThrow("If you do not need this column, delete it.");
+  });
+  it.each(["Margin", "Notes", "Previous Score", "Expected close date"])(
+    "goes on without %s, and says so",
+    async (name) => {
+      const x = analyze(await unsolved("Lead Score", "Outcome", name));
+      expect(x.leads).toBe(200);
+      expect(x.warnings.join()).toContain(
+        `"${name}" holds formulas without a result, so it was read as blank`,
+      );
+    },
+  );
+  it("goes on when a person chose another column for the part", async () => {
+    const t = await unsolved("Fit Score", "Outcome", "Lead Score");
+    expect(() => analyze(t)).toThrow(/^"Lead Score" holds/);
+    expect(() => analyze(t, { mapping: { score: 2 } })).toThrow(/^"Lead Score" holds/);
+    const other = await unsolved("Fit Score", "Outcome", "Pages", "Lead Score");
+    expect(() => analyze(other, { mapping: { score: 0 } })).toThrow(/^"Lead Score" holds/);
+    expect(analyze(other, { mapping: { score: 2 } }).leads).toBe(200);
+  });
   it("is not confused by a sign for greater in a name", async () => {
     const t = await readTable(
       book(inline(...names) + lead("<c><v>5</v></c><c><v>1</v></c>"), {

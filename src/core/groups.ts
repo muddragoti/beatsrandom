@@ -1,5 +1,5 @@
 import type { AucResult, Cohort, Report } from "./types.js";
-import { auc, aucWithin, compareIndependent, type Groups } from "./auc.js";
+import { auc, aucWithinOthers, compareIndependent, type Groups } from "./auc.js";
 import { holm } from "./math.js";
 import { DAY, isBlank } from "./values.js";
 import { firmsIn, tooFewFirms } from "./verdict.js";
@@ -164,28 +164,25 @@ export function bySegment(
   if (groups.size < 2) return { segments: [], segmentsLeftOut: 0 };
   const number = new Map([...groups.keys()].map((k, i) => [k, i])),
     index = raw.map((v) => number.get(key(v))!);
+  const wins = won.reduce((a, b) => a + b, 0),
+    losses = won.length - wins,
+    // With two groups there is only one other, and nothing to be inside of.
+    restOf = (rows: number[]) => {
+      const inside = new Set(rows),
+        rest = [...score.keys()].filter((i) => !inside.has(i));
+      return subset(score, won, rest, company).result;
+    };
   const top = [...groups.values()]
     .sort((a, b) => b.rows.length - a.rows.length)
     .slice(0, COMPARED)
     .map((g) => ({ g, own: subset(score, won, g.rows, company) }))
     .filter((x, i) => i < LISTED || x.own.result);
+  // The others are judged inside their own groups too. Over all of them at once a score that knows which group wins more would
+  // always look better than inside a single one.
+  const others = aucWithinOthers(score, won, index, company);
   const tested = top.map(({ g, own }) => {
-    const inside = new Set(g.rows),
-      rest: number[] = [];
-    for (let i = 0; i < score.length; i++) if (!inside.has(i)) rest.push(i);
-    // The others are judged inside their own groups too. Over all of them at once a score that knows which group wins more would
-    // always look better than inside a single one.
-    const group = rest.map((i) => index[i]!),
-      all = subset(score, won, rest, company).result,
-      other =
-        all &&
-        (aucWithin(
-          Float64Array.from(rest, (i) => score[i]!),
-          Uint8Array.from(rest, (i) => won[i]!),
-          group,
-          company && rest.map((i) => company[i]!),
-        )?.result ??
-          all);
+    const enough = own.result && wins - own.wins >= SMALL && losses - (g.rows.length - own.wins) >= SMALL,
+      other = enough && (others(index[g.rows[0]!]!) ?? restOf(g.rows));
     return { g, own, p: own.result && other ? compareIndependent(own.result, other) : null };
   });
   const have = tested.filter((t) => t.p !== null),

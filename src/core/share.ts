@@ -287,7 +287,9 @@ export function challengerText(r: Report): string {
   if (r.verdict.kind === "too-good" || r.verdict.kind === "too-bad")
     return "Your score seems to have changed after deals were decided, so comparing the two is not fair. The points table shows what is realistic from information known earlier.";
   // The verdict compares like with like. A points table cannot, so here both are taken as they are.
-  const plain = r.verdict.kind === "groups-not-leads" || r.verdict.title === EFFORT,
+  const plain =
+      ["groups-not-leads", "groups-or-score", "calls-or-score"].includes(r.verdict.kind) ||
+      r.verdict.title === EFFORT,
     all = plain ? "Here both are measured over all leads. " : "";
   if (c.verdict === "no-clear-difference") return `${all}There is no clear difference between them.`;
   if (c.verdict === "challenger-wins")

@@ -16,9 +16,11 @@ const COMPANY =
   /** Names that could also hold a yes or no, a plan or a kind of business. */
   VAGUE = /^(.* )?(business|account|client|domain|website|organi[sz]ation|employer)$/,
   EMAIL = /(^| )(e ?mail)( address)?$/,
-  /** The address of a colleague or of somebody in between, not of the lead. */
+  /** The address of a colleague or of somebody who sent the lead, not of the lead. */
   OTHERS =
-    /(^| )(owner|rep|sales|seller|assigned|assignee|created|creator|manager|sdr|bdr|ae|from|sender|partner|referr(er|al)|referred|agency|reseller|broker|introducer|sponsor|invited)( |$)/,
+    /(^| )(owner|rep|sales|seller|assigned|assignee|created|creator|manager|sdr|bdr|ae|from|sender|referr(er|al)|referred|introducer|sponsor|invited)( |$)/,
+  /** Somebody in between, or the customer of a company that sells through them. Used when there is nothing else. */
+  BETWEEN = /(^| )(partner|agency|reseller|broker)( |$)/,
   /** What may stand before the word when it is the lead's own address at work. */
   OWN =
     /^((work|business|company|corporate|lead|contact|customer|prospect|primary|professional|person) )*e ?mail( address)?$/;
@@ -62,6 +64,8 @@ const plain = (name: string) =>
     .trim();
 /** With fewer values than this, a column with a vague name more likely holds a size, a region or a plan. */
 const COMPANIES = 10;
+/** The lead's own address at work comes first, unless it is this much rarer than another address. A judgement call. */
+const RARER = 4;
 
 /**
  * Finds which leads belong to one company. Colleagues tend to be won or lost together, so ten of them tell less than ten
@@ -89,8 +93,8 @@ export function companies(t: Table, chosen?: number): Company | null {
       }),
     isMail = (n: string) => EMAIL.test(n) && !OTHERS.test(n),
     // A person can choose a column whatever its name. Then what it holds says whether these are addresses.
-    addresses =
-      chosen !== undefined && t.rows.filter((r) => /\S@\S/.test(r[chosen] ?? "")).length > t.rows.length / 4,
+    cells = chosen === undefined ? [] : t.rows.map((r) => r[chosen] ?? "").filter((v) => !isBlank(v)),
+    addresses = cells.filter((v) => /\S@\S/.test(v)).length > cells.length / 4,
     is = (c: number, n: string) =>
       chosen === undefined ? COMPANY.test(n) || FIRM.test(n) : c === chosen && !addresses;
   const named = names
@@ -98,14 +102,19 @@ export function companies(t: Table, chosen?: number): Company | null {
     .filter((x) => x.different >= (x.vague && chosen === undefined ? COMPANIES : 2) && x.different < x.filled)
     .sort((a, b) => b.filled - a.filled)[0];
   // A second address, such as a private one, may stand first and say nothing about a company.
-  const email = names
-    .flatMap((n, c) =>
-      (chosen === undefined ? isMail(n) : c === chosen && addresses)
-        ? [{ ...mail(c), own: OWN.test(n) }]
-        : [],
-    )
-    .filter((x) => x.different >= (chosen === undefined ? COMPANIES : 2))
-    .sort((a, b) => Number(b.own) - Number(a.own) || b.filled - a.filled)[0];
+  const emails = names
+      .flatMap((n, c) =>
+        (chosen === undefined ? isMail(n) : c === chosen && addresses)
+          ? [{ ...mail(c), own: OWN.test(n), between: BETWEEN.test(n) }]
+          : [],
+      )
+      .filter((x) => x.different >= (chosen === undefined ? COMPANIES : 2))
+      .sort((a, b) => b.filled - a.filled),
+    direct = emails.filter((x) => !x.between),
+    email =
+      direct.find((x) => x.own && x.filled * RARER >= direct[0]!.filled) ??
+      direct[0] ??
+      (named ? undefined : emails[0]);
   const used = [named, email].filter((x) => !!x);
   if (!used.length) return null;
 
@@ -145,6 +154,14 @@ export function perhapsCompany(t: Table): { name: string; different: number } | 
   }
   return null;
 }
+
+/** True for a column that would show which leads belong together, or how much work each one got, going by its name. */
+export const tellsMore = (t: Table, column: number): boolean => {
+  const n = words(t.headers[column]!.replace(/1$/, " one")),
+    company = (h: string) => COMPANY.test(h) || FIRM.test(h) || (EMAIL.test(h) && !OTHERS.test(h));
+  if ([EARLY_EFFORT, ...EFFORT].some((name) => name.test(n))) return true;
+  return company(n) && !t.headers.some((h) => !t.unsolved?.includes(h) && company(words(h)));
+};
 
 type Tally = Map<string, number>;
 /** How often each value of `b`, as `by` puts it, stands beside each value of `a`. Blanks do not count. */

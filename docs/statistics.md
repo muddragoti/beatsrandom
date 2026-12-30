@@ -80,7 +80,7 @@ The cut-offs at 5, 60, 75, 85 and 95 are judgement calls.
 
 **Dates.** The created date is a column of dates with "created" in its name, then "Lead Date" or "Date", then words such as received, submitted or opened. The date won is one with "closed", "won" or "converted". Expected, estimated, last, next and lost dates are never used, nor is the arrival of a payment or a proposal. If the file has dates but one of the two is not recognised, or is there but cannot be read, the report says so, because leads too new to judge cannot be found without both. Day numbers from a spreadsheet, such as 45678, are read as dates in a column named as one.
 
-**Excel workbooks.** The visible sheet with the most rows is read, and a note names it if others hold something too. A formula counts with the result that Excel stored. Files that a script wrote often hold formulas without a result, or 0 in their place together with a note that Excel should calculate them. If the score, the outcome, a date or the second score is such a column, the report refuses and names it, because a missing value must not pass for a blank or a 0. In other columns, and in a single cell such as a total, it does no harm. A number is a date if its cell is formatted as one, so no guess is needed there. (`xlsx.ts`)
+**Excel workbooks.** The visible sheet with the most rows is read, and a note names it if others hold something too. A formula counts with the result that Excel stored. Files that a script wrote often hold formulas without a result, or 0 in their place together with a note that Excel should calculate them. Such a column is empty, so another one could take its place, or a check could be skipped without a word. If it is used, or its name says that it could hold the score, the outcome, a date, the calls, the company or the group, the report refuses and names it. Any other one is read as blank, and a note says so. A single cell, such as a total, does no harm. A number is a date if its cell is formatted as one, so no guess is needed there. (`xlsx.ts`)
 
 **A quote mark in the wrong place.** One stray `"` can swallow hundreds of rows into one cell. The file is refused, with the line number, if the mark is never closed, if text follows the closing mark of a cell that spans lines, or if three or more whole lines inside a cell each split into as many cells as the header. A mark that swallows only a few rows can still get through. "NA" is a blank in columns of numbers and dates, and a value elsewhere, since it can mean North America.
 
@@ -139,13 +139,13 @@ How often does it cry wolf? In `npm run bench:groups` every group is truly the s
 
 | The score truly picks | 5 groups, 600 leads | 5 groups, 250 leads | 10 groups, 1,200 leads |
 |---|---|---|---|
-| 50 | 4.6% | 3.2% | 5.3% |
-| 65 | 4.1% | 3.4% | 5.0% |
-| 80 | 4.7% | 3.5% | 5.5% |
-| 90 | 5.3% | 4.3% | 6.3% |
-| 95 | 5.3% | 3.3% | 7.0% |
+| 50 | 4.7% | 3.3% | 5.4% |
+| 65 | 3.8% | 3.0% | 4.9% |
+| 80 | 5.0% | 4.0% | 5.9% |
+| 90 | 5.0% | 4.2% | 6.9% |
+| 95 | 5.2% | 2.6% | 6.9% |
 
-The worst is 7.0%, for a very strong score split into ten groups. Before the move to the logit scale, strong scores raised a false alarm in up to 16% of 300 files.
+The worst is 6.9%, for a very strong score split into ten groups. Before the move to the logit scale, strong scores raised a false alarm in up to 16% of 300 files.
 
 It also misses real differences. When one group truly picked 50 and the rest 75, with 15 wins and 45 losses each, it was missed in 48% of 1,000 files. So the report says "not clearly different", never "the same", and "too few results to compare" where nothing was tested.
 

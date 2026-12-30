@@ -492,18 +492,18 @@ const FROM_SCORE =
 
 /**
  * What brought a lead in. It is known on the first day, scores count it, and a rep chooses between leads of different kinds.
- * The whole name has to say so: a "Channel Manager" or a "Source Region" is something else.
+ * A "Channel Manager" or a "Source Region" is something else.
  */
-const ORIGIN =
-  /^((original|latest|first|last|primary|main|lead|contact|marketing|traffic|utm|acquisition|inbound) )*(source|channel|campaign|medium)( (source|medium|type|name|details?|category|group))*$/;
-export const isOrigin = (header: string): boolean =>
-  ORIGIN.test(
-    header
-      .replace(/([a-z])([A-Z])/g, "$1 $2")
-      .replace(/[^a-zA-Z]+/g, " ")
-      .toLowerCase()
-      .trim(),
-  );
+const ORIGIN = /(^| )(source|channel|campaign|medium)( |$)/,
+  NOT_ORIGIN =
+    /(^| )(manager|owner|rep|representative|director|team|partner|office|region|country|state|city|territory|market|language|industry|segment|tier|size|status|stage|cost|budget|spend)( |$)/;
+export function isOrigin(header: string): boolean {
+  const n = header
+    .replace(/([a-z])([A-Z])|([A-Z])(?=[A-Z][a-z])/g, "$1$3 $2")
+    .replace(/[^a-zA-Z]+/g, " ")
+    .toLowerCase();
+  return ORIGIN.test(n) && !NOT_ORIGIN.test(n);
+}
 
 /** With this share of leads in the group that their score predicts, groups may have been made from the score. A judgement call. */
 const BANDS = 0.85;
@@ -579,7 +579,7 @@ function insideGroups(s: Source, x: Selection): Selection {
         `Most of this comes from ${name}. Among leads with the same one, the score picks the winner ${n} times in 100 (likely range ${range}), which is ${than(v)} a coin. So it helps to choose between leads of different kinds, and hardly between two of the same kind.`,
       ],
     };
-  if (banded && !works)
+  if (banded && !works && side(v) !== "worse")
     return {
       ...x,
       banded,

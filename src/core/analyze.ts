@@ -3,6 +3,7 @@ import { auc, comparePaired } from "./auc.js";
 import { challenge } from "./challenger.js";
 import {
   columnValues,
+  couldPlayAPart,
   detectMapping,
   distinct,
   EVERYONE_ELSE,
@@ -24,7 +25,7 @@ import { bands, calibration, capacityCurve } from "./lift.js";
 import { moneyInTopFifth } from "./money.js";
 import type { Rebuilt } from "./history.js";
 import { nextStep } from "./next.js";
-import { companies, perhapsCompany, effort, keepsGrowing, tries } from "./related.js";
+import { companies, perhapsCompany, effort, keepsGrowing, tellsMore, tries } from "./related.js";
 import {
   beforeFloor,
   groupsOf,
@@ -76,32 +77,44 @@ const FEW_UNDATED = 0.02;
 const COLLEAGUES = 1.1;
 const count = (n: number) => n.toLocaleString("en-US");
 
-/** Leads whose score or date is a formula without a result would count as leads without one. */
-function refuseUnsolved(t: Table, map: Mapping): void {
+/**
+ * Leads whose score or date is a formula without a result would count as leads without one. And with its cells blank, a column
+ * may have lost its part to another one, or say nothing where it would have changed the answer. So its name decides.
+ * Any other column is read as blank. Its names are returned, for a remark.
+ */
+function refuseUnsolved(t: Table, map: Mapping, found: Mapping, own: Partial<Mapping> = {}): string[] {
   const parts = [
       map.score,
       map.outcome,
       map.created,
       map.outcomeDate,
+      map.segment,
+      map.company ?? -1,
       map.lostColumn ?? -1,
       map.versus ?? -1,
     ],
-    // With its cells blank, the column that is meant may have lost its part to another one.
+    // The page sends every part along. Only one that differs from what was found is a person's choice.
+    chosen = (part: keyof Mapping) => own[part] !== undefined && own[part] !== found[part],
     missing = map.score < 0 || map.outcome < 0,
-    names = (t.unsolved ?? []).filter(
-      (h) => missing || isScoreName(h) || parts.includes(t.headers.indexOf(h)),
-    );
+    needed = (h: string) => {
+      const c = t.headers.indexOf(h);
+      return missing || parts.includes(c) || couldPlayAPart(t, c, map, chosen) || tellsMore(t, c);
+    },
+    unsolved = t.unsolved ?? [],
+    names = unsolved.filter(needed);
   if (names.length)
     throw new InputError(
-      `${listed(names.map((n) => `"${n}"`))} ${names.length > 1 ? "hold" : "holds"} formulas without a result, as files written by a script often do. Open the workbook in Excel or another spreadsheet program, save it, and try again.`,
+      `${listed(names.map((n) => `"${n}"`))} ${names.length > 1 ? "hold" : "holds"} formulas without a result, as files written by a script often do. Open the workbook in Excel or another spreadsheet program, save it, and try again. If you do not need ${names.length > 1 ? "these columns, delete them" : "this column, delete it"}.`,
     );
+  return unsolved;
 }
 
 export function analyze(file: Table, options: Options = {}): Report {
-  const map: Mapping = { ...detectMapping(file), ...options.mapping },
+  const found = detectMapping(file),
+    map: Mapping = { ...found, ...options.mapping },
     table = createdSince(file, map),
     before = file.rows.length - table.rows.length;
-  refuseUnsolved(file, map);
+  const blank = refuseUnsolved(file, map, found, options.mapping);
   // A choice made by a person settles which column it is.
   if (options.mapping?.outcome !== undefined) {
     if (!options.mapping.rivals) map.rivals = [];
@@ -143,6 +156,10 @@ export function analyze(file: Table, options: Options = {}): Report {
     );
 
   const warnings = [...table.warnings];
+  if (blank.length)
+    warnings.push(
+      `${listed(blank.map((n) => `"${n}"`))} ${blank.length > 1 ? "hold" : "holds"} formulas without a result, so ${blank.length > 1 ? "they were" : "it was"} read as blank. That does not change the answer.`,
+    );
   const scoreRaw = columnValues(table, map.score);
   const scores = readScores(scoreRaw, table.delimiter);
   const { copies, again, column: idName } = repeats(table);

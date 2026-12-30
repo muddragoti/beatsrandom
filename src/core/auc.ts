@@ -235,6 +235,37 @@ function expected(score: Float64Array, p: Float64Array, rows: Map<number, number
   return pairs > 0 ? right / pairs : 0.5;
 }
 
+/** Where each lead stands among those of its own period, and how many pairs of a won and a lost lead each period has. */
+function inside(score: Float64Array, won: Uint8Array, period: ArrayLike<number>) {
+  const rows = new Map<number, number[]>();
+  for (let i = 0; i < score.length; i++) {
+    const r = rows.get(period[i]!);
+    if (r) r.push(i);
+    else rows.set(period[i]!, [i]);
+  }
+  const place = new Float64Array(score.length),
+    weight = new Float64Array(score.length),
+    each = new Map<number, { pairs: number; right: number }>();
+  for (const [name, r] of rows) {
+    const w = r.map((i) => won[i]!),
+      p = placements(
+        r.map((i) => score[i]!),
+        w,
+      ),
+      m = p.win.length,
+      n = p.loss.length;
+    each.set(name, { pairs: m * n, right: m && n ? m * n * p.auc : 0 });
+    if (!m || !n) continue;
+    let a = 0,
+      b = 0;
+    r.forEach((i, k) => {
+      place[i] = w[k] ? p.win[a++]! : p.loss[b++]!;
+      weight[i] = w[k] ? n : m;
+    });
+  }
+  return { place, weight, each };
+}
+
 /**
  * The AUC among leads of the same period only, and how it compares with the AUC over all of them.
  * A rep chooses between leads that are there at the same time. Over all periods, scores and win rates that both rose make a
@@ -246,37 +277,15 @@ export function aucWithin(
   period: ArrayLike<number>,
   group: Groups | null = null,
 ): { result: AucResult; pValue: number } | null {
-  const rows = new Map<number, number[]>();
-  for (let i = 0; i < score.length; i++) {
-    const r = rows.get(period[i]!);
-    if (r) r.push(i);
-    else rows.set(period[i]!, [i]);
-  }
-  if (rows.size < 2) return null;
-  const place = new Float64Array(score.length),
-    weight = new Float64Array(score.length);
+  const { place, weight, each } = inside(score, won, period);
   let pairs = 0,
-    sum = 0;
-  for (const r of rows.values()) {
-    const w = r.map((i) => won[i]!),
-      p = placements(
-        r.map((i) => score[i]!),
-        w,
-      ),
-      m = p.win.length,
-      n = p.loss.length;
-    if (!m || !n) continue;
-    pairs += m * n;
-    sum += m * n * p.auc;
-    let a = 0,
-      b = 0;
-    r.forEach((i, k) => {
-      place[i] = w[k] ? p.win[a++]! : p.loss[b++]!;
-      weight[i] = w[k] ? n : m;
-    });
+    right = 0;
+  for (const e of each.values()) {
+    pairs += e.pairs;
+    right += e.right;
   }
-  if (!pairs) return null;
-  const a = sum / pairs,
+  if (each.size < 2 || !pairs) return null;
+  const a = right / pairs,
     all = placements(score, won),
     apart = parts(all, won),
     own = place.map((v, i) => (weight[i]! * (v - a)) / pairs),
@@ -292,6 +301,32 @@ export function aucWithin(
   return {
     result: ranged({ auc: a, se: Math.sqrt(byGroup(own, alone)), wins, losses }, Math.min(wins, losses)),
     pValue: gap < 1e-12 ? 1 : twoSidedP((a - all.auc) / gap),
+  };
+}
+
+/** `aucWithin` for the leads of all periods but one. The places are found once, so asking about many periods is quick. */
+export function aucWithinOthers(
+  score: Float64Array,
+  won: Uint8Array,
+  period: ArrayLike<number>,
+  group: Groups | null = null,
+): (but: number) => AucResult | null {
+  const { place, weight, each } = inside(score, won, period);
+  return (but) => {
+    let pairs = 0,
+      right = 0;
+    for (const [name, e] of each)
+      if (name !== but) {
+        pairs += e.pairs;
+        right += e.right;
+      }
+    if (each.size < 3 || !pairs) return null;
+    const a = right / pairs,
+      rows = Array.from(place.keys()).filter((i) => period[i] !== but),
+      wins = rows.reduce((x, i) => x + won[i]!, 0),
+      own = rows.map((i) => (weight[i]! * (place[i]! - a)) / pairs),
+      se = Math.sqrt(byGroup(own, group ? rows.map((i) => group[i]!) : rows));
+    return ranged({ auc: a, se, wins, losses: rows.length - wins }, Math.min(wins, rows.length - wins));
   };
 }
 export interface PairedResult {

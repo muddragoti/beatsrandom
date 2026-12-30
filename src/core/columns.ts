@@ -481,6 +481,48 @@ export const nextDateColumn = (t: Table, not: number[]): number =>
 /** True for a rank, a tier, or a short scale of grades in numbers, where 1 is often the best. */
 export const isRank = (header: string, distinctNumbers = Infinity): boolean =>
   RANK_NAMES.test(norm(header)) || (distinctNumbers <= 10 && SCALE_NAMES.test(norm(header)));
+/** How much a name sounds like the part it could play. 0 is not at all. */
+function likeScore(n: string): number {
+  if (!SCORE_NAMES.test(n) || OTHER_SCORE.test(n)) return 0;
+  return OLD_SCORE.test(n) ? 0.5 : 1 + Number(/score/.test(n)) + Number(/lead/.test(n));
+}
+function likeClosed(n: string): number {
+  if (OTHER_DATES.test(n)) return 0;
+  if (CLOSED_NAMES.test(n)) return /clos|won/.test(n) ? 3 : 2;
+  return CLOSED_BARE.test(n) ? 1 : 0;
+}
+function likeCreated(n: string): number {
+  if (OTHER_DATES.test(n)) return 0;
+  if (NOT_THE_LEAD.test(n)) return /creat/.test(n) ? 1 : 0;
+  if (/creat/.test(n)) return /(^|[^a-z])(account|company|owner|user|list)([^a-z]|$)/.test(n) ? 1 : 4;
+  if (/^(lead )?date$|became a lead/.test(n)) return 3;
+  if (ARRIVED_NAMES.test(n)) return 2;
+  const other = CLOSED_NAMES.test(n) || WON_DATE_NAMES.test(n);
+  return !other && /(^|[^a-z])(date|time|timestamp)([^a-z]|$)/.test(n) ? 1 : 0;
+}
+const likeOutcome = (n: string): boolean =>
+  (OUTCOME_NAMES.test(n) || MAYBE_OUTCOME.test(n) || CLOSED_FLAG.test(n) || OPEN_FLAG.test(n)) &&
+  !OTHER_SUBJECT.test(n);
+
+/** True when a column could have been used in place of what `map` uses, going by its name alone. `chosen` parts are settled. */
+export function couldPlayAPart(
+  t: Table,
+  column: number,
+  map: Mapping,
+  chosen: (part: keyof Mapping) => boolean,
+) {
+  const at = (c: number) => norm(t.headers[c] ?? ""),
+    n = at(column),
+    rivals = (part: "score" | "created" | "outcomeDate", like: (n: string) => number) =>
+      !chosen(part) && like(n) > 0 && like(n) >= like(at(map[part]));
+  return (
+    rivals("score", likeScore) ||
+    rivals("created", likeCreated) ||
+    rivals("outcomeDate", likeClosed) ||
+    (!chosen("outcome") && likeOutcome(n)) ||
+    (!chosen("segment") && map.segment < 0 && SEGMENT_NAMES.test(n))
+  );
+}
 /** True for any column that sounds like a score, so that one score is not built from another. */
 export const isScoreName = (header: string): boolean => SCORE_NAMES.test(norm(header));
 /** True for a column that also says how leads ended. */
@@ -566,22 +608,14 @@ export function detectMapping(t: Table): Mapping {
   );
   if (outcome >= 0) taken.add(outcome);
 
-  const scores = find(
-    (n) =>
-      SCORE_NAMES.test(n) && !OTHER_SCORE.test(n)
-        ? OLD_SCORE.test(n)
-          ? 0.5
-          : 1 + Number(/score/.test(n)) + Number(/lead/.test(n))
-        : 0,
-    (filled) => {
-      const v = filled.filter((x) => !noScore(x));
-      return (
-        v.length > 0 &&
-        dateShare(v) <= 0.5 &&
-        readScores(v, t.delimiter).values.filter((x) => !Number.isNaN(x)).length / v.length > 0.8
-      );
-    },
-  );
+  const scores = find(likeScore, (filled) => {
+    const v = filled.filter((x) => !noScore(x));
+    return (
+      v.length > 0 &&
+      dateShare(v) <= 0.5 &&
+      readScores(v, t.delimiter).values.filter((x) => !Number.isNaN(x)).length / v.length > 0.8
+    );
+  });
   const score = best(scores),
     scoreRivals = scores.slice(1).map((c) => c.i);
   const read =
@@ -589,37 +623,9 @@ export function detectMapping(t: Table): Mapping {
       ? readOutcome(t, outcome)
       : { outcome, won: [], lost: [], filledMeansWon: false, lostColumn: -1, lostFilled: false };
   const byDate = outcome >= 0 && guessOutcome(columnValues(t, outcome)).byDate;
-  const closes = best(
-    find(
-      (n) =>
-        OTHER_DATES.test(n)
-          ? 0
-          : CLOSED_NAMES.test(n)
-            ? /clos|won/.test(n)
-              ? 3
-              : 2
-            : CLOSED_BARE.test(n)
-              ? 1
-              : 0,
-      dates,
-    ),
-  );
+  const closes = best(find(likeClosed, dates));
   const outcomeDate = closes < 0 && byDate ? outcome : closes;
-  const created = best(
-    find((n) => {
-      if (OTHER_DATES.test(n)) return 0;
-      if (NOT_THE_LEAD.test(n)) return /creat/.test(n) ? 1 : 0;
-      if (/creat/.test(n)) return /(^|[^a-z])(account|company|owner|user|list)([^a-z]|$)/.test(n) ? 1 : 4;
-      if (/^(lead )?date$|became a lead/.test(n)) return 3;
-      return ARRIVED_NAMES.test(n)
-        ? 2
-        : !CLOSED_NAMES.test(n) &&
-            !WON_DATE_NAMES.test(n) &&
-            /(^|[^a-z])(date|time|timestamp)([^a-z]|$)/.test(n)
-          ? 1
-          : 0;
-    }, dates),
-  );
+  const created = best(find(likeCreated, dates));
   const segment = best(
     find(
       (n) => Number(SEGMENT_NAMES.test(n)),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { analyze, parseCsv, shareFacts } from "../src/core/index.js";
 import { companies } from "../src/core/related.js";
-import { withinIfGood } from "../src/core/auc.js";
+import { aucWithin, aucWithinOthers, withinIfGood } from "../src/core/auc.js";
 import { isOrigin } from "../src/core/select.js";
 import { challengerText, payoff } from "../src/core/share.js";
 import { beatsCoin } from "../src/core/verdict.js";
@@ -115,10 +115,19 @@ describe("a yes is not given for the lead source alone", () => {
       expect(beatsCoin(x.verdict)).toBe(false);
     },
   );
-  it.each(["Lead Source", "leadSource", "Original Source Type", "utm_medium", "Channel"])(
-    "but %s is one",
-    (h) => expect(isOrigin(h)).toBe(true),
-  );
+  it.each([
+    "Lead Source",
+    "leadSource",
+    "UTMSource",
+    "Original Source Type",
+    "utm_medium",
+    "Channel",
+    "Referral Source",
+    "Original Source Drill-Down 1",
+    "First Touch Channel",
+    "Lead Source (Original)",
+    "Account Source",
+  ])("but %s is one", (h) => expect(isOrigin(h)).toBe(true));
 });
 
 describe("a score with a sudden jump in the win rate", () => {
@@ -256,6 +265,34 @@ describe("the column that says which leads belong together", () => {
     ]);
     expect(companies(other)!.name).toBe("Work Email");
   });
+  it("is not a work address that hardly anybody has", () => {
+    const t = people(["Work Email", "User Email"], (f, p) => [
+      p % 50 ? "" : `p${p}@firm${f}.com`,
+      `q${p}@firm${f}.com`,
+    ]);
+    // 4 of 200 leads have one, on fewer companies than it takes. With more of them it still has to give way.
+    expect(companies(t)!.name).toBe("User Email");
+    const more = people(["Work Email", "User Email"], (f, p) => [
+      p % 10 ? "" : `p${p}@firm${f}.com`,
+      `q${p}@firm${f}.com`,
+    ]);
+    expect(companies(more)!.name).toBe("User Email");
+  });
+  it("can be the address of a broker or a partner when there is no other", () => {
+    const t = people(["Broker Email", "Pages"], (f, p) => [`p${p}@firm${f}.com`, p]);
+    expect(companies(t)!.name).toBe("Broker Email");
+    const named = people(["Company", "Broker Email"], (f, p) => [`Firm ${f}`, `p${p}@broker${p % 12}.com`]);
+    expect(new Set(companies(named)!.ids).size).toBe(40);
+  });
+  it("is a chosen address although few leads have one", () => {
+    const t = people(["Work Email", "Email"], (f, p) => [
+        p % 5 ? "" : `p${p}@firm${f % 8}.com`,
+        `x${p}@y.com`,
+      ]),
+      c = companies(t, 0)!;
+    expect(c.name).toBe("Work Email");
+    expect(new Set(c.ids).size).toBe(160 + 8);
+  });
   it("is read by what it holds when somebody chooses it", () => {
     const t = people(["Contact Mail (checked)", "Email"], (f, p) => [
         `p${p}@firm${f % 8}.com`,
@@ -295,6 +332,65 @@ describe("the column that says which leads belong together", () => {
       0,
     )!;
     expect([named.name, new Set(named.ids).size]).toEqual(["Parent", 20]);
+  });
+});
+
+describe("groups that follow a score which is wrong inside each of them", () => {
+  it("are not told as a score that works", () => {
+    const r = rng(3),
+      x = check(["Lead Score", "Status", "Region", "Pages"], 3000, () => {
+        const g = Math.floor(4 * r()),
+          a = r(),
+          rate = [0.04, 0.09, 0.2, 0.4][g]!;
+        return [
+          Math.round(30 * g + 28 * a),
+          end(r() < chance(Math.log(rate / (1 - rate)) - 2 * (a - 0.5))),
+          `R${g}`,
+          Math.floor(9 * r()),
+        ];
+      });
+    expect(x.verdict.kind).toBe("groups-not-leads");
+    expect(x.verdict.detail).toContain("worse than a coin");
+    expect(x.verdict.detail).not.toContain("the score works");
+  });
+  it("and no open question comes with the advice to keep the score", () => {
+    for (const kind of ["groups-or-score", "calls-or-score", "groups-not-leads"] as const) {
+      const good = { auc: 0.7, low: 0.65, high: 0.75 },
+        text = challengerText({
+          verdict: { kind, title: "", detail: "" },
+          result: good,
+          challenger: { verdict: "score-wins", score: good, challenger: good },
+        } as unknown as Report);
+      expect(text).toBe(
+        "Here both are measured over all leads. The points table did worse. That does not change the verdict on your score.",
+      );
+    }
+  });
+});
+
+describe("a group compared with the others", () => {
+  it("gets the same answer as when the others are measured on their own", () => {
+    const r = rng(8),
+      n = 900,
+      group = Array.from({ length: n }, () => Math.floor(5 * r())),
+      score = Float64Array.from(group, (g) => Math.round(20 * r() + 3 * g)),
+      won = Uint8Array.from(score, (s) => Number(r() < s / 60)),
+      company = Array.from({ length: n }, () => Math.floor(200 * r()));
+    for (const firms of [null, company]) {
+      const others = aucWithinOthers(score, won, group, firms);
+      for (let g = 0; g < 5; g++) {
+        const rest = [...group.keys()].filter((i) => group[i] !== g),
+          own = aucWithin(
+            Float64Array.from(rest, (i) => score[i]!),
+            Uint8Array.from(rest, (i) => won[i]!),
+            rest.map((i) => group[i]!),
+            firms && rest.map((i) => firms[i]!),
+          )!.result,
+          quick = others(g)!;
+        for (const k of ["auc", "se", "low", "high", "wins", "losses"] as const)
+          expect(quick[k]).toBeCloseTo(own[k], 12);
+      }
+    }
   });
 });
 

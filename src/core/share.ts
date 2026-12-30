@@ -19,11 +19,15 @@ export interface ShareFacts {
   but: string;
 }
 
+/** The card's headline for a score that falls apart without its most common value. */
+export const ONE_SCORE = "It only knows one common score";
+
 export function shareFacts(r: Report): ShareFacts | null {
   if (!r.result || !answered(r)) return null;
   return {
     kind: r.verdict.kind,
-    title: r.verdict.title,
+    // The report names the common score. The card must not, because that is a value from the file.
+    title: r.verdict.title.startsWith("It only knows") ? ONE_SCORE : r.verdict.title,
     picks: picks(r.result.auc),
     range: span(r.result.low, r.result.high),
     leads: r.leads,

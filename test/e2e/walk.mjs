@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
-import { shareSvg } from "../../dist/core/index.js";
+import { EFFORT, ONE_SCORE, shareSvg } from "../../dist/core/share.js";
 import { launchOptions, serve } from "./server.mjs";
 
 const out = fileURLToPath(new URL("./out/", import.meta.url));
@@ -37,13 +37,14 @@ async function open(width, theme, extra = {}) {
   await page.waitForSelector("h1");
   return { ctx, page, noise };
 }
-/** Cards as the terminal makes them: every headline and note in the source, with the longest figures. */
-function terminalCards() {
+/** Every card there can be, without a font as from the terminal or with one as from the page: every headline and note in the source, with the longest figures. */
+function everyCard(fontFace) {
   const read = (f) => readFileSync(new URL(`../../src/core/${f}.ts`, import.meta.url), "utf8");
   const quoted = (text) => [...text.matchAll(/"([A-Z][^"]+)"/g)].map((m) => m[1]);
-  const titles = ["analyze", "verdict"].flatMap((f) =>
+  const titles = ["analyze", "select", "verdict"].flatMap((f) =>
     [...read(f).matchAll(/title(?::|\s*=)([^;]*?)(?:,\n|;)/g)].flatMap((m) => quoted(m[1])),
   );
+  titles.push(EFFORT, ONE_SCORE);
   const notes = quoted(read("share").split("but: r.exceptions")[1].split("};")[0]);
   notes.push("Not for 12 of 40 groups of leads", "Except for the best-scored 10%");
   const some = {
@@ -60,11 +61,13 @@ function terminalCards() {
   ];
   check(
     "the headlines were found",
-    titles.length > 15 && notes.length > 8,
+    titles.length > 24 && notes.length > 8,
     `${titles.length} ${notes.length}`,
   );
   return all.flatMap((x) =>
-    [null, 88].map((money) => shareSvg({ ...some, ...x, money, dayOne: false }, { invented: true })),
+    [null, 88].map((money) =>
+      shareSvg({ ...some, ...x, money, dayOne: false }, { invented: true, fontFace }),
+    ),
   );
 }
 /** Anything wider than the window, any clipped or squeezed text, any control too small to tap. */
@@ -729,7 +732,8 @@ for (const width of [320, 375, 768, 1366]) {
     named = (text, font) => text.replace(/font-family="[^"]*"/, `font-family="${font}"`);
   const cards = [
     named(bare, "Gabarito Variable"),
-    ...terminalCards().flatMap((c) => [c, named(c, "Verdana, DejaVu Sans")]),
+    ...everyCard("/**/").map((c) => named(c.replace("<style>/**/</style>", ""), "Gabarito Variable")),
+    ...everyCard("").flatMap((c) => [c, named(c, "Verdana, DejaVu Sans")]),
   ];
   const spill = await page.evaluate(async (texts) => {
     await document.fonts.load('700 20px "Gabarito Variable"');

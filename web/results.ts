@@ -461,7 +461,7 @@ function share(r: Report, c: Context): HTMLElement {
   const img = h("img", {
     width: 1200,
     height: 630,
-    alt: `Share card. ${r.verdict.title}. Shown a lead you won and one you lost, it ranks the winner higher ${picks(r.result!.auc)} times in 100. A coin gets 50.`,
+    alt: `Share card. ${shareFacts(r)!.title}. Shown a lead you won and one you lost, it ranks the winner higher ${picks(r.result!.auc)} times in 100. A coin gets 50.`,
   });
   const ready = cardSvg(r, c.invented).then((svg) => {
     img.src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));

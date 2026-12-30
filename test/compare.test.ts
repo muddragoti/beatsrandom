@@ -122,6 +122,9 @@ describe("a score that is good for another reason", () => {
     expect(cleared.next).toContain("Find out when those scores were set");
     expect(cleared.excluded.some((e) => e.reason.startsWith("a score that many lost"))).toBe(true);
     expect(shareFacts(cleared)!.but).toBe("Measured without one very common score");
+    // The score itself is a value from the file, so the card does not repeat it.
+    expect(shareFacts(cleared)!.title).toBe("It only knows one common score");
+    expect(shareSvg(shareFacts(cleared)!)).not.toContain("who scores");
   });
   it("is not doubted when many leads honestly score zero and the rest is sorted well", () => {
     const kinds = each(

@@ -14,8 +14,14 @@ const dir = fileURLToPath(new URL("./data/", import.meta.url));
 const csv = dir + "bank-additional/bank-additional-full.csv";
 if (!existsSync(csv)) {
   mkdirSync(dir, { recursive: true });
-  const res = await fetch("https://archive.ics.uci.edu/static/public/222/bank+marketing.zip");
-  if (!res.ok) throw new Error(`Download failed: ${res.status}`);
+  let res;
+  for (let wait = 5; !res?.ok; wait *= 3) {
+    res = await fetch("https://archive.ics.uci.edu/static/public/222/bank+marketing.zip").catch((e) => ({
+      status: e.message,
+    }));
+    if (!res.ok && wait > 45) throw new Error(`Download failed: ${res.status}`);
+    if (!res.ok) await new Promise((r) => setTimeout(r, wait * 1000));
+  }
   writeFileSync(dir + "outer.zip", Buffer.from(await res.arrayBuffer()));
   const open = (zip) => {
     try {

@@ -1,4 +1,4 @@
-# Not run where this was written, for lack of Docker. CI builds and opens it.
+# CI builds it and opens the page on every push.
 FROM node:24-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./

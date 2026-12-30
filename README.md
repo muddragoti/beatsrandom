@@ -66,7 +66,7 @@ beatsrandom leads.csv --compare last.json    # exit code 2 if the score clearly 
 
 Exit codes: 0 fine, 1 problem with the input, 2 below the limit, 3 no verdict, because there are too few results or the file can be read two ways. `--help` lists the rest.
 
-To host the page, put `dist-web/` on any web host. The included GitHub Pages workflow does it for a public repository. There is also a Dockerfile, which **has not been run yet**: it was written on a machine without Docker. CI builds and starts it, once there is a public repository.
+To host the page, put `dist-web/` on any web host. The included GitHub Pages workflow does it for a public repository. There is also a Dockerfile, which CI builds and opens on every push.
 
 ## Can you trust the numbers?
 

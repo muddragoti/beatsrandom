@@ -12,7 +12,7 @@ import {
 } from "./columns.js";
 import { ID_NAME } from "./fields.js";
 import { quantile } from "./math.js";
-import { listed } from "./share.js";
+import { EFFORT, listed } from "./share.js";
 import { DAY, isBlank, noScore, readDates } from "./values.js";
 import { beatsCoin, firmsIn, MIN_LOSSES, MIN_WINS, picks, side, span, verdict } from "./verdict.js";
 
@@ -490,9 +490,20 @@ const than = (v: Verdict): string =>
 const FROM_SCORE =
   /(^|[^a-z])(score|grade|rating|tier|band|level|class|priority|bucket|decile|fit|temperature)([^a-z]|$)/i;
 
-/** What brought a lead in. It is known on the first day, scores count it, and a rep chooses between leads of different kinds. */
-const ORIGIN = /(^|[^a-z])(source|channel|campaign|medium)([^a-z]|$)/i;
-export const isOrigin = (header: string): boolean => ORIGIN.test(header.replace(/([a-z])([A-Z])/g, "$1 $2"));
+/**
+ * What brought a lead in. It is known on the first day, scores count it, and a rep chooses between leads of different kinds.
+ * The whole name has to say so: a "Channel Manager" or a "Source Region" is something else.
+ */
+const ORIGIN =
+  /^((original|latest|first|last|primary|main|lead|contact|marketing|traffic|utm|acquisition|inbound) )*(source|channel|campaign|medium)( (source|medium|type|name|details?|category|group))*$/;
+export const isOrigin = (header: string): boolean =>
+  ORIGIN.test(
+    header
+      .replace(/([a-z])([A-Z])/g, "$1 $2")
+      .replace(/[^a-zA-Z]+/g, " ")
+      .toLowerCase()
+      .trim(),
+  );
 
 /** With this share of leads in the group that their score predicts, groups may have been made from the score. A judgement call. */
 const BANDS = 0.85;
@@ -558,6 +569,16 @@ function insideGroups(s: Source, x: Selection): Selection {
     range = span(own.result.low, own.result.high);
   const banded = areBands(x.score, group),
     works = holds({ result: own.result, verdict: v }, x);
+  // It has to be of some use, or at least do no harm, to somebody with leads of one kind only.
+  if (!works && side(v) !== "worse" && isOrigin(s.table.headers[c]!))
+    return {
+      ...x,
+      banded: true,
+      notes: [
+        ...x.notes,
+        `Most of this comes from ${name}. Among leads with the same one, the score picks the winner ${n} times in 100 (likely range ${range}), which is ${than(v)} a coin. So it helps to choose between leads of different kinds, and hardly between two of the same kind.`,
+      ],
+    };
   if (banded && !works)
     return {
       ...x,
@@ -568,15 +589,6 @@ function insideGroups(s: Source, x: Selection): Selection {
         detail: `${name} follows the score almost exactly. Over all leads the score picks the winner ${picks(x.result.auc)} times in 100. Among leads of the same group it is ${than(v)} a coin. Two things can cause that. Either ${name} is decided by the score, as when the best leads go to the senior team. Then the score works, and each group holds too narrow a range of it to show that. Or the groups were there first, as countries are. Then the score only tells them apart, and is no help inside any of them. The file does not say which.`,
         ask: `If ${name} is decided by the score, check again without it as the column for groups. If the groups were there first, do not use the score to order the leads of one group.`,
       },
-    };
-  if (!works && isOrigin(s.table.headers[c]!))
-    return {
-      ...x,
-      banded: true,
-      notes: [
-        ...x.notes,
-        `Most of this comes from ${name}. Among leads with the same one, the score picks the winner ${n} times in 100 (likely range ${range}), which is ${than(v)} a coin. So it helps to choose between leads of different kinds, and hardly between two of the same kind.`,
-      ],
     };
   if (!works && own.result.high >= withinIfGood(x.score, x.won, group))
     return {
@@ -698,7 +710,7 @@ function sameEffort(s: Source, said: Selection, x: Selection): Selection {
     result: own.result,
     verdict: {
       kind: "called-not-buyers",
-      title: "Effort explains it, not the score",
+      title: EFFORT,
       detail: `${gap} Among leads worked about as much, the score is ${than(v)} a coin. It only looks better, with ${picks(said.result!.auc)} in 100, because high scores were called more.`,
     },
   };

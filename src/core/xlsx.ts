@@ -1,11 +1,10 @@
 import { InputError, tableOf } from "./csv.js";
-import { listed } from "./share.js";
 import type { Table } from "./types.js";
 
 /**
  * Reads one sheet of an Excel workbook, which is a zip file of XML files. Only what a list of leads needs: text, numbers,
- * dates and yes or no. Formulas count with the result that Excel stored beside them. Without one the file is refused, because a
- * missing score or date must not pass for a blank.
+ * dates and yes or no. Formulas count with the result that Excel stored beside them. Where one is missing, the
+ * table says so, because a missing score or date must not pass for a blank.
  */
 
 const CANNOT =
@@ -86,8 +85,8 @@ function eachTag(xml: string, tag: (name: string, attributes: string, before: st
     );
   let i = 0;
   for (;;) {
-    const open = xml.indexOf("<", i),
-      close = xml.indexOf(">", open);
+    const open = xml.indexOf("<", i);
+    let close = xml.indexOf(">", open);
     if (open < 0 || close < 0) return;
     const closing = xml.charCodeAt(open + 1) === 47; // a slash
     let from = open + (closing ? 2 : 1),
@@ -97,6 +96,17 @@ function eachTag(xml: string, tag: (name: string, attributes: string, before: st
       if (c === 58)
         from = to + 1; // a colon ends the prefix
       else if (c <= 32 || c === 47) break;
+    }
+    // A value in quotes may hold the sign that ends a tag.
+    let quote = 0;
+    for (let k = to; k < close || quote; k++) {
+      const c = xml.charCodeAt(k);
+      if (Number.isNaN(c)) return;
+      if (quote ? c === quote : c === 34 || c === 39) quote = quote ? 0 : c;
+      if (!quote && k >= close) {
+        close = xml.indexOf(">", k);
+        if (close < 0) return;
+      }
     }
     const name = xml.slice(from, to);
     tag(closing ? `/${name}` : name, xml.slice(to, close), xml.slice(i, open));
@@ -186,15 +196,15 @@ const COLUMNS = 16384;
 
 interface Sheet {
   rows: string[][];
-  /** The columns, as they are counted in `rows`, that hold formulas without a stored result. */
-  unsolved: number[];
+  /** For each column of `rows`, how many formulas have no stored result, how many have 0, and how many there are. */
+  formulas: { empty: number; zero: number; all: number }[];
 }
 
 function sheetRows(xml: string, shared: string[], dates: boolean[], since1904: boolean): Sheet {
   // Only the cells that hold something. A single value far to the right must not make every row as wide.
   const found: [number, string][][] = [],
     columns = new Set<number>(),
-    unsolved = new Set<number>();
+    formulas = new Map<number, { empty: number; zero: number; all: number }>();
   let row: [number, string][] = [],
     column = -1,
     type = "",
@@ -203,8 +213,14 @@ function sheetRows(xml: string, shared: string[], dates: boolean[], since1904: b
     phonetic = false,
     formula = false;
   const put = () => {
-    // A formula whose result is an empty text says so.
-    if (value === "" && formula && type !== "str" && column >= 0 && column < COLUMNS) unsolved.add(column);
+    if (formula && column >= 0 && column < COLUMNS) {
+      const f = formulas.get(column) ?? { empty: 0, zero: 0, all: 0 };
+      f.all++;
+      if (value === "0" && type !== "s") f.zero++;
+      // A formula whose result is an empty text says so.
+      if (value === "" && type !== "str") f.empty++;
+      formulas.set(column, f);
+    }
     if (value === "") return;
     let text: string;
     if (type === "s") text = shared[Number(value)] ?? "";
@@ -240,14 +256,14 @@ function sheetRows(xml: string, shared: string[], dates: boolean[], since1904: b
     else if (name === "/v" || (name === "/t" && !phonetic)) value += before;
     else if (name === "/c") put();
   });
-  const all = [...new Set([...columns, ...unsolved])].sort((a, b) => a - b),
+  const all = [...columns].sort((a, b) => a - b),
     place = new Map(all.map((c, i) => [c, i]));
   const rows = found.map((r) => {
     const cells = Array<string>(all.length).fill("");
     for (const [c, text] of r) cells[place.get(c)!] = text;
     return cells;
   });
-  return { rows, unsolved: [...unsolved].map((c) => place.get(c)!).sort((a, b) => a - b) };
+  return { rows, formulas: all.map((c) => formulas.get(c) ?? { empty: 0, zero: 0, all: 0 }) };
 }
 
 /** The sheet with the most rows that is not hidden. If there is a choice, a note says which one was read. */
@@ -263,7 +279,8 @@ export async function readWorkbook(zip: Uint8Array): Promise<Table> {
       targets = new Map<string, string>(),
       sheets: { name: string; path: string }[] = [];
     const other = { sharedStrings: "xl/sharedStrings.xml", styles: "xl/styles.xml" };
-    let since1904 = false;
+    let since1904 = false,
+      later = false;
     eachTag(await open("xl/_rels/workbook.xml.rels"), (name, a) => {
       if (name !== "Relationship") return;
       const target = attribute(a, "Target") ?? "";
@@ -274,6 +291,8 @@ export async function readWorkbook(zip: Uint8Array): Promise<Table> {
       if (kind) other[kind as keyof typeof other] = path;
     });
     eachTag(book, (name, a) => {
+      // Set by programs that leave the calculating to Excel.
+      if (name === "calcPr") later = /^(1|true)$/.test(attribute(a, "fullCalcOnLoad") ?? "");
       if (name === "workbookPr") since1904 = /^(1|true)$/.test(attribute(a, "date1904") ?? "");
       if (name !== "sheet" || /hidden/i.test(attribute(a, "state") ?? "")) return;
       const path = targets.get(attribute(a, "\\w+:id") ?? "");
@@ -290,12 +309,11 @@ export async function readWorkbook(zip: Uint8Array): Promise<Table> {
       if (!best || sheet.rows.length > best.rows.length) best = { name: s.name, ...sheet };
     }
     const table = tableOf(best!.rows, ",");
-    if (best!.unsolved.length) {
-      const names = best!.unsolved.map((c) => `"${table.headers[c]}"`);
-      throw new InputError(
-        `${listed(names.length > 4 ? [...names.slice(0, 4), `${names.length - 4} more columns`] : names)} ${names.length > 1 ? "hold" : "holds"} formulas without a result, as files written by a script often do. Open the workbook in Excel or another spreadsheet program, save it, and try again.`,
-      );
-    }
+    // One such cell can be a title or a total. Some programs write 0 where they have no result.
+    const unsolved = best!.formulas.flatMap((f, c) =>
+      f.empty > 1 || (later && f.zero > 1 && f.zero === f.all) ? [table.headers[c]!] : [],
+    );
+    if (unsolved.length) table.unsolved = unsolved;
     if (filled > 1)
       table.warnings.unshift(
         `This workbook has ${filled} sheets with something in them. Only "${best!.name}" was read, because it has the most rows.`,

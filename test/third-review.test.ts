@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { analyze, parseCsv, shareFacts } from "../src/core/index.js";
 import { companies } from "../src/core/related.js";
 import { withinIfGood } from "../src/core/auc.js";
-import { payoff } from "../src/core/share.js";
+import { isOrigin } from "../src/core/select.js";
+import { challengerText, payoff } from "../src/core/share.js";
 import { beatsCoin } from "../src/core/verdict.js";
 import { rng } from "../src/core/math.js";
 import type { Mapping, Report } from "../src/core/types.js";
@@ -83,6 +84,59 @@ describe("a score that counts where a lead came from", () => {
   });
 });
 
+describe("a yes is not given for the lead source alone", () => {
+  it("when the score is the wrong way round inside every source", () => {
+    const r = rng(21),
+      x = check(["Lead Score", "Status", "Lead Source", "Pages"], 3000, () => {
+        const [name, points, rate] = SOURCES[Math.floor(4 * r())]!,
+          b = r();
+        return [
+          scale(1.4 * points + 25 * b),
+          end(r() < chance(Math.log(rate / (1 - rate)) - 2 * (b - 0.5))),
+          name,
+          Math.floor(9 * r()),
+        ];
+      });
+    expect(beatsCoin(x.verdict)).toBe(false);
+  });
+  it.each(["Channel Manager", "Campaign Owner", "Source Region", "Channel Partner", "Lead Source Country"])(
+    "when the column is %s",
+    (head) => {
+      const r = rng(4),
+        x = check(
+          ["Lead Score", "Status", head, "Pages"],
+          3000,
+          () => {
+            const g = Math.floor(3 * r());
+            return [scale(70 * r() + 14 * g), end(r() < [0.05, 0.2, 0.4][g]!), `G${g}`, Math.floor(9 * r())];
+          },
+          { segment: 2 },
+        );
+      expect(beatsCoin(x.verdict)).toBe(false);
+    },
+  );
+  it.each(["Lead Source", "leadSource", "Original Source Type", "utm_medium", "Channel"])(
+    "but %s is one",
+    (h) => expect(isOrigin(h)).toBe(true),
+  );
+});
+
+describe("a score with a sudden jump in the win rate", () => {
+  it("keeps its credit when teams are made from it and some leads are moved", () => {
+    let refused = 0;
+    for (let s = 1; s <= 20; s++) {
+      const r = rng(700 + s),
+        x = check(["Lead Score", "Status", "Owner Team", "Pages"], 1500, () => {
+          const score = Math.floor(100 * r()),
+            team = r() < 0.25 ? Math.floor(3 * r()) : Math.floor(score / 33.4);
+          return [score, end(r() < (score >= 67 ? 0.4 : 0.08)), `Team ${team}`, Math.floor(9 * r())];
+        });
+      if (x.verdict.kind === "groups-not-leads") refused++;
+    }
+    expect(refused).toBeLessThanOrEqual(2);
+  });
+});
+
 describe("a score that only tells regions apart", () => {
   const r = rng(5),
     x = check(["Lead Score", "Status", "Region", "Employees"], 3000, () => {
@@ -98,6 +152,13 @@ describe("a score that only tells regions apart", () => {
     expect(x.verdict.kind).toBe("groups-not-leads");
     expect(x.result!.auc).toBeLessThan(0.55);
     expect(x.challenger!.score.auc).toBeGreaterThan(0.58);
+  });
+  it("says that both are measured over all leads, whichever does better", () => {
+    expect(challengerText(x)).toMatch(/^Here both are measured over all leads\. /);
+    const worse = { ...x, challenger: { ...x.challenger!, verdict: "score-wins" as const } };
+    expect(challengerText(worse)).toBe(
+      "Here both are measured over all leads. The points table did worse. That does not change the verdict on your score.",
+    );
   });
   it("shows no pay-off", () => {
     expect(payoff(x)).toBe(false);
@@ -182,6 +243,35 @@ describe("the column that says which leads belong together", () => {
     const c = companies(people([a, b], cells))!;
     expect(c.name).toBe(b);
     expect(new Set(c.ids).size).toBe(40);
+  });
+  it("prefers the lead's own address to that of somebody in between", () => {
+    const t = people(["Partner Email", "Email"], (f, p) => [
+      `x${p}@partner${p % 12}.com`,
+      p % 5 < 3 ? `p${p}@gmail.com` : `p${p}@firm${f}.com`,
+    ]);
+    expect(companies(t)!.name).toBe("Email");
+    const other = people(["Backup Email", "Work Email"], (f, p) => [
+      `x${p}@backup${p % 12}.com`,
+      p % 5 < 3 ? "" : `p${p}@firm${f}.com`,
+    ]);
+    expect(companies(other)!.name).toBe("Work Email");
+  });
+  it("is read by what it holds when somebody chooses it", () => {
+    const t = people(["Contact Mail (checked)", "Email"], (f, p) => [
+        `p${p}@firm${f % 8}.com`,
+        `p${p}@x${p}.com`,
+      ]),
+      c = companies(t, 0)!;
+    expect([c.name, new Set(c.ids).size]).toEqual(["Contact Mail (checked)", 8]);
+  });
+  it("is said to do nothing when it does nothing, and named when it has few values", () => {
+    const r = rng(2),
+      lead = (i: number): Row => [Math.floor(100 * r()), end(r() < 0.3), `n${i}`, `Firm ${i % 8}`];
+    const x = check(["Lead Score", "Status", "Ref", "Organization"], 600, lead);
+    expect(x.warnings.join()).toContain('"Organization" holds only 8 different values');
+    expect(
+      check(["Lead Score", "Status", "Ref", "Organization"], 600, lead, { company: 2 }).warnings.join(),
+    ).toContain('"Ref" was chosen as the company of each lead, but it does not show');
   });
   it("is not a handful of your own entities, and can be named or ruled out", () => {
     const r = rng(9),

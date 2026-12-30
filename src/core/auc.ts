@@ -128,8 +128,39 @@ export function auc(
   );
 }
 
-/** How the chance to win rises with the place in score order, as a logistic curve. */
-function chances(score: Float64Array, won: Uint8Array): Float64Array {
+/** How the chance to win rises with the place in score order, as steps that never go down. It can follow a sudden jump. */
+function steps(score: Float64Array, won: Uint8Array): Float64Array {
+  const order = Array.from(score, (_, i) => i).sort((a, b) => score[a]! - score[b]!),
+    blocks: { n: number; wins: number }[] = [];
+  order.forEach((i, k) => {
+    // Leads with the same score have the same chance.
+    if (k && score[i] === score[order[k - 1]!]) {
+      const last = blocks.at(-1)!;
+      last.n++;
+      last.wins += won[i]!;
+      return;
+    }
+    settle();
+    blocks.push({ n: 1, wins: won[i]! });
+  });
+  settle();
+  function settle() {
+    for (let b = blocks.at(-1), a = blocks.at(-2); a && b && a.wins * b.n >= b.wins * a.n;) {
+      blocks.pop();
+      a.n += b.n;
+      a.wins += b.wins;
+      b = a;
+      a = blocks.at(-2);
+    }
+  }
+  const p = new Float64Array(score.length);
+  let k = 0;
+  for (const { n, wins } of blocks) for (let j = 0; j < n; j++) p[order[k++]!] = wins / n;
+  return p;
+}
+
+/** The same as a logistic curve, which is smooth. */
+function curve(score: Float64Array, won: Uint8Array): Float64Array {
   const x = midranks(score).map((p) => (2 * p - 1) / score.length - 1);
   let a = 0,
     b = 0;
@@ -161,17 +192,21 @@ function chances(score: Float64Array, won: Uint8Array): Float64Array {
 /**
  * The AUC to expect inside groups when nothing but the score decides who wins. Groups that follow the score each hold a small part
  * of its range, so even a very good score has little to show there. A result inside groups speaks against the score only if it is
- * lower than this.
+ * lower than this. Nobody knows how the chance to win rises with the score, so the lower of two answers counts.
  */
 export function withinIfGood(score: Float64Array, won: Uint8Array, group: ArrayLike<number>): number {
-  const p = chances(score, won),
-    order = Array.from(score, (_, i) => i).sort((a, b) => score[a]! - score[b]!),
+  const order = Array.from(score, (_, i) => i).sort((a, b) => score[a]! - score[b]!),
     rows = new Map<number, number[]>();
   for (const i of order) {
     const r = rows.get(group[i]!);
     if (r) r.push(i);
     else rows.set(group[i]!, [i]);
   }
+  return Math.min(...[curve, steps].map((f) => expected(score, f(score, won), rows)));
+}
+
+/** The AUC among leads of the same group, given each lead's chance to win. The rows of a group are in score order. */
+function expected(score: Float64Array, p: Float64Array, rows: Map<number, number[]>): number {
   let right = 0,
     pairs = 0;
   for (const r of rows.values()) {

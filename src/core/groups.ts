@@ -1,5 +1,5 @@
 import type { AucResult, Cohort, Report } from "./types.js";
-import { auc, compareIndependent, type Groups } from "./auc.js";
+import { auc, aucWithin, compareIndependent, type Groups } from "./auc.js";
 import { holm } from "./math.js";
 import { DAY, isBlank } from "./values.js";
 import { firmsIn, tooFewFirms } from "./verdict.js";
@@ -144,6 +144,9 @@ export function changePoint(
   };
 }
 
+const named = (v: string) => (isBlank(v) ? "Blank" : v.trim()),
+  key = (v: string) => named(v).toLowerCase();
+
 export function bySegment(
   score: Float64Array,
   won: Uint8Array,
@@ -152,13 +155,15 @@ export function bySegment(
 ): Pick<Report, "segments" | "segmentsLeftOut"> {
   const groups = new Map<string, { name: string; rows: number[] }>();
   raw.forEach((v, i) => {
-    const name = isBlank(v) ? "Blank" : v.trim(),
-      k = name.toLowerCase();
+    const name = named(v),
+      k = key(v);
     const g = groups.get(k);
     if (g) g.rows.push(i);
     else groups.set(k, { name, rows: [i] });
   });
   if (groups.size < 2) return { segments: [], segmentsLeftOut: 0 };
+  const number = new Map([...groups.keys()].map((k, i) => [k, i])),
+    index = raw.map((v) => number.get(key(v))!);
   const top = [...groups.values()]
     .sort((a, b) => b.rows.length - a.rows.length)
     .slice(0, COMPARED)
@@ -168,7 +173,19 @@ export function bySegment(
     const inside = new Set(g.rows),
       rest: number[] = [];
     for (let i = 0; i < score.length; i++) if (!inside.has(i)) rest.push(i);
-    const other = subset(score, won, rest, company).result;
+    // The others are judged inside their own groups too. Over all of them at once a score that knows which group wins more would
+    // always look better than inside a single one.
+    const group = rest.map((i) => index[i]!),
+      all = subset(score, won, rest, company).result,
+      other =
+        all &&
+        (aucWithin(
+          Float64Array.from(rest, (i) => score[i]!),
+          Uint8Array.from(rest, (i) => won[i]!),
+          group,
+          company && rest.map((i) => company[i]!),
+        )?.result ??
+          all);
     return { g, own, p: own.result && other ? compareIndependent(own.result, other) : null };
   });
   const have = tested.filter((t) => t.p !== null),

@@ -141,23 +141,57 @@ describe("Excel workbooks", () => {
 
   const names = "Lead Score,Outcome".split(","),
     lead = (cells: string) => `<row>${cells}</row>`;
-  it("asks for a saved file when formulas have no result, and accepts an empty one", async () => {
-    const made = (cell: string) =>
-      readTable(
-        book(
-          inline(...names) +
-            lead(`<c r="A2">${cell}</c><c r="B2"><v>1</v></c>`) +
-            lead('<c r="A3"><v>7</v></c><c r="B3"><v>0</v></c>'),
-        ),
-      );
-    for (const cell of ["<f>1+1</f>", "<f>1+1</f><v></v>", "<f>1+1</f><v/>"])
-      await expect(made(cell)).rejects.toThrow(
-        /^"Lead Score" holds formulas without a result.*save it, and try again/,
-      );
-    const empty = await readTable(
-      book(inline(...names) + lead('<c r="A2" t="str"><f>""</f><v></v></c><c r="B2"><f>0+1</f><v>1</v></c>')),
+  const table = async (cell: (i: number) => string, more = "", files = {}) =>
+    readTable(
+      book(
+        inline("Lead Score", "Outcome", "Note") +
+          Array.from({ length: 200 }, (_, i) =>
+            lead(`${cell(i)}<c t="str"><v>${i % 3 ? "Lost" : "Won"}</v></c><c><v>${i}</v></c>`),
+          ).join("") +
+          more,
+        files,
+      ),
     );
-    expect(empty.rows).toEqual([["", "1"]]);
+  const later = {
+    "xl/workbook.xml":
+      '<workbook><sheets><sheet name="A" sheetId="1" r:id="r1"/></sheets><calcPr calcId="1" fullCalcOnLoad="1"/></workbook>',
+  };
+  it.each([
+    ["nothing", "<c><f>1+1</f></c>", {}],
+    ["an empty value", "<c><f>1+1</f><v></v></c>", {}],
+    ["a short empty value", "<c><f>1+1</f><v/></c>", {}],
+    ["0, by a program that leaves the calculating to Excel", "<c><f>1+1</f><v>0</v></c>", later],
+  ])("asks for a saved file when the score is a formula with %s", async (_, cell, files) => {
+    const t = await table(() => cell, "", files);
+    expect(() => analyze(t)).toThrow(/^"Lead Score" holds formulas without a result.*save it, and try again/);
+  });
+  it("accepts formulas that have a result, or that nobody needs", async () => {
+    const solved = await table((i) => `<c><f>1+1</f><v>${i % 7}</v></c>`, "", later);
+    expect(solved.unsolved).toBeUndefined();
+    expect(analyze(solved).leads).toBe(200);
+    const total = await table((i) => `<c><v>${i % 7}</v></c>`, lead("<c><f>SUM(A:A)</f></c>"));
+    expect(total.unsolved).toBeUndefined();
+    const note = await readTable(
+      book(
+        inline("Lead Score", "Outcome", "Note") +
+          Array.from({ length: 200 }, (_, i) =>
+            lead(
+              `<c><v>${i % 7}</v></c><c t="str"><v>${i % 3 ? "Lost" : "Won"}</v></c><c><f>1+1</f></c><c t="str"><f>""</f><v></v></c>`,
+            ),
+          ).join(""),
+      ),
+    );
+    expect(note.unsolved).toEqual(["Note"]);
+    expect(analyze(note).leads).toBe(200);
+    expect(() => analyze(note, { mapping: { created: 2 } })).toThrow(/^"Note" holds formulas/);
+  });
+  it("is not confused by a sign for greater in a name", async () => {
+    const t = await readTable(
+      book(inline(...names) + lead("<c><v>5</v></c><c><v>1</v></c>"), {
+        "xl/workbook.xml": `<workbook><sheets><sheet name="A>B's" sheetId="1" r:id="r1"/></sheets></workbook>`,
+      }),
+    );
+    expect(t.rows).toEqual([["5", "1"]]);
   });
   it("does not make every row as wide as one stray value", async () => {
     const rows = Array.from({ length: 5000 }, (_, i) =>

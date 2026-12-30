@@ -63,7 +63,7 @@ beatsrandom leads.csv --compare last.json    # exit code 2 if the score clearly 
 
 Exit codes: 0 fine, 1 problem with the input, 2 below the limit, 3 no verdict, because there are too few results or the file can be read two ways. `--help` lists the rest.
 
-To host the page, put `dist-web/` on any web host. The included GitHub Pages workflow does it for a public repository. There is also a Dockerfile, which **has not been run**, because it was written on a machine without Docker.
+To host the page, put `dist-web/` on any web host. The included GitHub Pages workflow does it for a public repository. There is also a Dockerfile, which **has not been run yet**: it was written on a machine without Docker. CI builds and starts it, once there is a public repository.
 
 ## Can you trust the numbers?
 
@@ -73,7 +73,7 @@ To host the page, put `dist-web/` on any web host. The included GitHub Pages wor
 | A "95% range" holds the truth about 95% of the time | 94.1% to 95.0% in four simulations of 2,000 files | `npm test -- --silent=false --reporter=verbose` |
 | Colleagues from one company do not fool it | With five colleagues per company, a useless score got a confident answer in 5.8% of 1,000 files. The aim is 5%. Taking colleagues for strangers gives 32.4% | `npm run bench:companies` |
 | A score that stopped working is noticed | One that died partway was caught in 300 of 300 files. One that never changed was doubted in 15 of 1,500 | `npm run bench:traps` |
-| Scores that are good for the wrong reason are caught | Of 1,800 files with a useless score that follows teams, calls or cleared values, 1,781 got no "yes". Of 2,400 useful ones beside them, 1,410 got a "yes" and 977 a question the file cannot settle, such as whether the score chose the team. 13 were judged wrongly: 3 were called useless, and 10 were told that the score had changed | `npm run bench:reasons` |
+| Scores that are good for the wrong reason are caught | Of 2,000 files with a useless score that follows teams, calls or cleared values, 1,981 got no "yes". Of 2,600 useful ones beside them, 1,561 got a "yes" and 1,020 a question the file cannot settle, such as whether the score chose the team. 19 were judged wrongly: 9 were called useless, and 10 were told that the score had changed | `npm run bench:reasons` |
 | A flattered score is not called the better one | A worse score, helped by cleared values, regions or a good year, was ahead in 765 of 1,000 files and called better in none. One that is really better was named in 199 of 200 | `npm run bench:versus` |
 | Flags a real after-the-fact column | On 41,188 real bank sales calls, `duration` is the only one of 20 columns flagged | `npm run bench:bank` |
 

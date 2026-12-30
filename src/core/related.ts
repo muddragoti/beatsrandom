@@ -16,9 +16,12 @@ const COMPANY =
   /** Names that could also hold a yes or no, a plan or a kind of business. */
   VAGUE = /^(.* )?(business|account|client|domain|website|organi[sz]ation|employer)$/,
   EMAIL = /(^| )(e ?mail)( address)?$/,
-  /** The address of a colleague, not of the lead. */
-  OURS =
-    /(^| )(owner|rep|sales|seller|assigned|assignee|created|creator|manager|sdr|bdr|ae|from|sender)( |$)/;
+  /** The address of a colleague or of somebody in between, not of the lead. */
+  OTHERS =
+    /(^| )(owner|rep|sales|seller|assigned|assignee|created|creator|manager|sdr|bdr|ae|from|sender|partner|referr(er|al)|referred|agency|reseller|broker|introducer|sponsor|invited)( |$)/,
+  /** What may stand before the word when it is the lead's own address at work. */
+  OWN =
+    /^((work|business|company|corporate|lead|contact|customer|prospect|primary|professional|person) )*e ?mail( address)?$/;
 /** Written where nobody knew the company, or where there is none. These leads have nothing to do with each other. */
 const NO_COMPANY =
   /^(no company|not applicable|(independent )?(agent|realtor|broker)|sole (proprietor|trader)|unknown|none|other|individual|private|personal|self|self[- ]?employed|freelance(r)?|consultant|consulting|independent|contractor|retired|unemployed|student|test|tbd|tba|n\/?a|home|\[?not provided\]?|not (known|given|provided|set))$/;
@@ -84,18 +87,25 @@ export function companies(t: Table, chosen?: number): Company | null {
         const domain = v.split("@")[1] ?? "";
         return PERSONAL.test(domain) || PROVIDER.test(domain) ? "" : domain;
       }),
-    isMail = (n: string) => EMAIL.test(n) && !OURS.test(n),
+    isMail = (n: string) => EMAIL.test(n) && !OTHERS.test(n),
+    // A person can choose a column whatever its name. Then what it holds says whether these are addresses.
+    addresses =
+      chosen !== undefined && t.rows.filter((r) => /\S@\S/.test(r[chosen] ?? "")).length > t.rows.length / 4,
     is = (c: number, n: string) =>
-      chosen === undefined ? COMPANY.test(n) || FIRM.test(n) : c === chosen && !EMAIL.test(n);
+      chosen === undefined ? COMPANY.test(n) || FIRM.test(n) : c === chosen && !addresses;
   const named = names
     .flatMap((n, c) => (is(c, n) ? [read(c, (v) => (nobody(v) ? "" : plain(v)))] : []))
     .filter((x) => x.different >= (x.vague && chosen === undefined ? COMPANIES : 2) && x.different < x.filled)
     .sort((a, b) => b.filled - a.filled)[0];
   // A second address, such as a private one, may stand first and say nothing about a company.
   const email = names
-    .flatMap((n, c) => ((chosen === undefined ? isMail(n) : c === chosen && EMAIL.test(n)) ? [mail(c)] : []))
-    .filter((x) => x.different >= COMPANIES)
-    .sort((a, b) => b.filled - a.filled)[0];
+    .flatMap((n, c) =>
+      (chosen === undefined ? isMail(n) : c === chosen && addresses)
+        ? [{ ...mail(c), own: OWN.test(n) }]
+        : [],
+    )
+    .filter((x) => x.different >= (chosen === undefined ? COMPANIES : 2))
+    .sort((a, b) => Number(b.own) - Number(a.own) || b.filled - a.filled)[0];
   const used = [named, email].filter((x) => !!x);
   if (!used.length) return null;
 
@@ -124,6 +134,16 @@ export function companies(t: Table, chosen?: number): Company | null {
     });
   if (new Set(ids).size === ids.length) return null;
   return { name: used.sort((a, b) => b.filled - a.filled)[0]!.name, ids };
+}
+
+/** A column that may hold the lead's company, or a few names of your own. With so few values it is not taken for the first. */
+export function perhapsCompany(t: Table): { name: string; different: number } | null {
+  for (const [c, h] of t.headers.entries()) {
+    if (!/^(.* )?(organi[sz]ation|employer|account)$/.test(words(h)) || !COMPANY.test(words(h))) continue;
+    const different = new Set(t.rows.map((r) => r[c]!.trim().toLowerCase()).filter((v) => !isBlank(v))).size;
+    if (different > 1 && different < COMPANIES) return { name: h, different };
+  }
+  return null;
 }
 
 type Tally = Map<string, number>;

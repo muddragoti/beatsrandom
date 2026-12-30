@@ -6,6 +6,8 @@ export interface Table {
   rows: string[][];
   delimiter: string;
   warnings: string[];
+  /** Columns of a workbook with formulas that have no result yet. Their blanks are no blanks. */
+  unsolved?: string[];
 }
 
 /** Which column plays which part. Indexes into `Table.headers`; -1 means "not provided". */

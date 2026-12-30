@@ -42,6 +42,27 @@ const routed = (moved) => (r) => {
     team = r() < moved ? ["Senior", "Core", "Junior"][Math.floor(3 * r())] : null;
   return [s, r() < chance(-1.5 + 1.6 * skill), team ?? (s >= 58 ? "Senior" : s >= 42 ? "Core" : "Junior")];
 };
+/** The same, but the chance to win jumps at one score, and is the same above it and the same below. */
+const jumping = (r) => {
+  const s = Math.floor(100 * r()),
+    team = r() < 0.25 ? Math.floor(3 * r()) : Math.floor(s / 33.4);
+  return [s, r() < (s >= 67 ? 0.4 : 0.08), ["Junior", "Core", "Senior"][team]];
+};
+/** Points for where a lead came from, and points for behaviour that makes a win less likely. */
+const upside = (r) => {
+  const [source, points, rate] = [
+      ["Demo request", 40, 0.3],
+      ["Webinar", 25, 0.17],
+      ["Content download", 10, 0.09],
+      ["Cold list", 0, 0.05],
+    ][Math.floor(4 * r())],
+    active = r();
+  return [
+    Math.round(1.4 * points + 25 * active),
+    r() < chance(Math.log(rate / (1 - rate)) - 2 * (active - 0.5)),
+    source,
+  ];
+};
 /** Useful. Points for where a lead came from, and for behaviour that matters a little whatever the source. */
 const sourced = (r) => {
   const [source, points, rate] = [
@@ -171,6 +192,8 @@ const kinds = [
   ["Useful, reps follow it, calls of the first week", yes, "Calls in first week", dated(followed(0), 40)],
   ["The same, but deals are won within days", notRefused, "Calls in first week", dated(followed(2), 4)],
   ["Useful, with points for where a lead came from", yes, "Lead Source", sourced],
+  ["Backwards inside every source a lead came from", no, "Lead Source", upside],
+  ["Useful, wins jump at one score, and teams follow it", notRefused, "Owner Team", jumping],
   ["Useful, and a call plan follows it", notRefused, "Calls in first week", dated(planned, 40)],
   ["Useless, reps follow it, calls of the first week", no, "Calls in first week", dated(pushed, 40)],
 ];

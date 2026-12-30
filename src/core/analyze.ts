@@ -24,7 +24,7 @@ import { bands, calibration, capacityCurve } from "./lift.js";
 import { moneyInTopFifth } from "./money.js";
 import type { Rebuilt } from "./history.js";
 import { nextStep } from "./next.js";
-import { companies, effort, keepsGrowing, tries } from "./related.js";
+import { companies, perhapsCompany, effort, keepsGrowing, tries } from "./related.js";
 import {
   beforeFloor,
   groupsOf,
@@ -76,10 +76,32 @@ const FEW_UNDATED = 0.02;
 const COLLEAGUES = 1.1;
 const count = (n: number) => n.toLocaleString("en-US");
 
+/** Leads whose score or date is a formula without a result would count as leads without one. */
+function refuseUnsolved(t: Table, map: Mapping): void {
+  const parts = [
+      map.score,
+      map.outcome,
+      map.created,
+      map.outcomeDate,
+      map.lostColumn ?? -1,
+      map.versus ?? -1,
+    ],
+    // With its cells blank, the column that is meant may have lost its part to another one.
+    missing = map.score < 0 || map.outcome < 0,
+    names = (t.unsolved ?? []).filter(
+      (h) => missing || isScoreName(h) || parts.includes(t.headers.indexOf(h)),
+    );
+  if (names.length)
+    throw new InputError(
+      `${listed(names.map((n) => `"${n}"`))} ${names.length > 1 ? "hold" : "holds"} formulas without a result, as files written by a script often do. Open the workbook in Excel or another spreadsheet program, save it, and try again.`,
+    );
+}
+
 export function analyze(file: Table, options: Options = {}): Report {
   const map: Mapping = { ...detectMapping(file), ...options.mapping },
     table = createdSince(file, map),
     before = file.rows.length - table.rows.length;
+  refuseUnsolved(file, map);
   // A choice made by a person settles which column it is.
   if (options.mapping?.outcome !== undefined) {
     if (!options.mapping.rivals) map.rivals = [];
@@ -178,6 +200,15 @@ export function analyze(file: Table, options: Options = {}): Report {
   if (missing) warnings.push(missing);
   const alone = company && main.result && auc(score, won).se,
     crowd = alone ? Math.max(1, (main.result!.se / alone) ** 2) : 1;
+  if (map.company !== undefined && map.company >= 0 && !source.company)
+    warnings.push(
+      `"${name(map.company)}" was chosen as the company of each lead, but it does not show that any two leads belong together. So each lead counts on its own.`,
+    );
+  const few = map.company === undefined && !source.company && perhapsCompany(table);
+  if (few)
+    warnings.push(
+      `"${few.name}" holds only ${few.different} different values, so it was not taken for the company of each lead. If it is that, choose it.`,
+    );
   const firms = company && new Set(company).size;
   if (main.verdict.title === FEW_COMPANIES)
     warnings.push(

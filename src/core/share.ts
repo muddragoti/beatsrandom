@@ -117,6 +117,9 @@ export const listed = (x: string[]): string =>
 export const between = (low: number, high: number, show: (x: number) => string): string =>
   show(low) === show(high) ? show(low) : `${show(low)} to ${show(high)}`;
 
+/** The verdict on a score that only looks good because its leads were worked harder. */
+export const EFFORT = "Effort explains it, not the score";
+
 /** Nor has a score that owes its wins to something else, or one that knew the answer, a pay-off worth showing. */
 const NO_PAYOFF = ["too-good", "too-bad", "groups-not-leads", "called-not-buyers"];
 export const payoff = (r: Report): boolean => !NO_PAYOFF.includes(r.verdict.kind);
@@ -283,14 +286,15 @@ export function challengerText(r: Report): string {
   if (!c) return "";
   if (r.verdict.kind === "too-good" || r.verdict.kind === "too-bad")
     return "Your score seems to have changed after deals were decided, so comparing the two is not fair. The points table shows what is realistic from information known earlier.";
-  const all = ["groups-not-leads", "called-not-buyers"].includes(r.verdict.kind)
-    ? "Here both are measured over all leads. "
-    : "";
+  // The verdict compares like with like. A points table cannot, so here both are taken as they are.
+  const plain = r.verdict.kind === "groups-not-leads" || r.verdict.title === EFFORT,
+    all = plain ? "Here both are measured over all leads. " : "";
   if (c.verdict === "no-clear-difference") return `${all}There is no clear difference between them.`;
   if (c.verdict === "challenger-wins")
     return c.challenger.low > 0.5
       ? `${all}The points table is clearly better, and anyone can read it.`
-      : "The points table did better, but neither is clearly ahead of a coin.";
+      : `${all}The points table did better, but neither is clearly ahead of a coin.`;
+  if (plain) return `${all}The points table did worse. That does not change the verdict on your score.`;
   if (c.score.low > 0.5 && r.result && r.result.low > 0.5) return "Your score is clearly better. Keep it.";
   return "The points table did worse. That does not make your score good, because it is not clearly ahead of a coin.";
 }
